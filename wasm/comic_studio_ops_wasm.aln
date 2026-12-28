@@ -1,0 +1,108 @@
+;;; wasm/comic_studio_ops_wasm.aln -- Thin C-ABI facade over 5 Pure-Alien leaf libraries:
+;;;   ops.comic_text_qc       (6-gram gate, pacing JSON, UTF-8/CJK word-boundary wrap)
+;;;   ops.comic_pdf_booklet   (%PDF-1.7 script booklet + JPEG-embedded comic book PDF!)
+;;;   ops.comic_audio_wav     (RIFF/WAVE 16-bit PCM multi-note panel chimes)
+;;;   ops.comic_zip_guard     (anti-CVE PKZIP / Zip-Slip / Zip-Bomb .CBZ validator)
+;;;   ops.comic_camera_3d     (bob-alien style 3D mannequin pinhole camera projection)
+;;; Compiles to zero-import `site/runtimes/studio-ops/comic-studio-ops.wasm` (ABI v2).
+
+(import result :as res)
+(import ops.comic_text_qc :as tqc)
+(import ops.comic_pdf_booklet :as pdf)
+(import ops.comic_audio_wav :as wav)
+(import ops.comic_zip_guard :as zipg)
+(import ops.comic_camera_3d :as cam)
+
+;; Returns ABI version for comic-studio-ops WASM kernel (2).
+(def studio-ops-abi-version () -> i64 2)
+
+(def- write-fit ((dst int) (cap i64) (payload str)) -> i64 !ffi
+  (let ((n (len payload)))
+    (cond
+      ((or (fx< cap n) (fx< cap 0)) -1)
+      ((fx= n 0) 0)
+      ((ffi-ptr-null? dst) -1)
+      (t (progn (ffi-write-bytes dst n payload) n)))))
+
+(def- read-bounded ((ptr int) (n i64) (max-n i64)) -> (? str) !ffi
+  (cond
+    ((or (fx< n 0) (fx> n max-n)) nil)
+    ((fx= n 0) "")
+    ((ffi-ptr-null? ptr) nil)
+    (t (ffi-read-str ptr n))))
+
+(def studio-ops-six-gram-overlap ((src-ptr int) (src-len i64) (dst-ptr int) (dst-len i64)) -> i64 !ffi
+  (let ((src (read-bounded src-ptr src-len 131072))
+        (dst (read-bounded dst-ptr dst-len 131072)))
+    (if (or (null src) (null dst)) -1 (tqc/six-gram-overlap-count src dst))))
+
+(def studio-ops-reading-pacing-json ((txt-ptr int) (txt-len i64) (panel-count i64)
+                                     (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (let ((txt (read-bounded txt-ptr txt-len 131072)))
+    (if (null txt) -1 (write-fit out-ptr out-cap (tqc/measure-reading-pacing-json txt panel-count)))))
+
+(def studio-ops-wrap-bubble-json ((txt-ptr int) (txt-len i64) (max-width-px i64)
+                                  (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (let ((txt (read-bounded txt-ptr txt-len 8192)))
+    (if (null txt) -1 (write-fit out-ptr out-cap (tqc/wrap-bubble-lines-json txt max-width-px)))))
+
+(def studio-ops-render-script-pdf ((title-ptr int) (title-len i64)
+                                   (body-ptr int) (body-len i64)
+                                   (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (let ((title (read-bounded title-ptr title-len 512))
+        (body (read-bounded body-ptr body-len 65536)))
+    (if (or (null title) (null body))
+      -1
+      (match (pdf/render-script-pdf title body)
+        ((res/Err _) -2)
+        ((res/Ok pdf-bytes) (write-fit out-ptr out-cap pdf-bytes))))))
+
+(def studio-ops-render-comic-jpeg-pdf ((title-ptr int) (title-len i64)
+                                       (pack-ptr int) (pack-len i64)
+                                       (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (let ((title (read-bounded title-ptr title-len 512))
+        (pack (read-bounded pack-ptr pack-len 8388608)))
+    (if (or (null title) (null pack))
+      -1
+      (match (pdf/render-comic-jpeg-pdf title pack)
+        ((res/Err _) -2)
+        ((res/Ok pdf-bytes) (write-fit out-ptr out-cap pdf-bytes))))))
+
+(def studio-ops-synth-chime-wav ((panel-idx i64) (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (match (wav/synth-panel-chime-wav panel-idx)
+    ((res/Err _) -2)
+    ((res/Ok wav-bytes) (write-fit out-ptr out-cap wav-bytes))))
+
+(def studio-ops-validate-cbz-zip ((zip-ptr int) (zip-len i64)) -> i64 !ffi
+  (let ((zb (read-bounded zip-ptr zip-len 4194304)))
+    (cond
+      ((null zb) -1)
+      ((zipg/cbz-archive-safe? zb) 1)
+      (t 0))))
+
+(def studio-ops-project-camera-rig ((yaw-deg i64) (pitch-deg i64) (focal-mm i64) (subj-x i64)
+                                    (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (write-fit out-ptr out-cap (cam/project-camera-rig-json yaw-deg pitch-deg focal-mm subj-x)))
+
+(export-c "studio_ops_abi_version" studio-ops-abi-version () -> i32 :on-error -1)
+(export-c "studio_ops_six_gram_overlap" studio-ops-six-gram-overlap
+          ((src-ptr c-ptr) (src-len i32) (dst-ptr c-ptr) (dst-len i32)) -> i32 :on-error -1)
+(export-c "studio_ops_reading_pacing_json" studio-ops-reading-pacing-json
+          ((txt-ptr c-ptr) (txt-len i32) (panel-count i32) (out-ptr c-ptr) (out-cap i32))
+          -> i32 :on-error -1)
+(export-c "studio_ops_wrap_bubble_json" studio-ops-wrap-bubble-json
+          ((txt-ptr c-ptr) (txt-len i32) (max-width-px i32) (out-ptr c-ptr) (out-cap i32))
+          -> i32 :on-error -1)
+(export-c "studio_ops_render_script_pdf" studio-ops-render-script-pdf
+          ((title-ptr c-ptr) (title-len i32) (body-ptr c-ptr) (body-len i32)
+           (out-ptr c-ptr) (out-cap i32)) -> i32 :on-error -1)
+(export-c "studio_ops_render_comic_jpeg_pdf" studio-ops-render-comic-jpeg-pdf
+          ((title-ptr c-ptr) (title-len i32) (pack-ptr c-ptr) (pack-len i32)
+           (out-ptr c-ptr) (out-cap i32)) -> i32 :on-error -1)
+(export-c "studio_ops_synth_chime_wav" studio-ops-synth-chime-wav
+          ((panel-idx i32) (out-ptr c-ptr) (out-cap i32)) -> i32 :on-error -1)
+(export-c "studio_ops_validate_cbz_zip" studio-ops-validate-cbz-zip
+          ((zip-ptr c-ptr) (zip-len i32)) -> i32 :on-error -1)
+(export-c "studio_ops_project_camera_rig" studio-ops-project-camera-rig
+          ((yaw-deg i32) (pitch-deg i32) (focal-mm i32) (subj-x i32)
+           (out-ptr c-ptr) (out-cap i32)) -> i32 :on-error -1)

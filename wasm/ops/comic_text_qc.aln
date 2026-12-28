@@ -1,0 +1,143 @@
+;;; wasm/ops/comic_text_qc.aln -- [LEAF] Pure-Alien (--caps none --strict-types) Comic Text QC Library.
+;;; Zero internal world.* or sibling imports.
+;;; Provides: 6-gram originality gate, dialogue word-budget pacing JSON, and UTF-8/CJK word-boundary wrap.
+
+(module ops.comic_text_qc
+  (export six-gram-overlap-count
+          measure-reading-pacing-json
+          wrap-bubble-lines
+          wrap-bubble-lines-json)
+
+  ;; Tokenizes ASCII/UTF-8 text into alphanumeric word tokens.
+  (def- tokenize-loop ((s str) (n i64) (i i64) (cur i64) (acc (pvec str))) -> (pvec str)
+    (cond
+      ((fx>= i n) (if (fx>= cur 0) (pvec-push acc (sub s cur n)) acc))
+      ((let ((b (byte s i)))
+         (or (and (fx>= b 48) (fx<= b 57))
+             (and (fx>= b 65) (fx<= b 90))
+             (and (fx>= b 97) (fx<= b 122))))
+       (tokenize-loop s n (fx+ i 1) (if (fx< cur 0) i cur) acc))
+      (t (tokenize-loop s n (fx+ i 1) -1 (if (fx>= cur 0) (pvec-push acc (sub s cur i)) acc)))))
+
+  ;; Overflow-safe 32-bit FNV-1a signature over tokens[start..start+6) (fits signed 61-bit fixnum).
+  (def- six-gram-hash ((toks (pvec str)) (start i64) (k i64) (wi i64) (h i64)) -> i64
+    (if (fx>= k 6)
+      h
+      (let* ((w (pvec-ref toks (fx+ start k)))
+             (wn (len w)))
+        (if (fx>= wi wn)
+          (six-gram-hash toks start (fx+ k 1) 0 (fxand (fx* (fxxor h 31) 16777619) 4294967295))
+          (let* ((b0 (byte w wi))
+                 (b (if (and (fx>= b0 65) (fx<= b0 90)) (fx+ b0 32) b0)))
+            (six-gram-hash toks start k (fx+ wi 1)
+                           (fxand (fx* (fxxor h b) 16777619) 4294967295)))))))
+
+  (def- collect-six-grams ((toks (pvec str)) (i i64) (limit i64) (acc (pvec i64))) -> (pvec i64)
+    (if (fx> i limit)
+      acc
+      (collect-six-grams toks (fx+ i 1) limit
+                         (pvec-push acc (six-gram-hash toks i 0 0 2166136261)))))
+
+  (def- hash-present-p ((xs (pvec i64)) (h i64) (i i64) (n i64)) -> bool
+    (cond
+      ((fx>= i n) nil)
+      ((fx= (pvec-ref xs i) h) t)
+      (t (hash-present-p xs h (fx+ i 1) n))))
+
+  (def- count-overlaps ((src-g (pvec i64)) (dst-g (pvec i64)) (i i64) (n i64) (hits i64)) -> i64
+    (if (fx>= i n)
+      hits
+      (let ((hit (if (hash-present-p src-g (pvec-ref dst-g i) 0 (pvec-len src-g)) 1 0)))
+        (count-overlaps src-g dst-g (fx+ i 1) n (fx+ hits hit)))))
+
+  ;; Counts overlapping 6-word sequences between reference src and candidate dst (0 = clean original).
+  (def six-gram-overlap-count ((src str) (dst str)) -> i64
+    (let* ((st (tokenize-loop src (len src) 0 -1 (pvec-empty)))
+           (dt (tokenize-loop dst (len dst) 0 -1 (pvec-empty))))
+      (if (or (fx< (pvec-len st) 6) (fx< (pvec-len dt) 6))
+        0
+        (count-overlaps (collect-six-grams st 0 (fx- (pvec-len st) 6) (pvec-empty))
+                        (collect-six-grams dt 0 (fx- (pvec-len dt) 6) (pvec-empty))
+                        0 (fx- (pvec-len dt) 5) 0))))
+
+  ;; Returns dialogue word count, reading time in seconds, and visual density score (bps) as JSON.
+  (def measure-reading-pacing-json ((text str) (panel-count i64)) -> str
+    (let* ((words (pvec-len (tokenize-loop text (len text) 0 -1 (pvec-empty))))
+           (panels (if (fx< panel-count 1) 1 panel-count))
+           (read-sec (fx+ (fx/ (fx+ (fx* words 42) 50) 100) (fx/ (fx* panels 25) 10)))
+           (wpp (fx/ words panels))
+           (bps (cond ((fx<= wpp 28) 9800) ((fx<= wpp 40) 9000) ((fx<= wpp 55) 7800) (t 6200))))
+      (cat "{\"words\":" (number-to-string words)
+           ",\"panels\":" (number-to-string panels)
+           ",\"words_per_panel\":" (number-to-string wpp)
+           ",\"est_read_sec\":" (number-to-string (if (fx< read-sec 4) 4 read-sec))
+           ",\"density_bps\":" (number-to-string bps)
+           ",\"engine\":\"alien-comic-text-qc\"}")))
+
+  ;; UTF-8 sequence byte length and visual milli-unit width (CJK=172, Upper=118, Narrow=56, Default=96).
+  (def- utf8-step-width ((s str) (i i64) (n i64)) -> (pair i64 i64)
+    (let ((b (byte s i)))
+      (cond
+        ((fx< b 128)
+         (cons 1 (cond
+                   ((and (fx>= b 65) (fx<= b 90)) 118)
+                   ((or (fx= b 32) (fx= b 46) (fx= b 44) (fx= b 58) (fx= b 33) (fx= b 105) (fx= b 108)) 56)
+                   (t 96))))
+        ((and (fx>= b 224) (fx<= b 239) (fx<= (fx+ i 3) n)) (cons 3 (if (fx= b 225) 98 172)))
+        ((and (fx>= b 192) (fx<= (fx+ i 2) n)) (cons 2 96))
+        ((and (fx>= b 240) (fx<= (fx+ i 4) n)) (cons 4 172))
+        (t (cons 1 96)))))
+
+  (def- last-space-idx ((s str) (i i64)) -> i64
+    (cond ((fx< i 0) -1) ((fx= (byte s i) 32) i) (t (last-space-idx s (fx- i 1)))))
+
+  (def- json-esc-loop ((s str) (i i64) (n i64) (acc str)) -> str
+    (if (fx>= i n)
+      acc
+      (let* ((b (byte s i))
+             (piece (cond ((fx= b 34) "\\\"") ((fx= b 92) "\\\\") ((fx= b 10) "\\n")
+                          ((fx= b 13) "\\r") ((fx= b 9) "\\t") (t (sub s i (fx+ i 1))))))
+        (json-esc-loop s (fx+ i 1) n (cat acc piece)))))
+
+  (def- wrap-loop ((s str) (n i64) (i i64) (max-mw i64)
+                   (cur str) (cur-mw i64) (lines (pvec str))) -> (pvec str)
+    (cond
+      ((fx>= i n) (if (fx> (len cur) 0) (pvec-push lines cur) lines))
+      ((fx>= (pvec-len lines) 4) lines)
+      (t
+       (let* ((sw (utf8-step-width s i n))
+              (step (car sw))
+              (mw (cdr sw))
+              (ch (sub s i (fx+ i step)))
+              (b (byte s i)))
+         (cond
+           ((fx= b 10) (wrap-loop s n (fx+ i step) max-mw "" 0
+                                  (if (fx> (len cur) 0) (pvec-push lines cur) lines)))
+           ((and (fx> (fx+ cur-mw mw) max-mw) (fx> (len cur) 0))
+            (if (fx= b 32)
+              (wrap-loop s n (fx+ i step) max-mw "" 0 (pvec-push lines cur))
+              (let ((sp (last-space-idx cur (fx- (len cur) 1))))
+                (if (fx> sp 0)
+                  (wrap-loop s n (fx- i (len (sub cur (fx+ sp 1) (len cur)))) max-mw "" 0
+                             (pvec-push lines (sub cur 0 sp)))
+                  (wrap-loop s n i max-mw "" 0 (pvec-push lines cur))))))
+           (t (wrap-loop s n (fx+ i step) max-mw (cat cur ch) (fx+ cur-mw mw) lines)))))))
+
+  ;; Public Pure-Alien word/CJK-width wrapper returning vector of lines (up to 4 lines).
+  (def wrap-bubble-lines ((text str) (max-width-px i64)) -> (pvec str)
+    (let* ((usable (if (fx< max-width-px 120) 96 (fx- max-width-px 28)))
+           (max-mw (fx* (fx/ usable 7) 100)))
+      (wrap-loop text (len text) 0 max-mw "" 0 (pvec-empty))))
+
+  (def- lines-json-loop ((xs (pvec str)) (i i64) (n i64) (acc str)) -> str
+    (if (fx>= i n)
+      (cat acc "]")
+      (let* ((item (pvec-ref xs i))
+             (sep (if (fx= i 0) "" ",")))
+        (lines-json-loop xs (fx+ i 1) n
+                         (cat acc sep "\"" (json-esc-loop item 0 (len item) "") "\"")))))
+
+  ;; Public JSON array emitter for WASM C-ABI consumption.
+  (def wrap-bubble-lines-json ((text str) (max-width-px i64)) -> str
+    (let ((ls (wrap-bubble-lines text max-width-px)))
+      (lines-json-loop ls 0 (pvec-len ls) "["))))

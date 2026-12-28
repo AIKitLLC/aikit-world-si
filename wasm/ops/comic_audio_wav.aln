@@ -1,0 +1,39 @@
+;;; wasm/ops/comic_audio_wav.aln -- [LEAF] Pure-Alien (--caps none --strict-types) RIFF/WAVE Synthesizer.
+;;; Wraps official Alien stdlib `audio_pcm` + `wav` (zero internal world.* or sibling imports).
+
+(module ops.comic_audio_wav
+  (export synth-panel-chime-wav)
+
+  (import result :as res)
+  (import audio_pcm :as pcm)
+  (import wav :as wav)
+
+  ;; Generates a 16-bit mono triangle-wave sample envelope with linear decay (0.35s @ 22050 Hz).
+  (def- fill-chime-samples ((n i64) (i i64) (period i64) (acc !i64-vec)) -> !i64-vec
+    (if (fx>= i n)
+      acc
+      (let* ((phase (fxmod i period))
+             (half (fx/ period 2))
+             (tri (if (fx< phase half)
+                    (fx- (fx/ (fx* phase 28000) half) 14000)
+                    (fx- 14000 (fx/ (fx* (fx- phase half) 28000) half))))
+             (env (fx/ (fx* tri (fx- n i)) n))
+             ((next !i64-vec) (put acc i env)))
+        (fill-chime-samples n (fx+ i 1) period next))))
+
+  ;; Synthesizes a deterministic 16-bit mono RIFF/WAVE audio chime seeded by panel index (1..24).
+  (def synth-panel-chime-wav ((panel-idx i64)) -> (res/Result str str)
+    (let* ((idx
+             (cond
+               ((fx< panel-idx 1) 1)
+               ((fx> panel-idx 24) 24)
+               (t panel-idx)))
+           (rate 22050)
+           (n 7717)
+           (freq (fx+ 260 (fx* (fxmod idx 8) 55)))
+           (period (fx/ rate freq))
+           ((buf0 !i64-vec) (i64-vec-make n 0))
+           (buf (fill-chime-samples n 0 period buf0)))
+      (match (pcm/pcm-int rate 1 16 buf)
+        ((res/Err e) (res/Err e))
+        ((res/Ok p) (wav/wav-encode p))))))

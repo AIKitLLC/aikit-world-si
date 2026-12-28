@@ -293,6 +293,22 @@
 
       <div class="card-subtle" style="margin-bottom:0.65rem;">
         <div class="row-between">
+          <div><strong>0. <code>comic-studio-ops.wasm</code></strong> <span class="tiny">— 5 leaf libs: <code>text_qc</code> + <code>pdf_booklet</code> (JPEG PDF) + <code>audio_wav</code> + <code>zip_guard</code> + <code>camera_3d</code> (260 KB, 0 imports)</span></div>
+          <span class="pill mono pill-ok" id="rt-ops-pill">bundled</span>
+        </div>
+        <div class="tiny mono" style="margin:0.3rem 0;">Pure-Alien leaf libraries under <code>wasm/ops/</code> — powers 6-Gram Gate, Pacing, Illustrated <code>%PDF-1.7</code>, <code>RIFF/WAVE</code>, anti-CVE <code>.CBZ</code> &amp; Step 4 3D Camera Rig!</div>
+      </div>
+
+      <div class="card-subtle" style="margin-bottom:0.65rem;">
+        <div class="row-between">
+          <div><strong>0b. <code>comic-raster.wasm</code></strong> <span class="tiny">— Pure-Alien <code>svg</code> + <code>raster</code> + <code>png_enc</code> (393 KB, 0 imports)</span></div>
+          <span class="pill mono pill-ok" id="rt-raster-pill">bundled</span>
+        </div>
+        <div class="tiny mono" style="margin:0.3rem 0;">Anti-aliased SVG &rarr; RGBA &rarr; PNG rasterizer isolated in its own WASM worker (<code>14 ms</code> small frame).</div>
+      </div>
+
+      <div class="card-subtle" style="margin-bottom:0.65rem;">
+        <div class="row-between">
           <div><strong>1. <code>alien-candle</code> v0.3.0</strong> <span class="tiny">— In-browser GGUF LLM (WASM v128 + WebGPU + Constrained JSON)</span></div>
           <span class="pill mono" id="rt-candle-pill">idle</span>
         </div>
@@ -366,6 +382,8 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <script src="./runtimes/studio-ops/comic-studio-ops-sdk.js"></script>
+  <script src="./runtimes/raster/comic-raster-sdk.js"></script>
   <script src="./pro_panel_renderer.js"></script>
   <script src="./alien_runtimes.js"></script>
   <script src="./studio_exports.js"></script>

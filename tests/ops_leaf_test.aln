@@ -1,0 +1,61 @@
+;;; tests/ops_leaf_test.aln -- Zero-orphan native test suite for ALL 6 Pure-Alien leaf libraries under wasm/ops/.
+
+(import result :as res)
+(import ops.comic_text_qc :as tqc)
+(import ops.comic_pdf_booklet :as pdf)
+(import ops.comic_audio_wav :as wav)
+(import ops.comic_zip_guard :as zipg)
+(import ops.comic_raster_png :as rp)
+(import ops.comic_camera_3d :as cam)
+
+(def- check ((label str) (ok bool) (pf (pair i64 i64))) -> (pair i64 i64) !io
+  (if ok
+    (cons (fx+ (car pf) 1) (cdr pf))
+    (progn
+      (print (cat "[FAIL] " label))
+      (cons (car pf) (fx+ (cdr pf) 1)))))
+
+(def main () -> i64 !io
+  (let* ((pf0 (cons 0 0))
+         (pf1 (check "text-qc-6gram-clean"
+                     (fx= (tqc/six-gram-overlap-count
+                            "Nova and Toby debug the orbital relay"
+                            "Different story about Saigon rain tonight")
+                          0)
+                     pf0))
+         (pf2 (check "text-qc-6gram-copied"
+                     (fx= (tqc/six-gram-overlap-count
+                            "The orbital tether core just ignited above Sector 9"
+                            "Suddenly the orbital tether core just ignited tonight")
+                          1)
+                     pf1))
+         (pf3 (check "text-qc-pacing-json"
+                     (fx> (len (tqc/measure-reading-pacing-json "One two three four five six" 3)) 40)
+                     pf2))
+         (pf4 (check "text-qc-wrap-word-boundary"
+                     (fx>= (pvec-len (tqc/wrap-bubble-lines "Alpha beta gamma delta epsilon zeta" 180)) 2)
+                     pf3))
+         (pf5 (match (pdf/render-script-pdf "Leaf PDF" "Pure-Alien pdf_write works.")
+                ((res/Err _) (check "pdf-script-17" nil pf4))
+                ((res/Ok b) (check "pdf-script-17" (and (fx> (len b) 400) (equal (sub b 0 8) "%PDF-1.7")) pf4))))
+         (pf6 (check "pdf-jpeg-empty-rejected" (res/err-p (pdf/render-comic-jpeg-pdf "Bad" "")) pf5))
+         (pf7 (match (wav/synth-panel-chime-wav 4)
+                ((res/Err _) (check "audio-wav-riff" nil pf6))
+                ((res/Ok b) (check "audio-wav-riff" (and (fx> (len b) 1000) (equal (sub b 0 4) "RIFF")) pf6))))
+         (pf8 (check "zip-guard-rejects-corrupt" (not (zipg/cbz-archive-safe? "not-a-zip-bytes")) pf7))
+         (pf9 (check "camera-3d-json"
+                     (fx> (len (cam/project-camera-rig-json 25 -10 35 0)) 100)
+                     pf8))
+         (pf10 (match (rp/render-svg-to-png-sized
+                        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 32 32\"><rect width=\"32\" height=\"32\" fill=\"#0f766e\"/></svg>"
+                        32 32)
+                 ((res/Err _) (check "raster-svg-to-png" nil pf9))
+                 ((res/Ok b) (check "raster-svg-to-png"
+                                    (and (fx> (len b) 40) (fx= (byte b 0) 137) (fx= (byte b 1) 80))
+                                    pf9))))
+         (passed (car pf10))
+         (failed (cdr pf10)))
+    (print (cat "[OPS-LEAF-TEST] 6 Pure-Alien leaf libraries: "
+                (number-to-string passed) " passed, "
+                (number-to-string failed) " failed"))
+    (if (fx= failed 0) 0 1)))

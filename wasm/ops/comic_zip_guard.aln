@@ -1,0 +1,20 @@
+;;; wasm/ops/comic_zip_guard.aln -- [LEAF] Pure-Alien (--caps none --strict-types) Anti-CVE .CBZ Guard.
+;;; Wraps official Alien stdlib `zip_checked` (Zip-Slip, Janus, overlap & ratio Zip-Bomb defense).
+
+(module ops.comic_zip_guard
+  (export cbz-archive-safe?)
+
+  (import zip_checked :as zipc)
+
+  (def- copy-str-to-u8 ((s str) (i i64) (n i64) (buf !u8-vec)) -> !u8-vec
+    (if (fx>= i n)
+      buf
+      (let (((next !u8-vec) (put buf i (byte s i))))
+        (copy-str-to-u8 s (fx+ i 1) n next))))
+
+  ;; Returns t iff zip-bytes is a structurally valid, CVE-safe STORE-mode PKZIP / .CBZ archive.
+  (def cbz-archive-safe? ((zip-bytes str)) -> bool
+    (let* ((n (len zip-bytes))
+           ((buf0 !u8-vec) (u8-vec-make n 0))
+           (buf (copy-str-to-u8 zip-bytes 0 n buf0)))
+      (zipc/zip-valid? buf 0 n (zipc/FLAG-STORED-ONLY) 64 67108864 16))))

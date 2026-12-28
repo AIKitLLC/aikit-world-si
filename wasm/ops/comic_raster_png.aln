@@ -1,0 +1,28 @@
+;;; wasm/ops/comic_raster_png.aln -- [LEAF] Pure-Alien (--caps none --strict-types) SVG -> PNG Rasterizer.
+;;; Wraps official Alien stdlib `svg` + `raster` + `png_enc` (zero internal world.* or sibling imports).
+;;; Compiled into a dedicated zero-import `comic-raster.wasm` (6-Worker Split rule).
+
+(module ops.comic_raster_png
+  (export render-svg-to-png
+          render-svg-to-png-sized)
+
+  (import result :as res)
+  (import svg :as svg)
+
+  ;; Renders an SVG XML document into anti-aliased RGBA PNG bytes using default SvgLimits.
+  (def render-svg-to-png ((xml-str str)) -> (res/Result str str)
+    (svg/svg-render-to-png xml-str))
+
+  ;; Renders an SVG XML document into PNG bytes scaled explicitly to (width x height), capped to 1600px.
+  (def render-svg-to-png-sized ((xml-str str) (width i64) (height i64)) -> (res/Result str str)
+    (let ((w
+            (cond
+              ((fx< width 16) 16)
+              ((fx> width 1600) 1600)
+              (t width)))
+          (h
+            (cond
+              ((fx< height 16) 16)
+              ((fx> height 1600) 1600)
+              (t height))))
+      (svg/svg-render-to-png-opts xml-str w h (svg/svg-default-limits) nil))))
