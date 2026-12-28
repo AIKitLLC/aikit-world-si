@@ -6,6 +6,7 @@
 [![Storage: AlienDB ADBW v3 on R2](https://img.shields.io/badge/Storage-AlienDB_ADBW_v3_on_R2-0f766e)](src/world/aliendb_r2_store.aln)
 [![ARCADE Balanced Score](https://img.shields.io/badge/ARCADE_Balanced_Score-0.8966_PASS-0d9488)](https://aikitllc.github.io/aikit-world-si/arcade/arcade-report.html)
 [![MCP 2026-07-28 Stateless](https://img.shields.io/badge/MCP-2026--07--28_Stateless-0f766e)](https://aikitllc.github.io/aikit-world-si/.well-known/mcp/server-card.json)
+[![Change Atlas](https://github-atlas.com/badge/AIKitLLC/aikit-world-si.svg)](https://github-atlas.com/AIKitLLC/aikit-world-si?utm_source=github)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
 > **Live Production Comic Studio & 7-Step Wizard (Cloudflare Workers + R2 + Stateless MCP `2026-07-28`):** **[`https://aikit-world-si.tony-6ab.workers.dev/`](https://aikit-world-si.tony-6ab.workers.dev/)**
