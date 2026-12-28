@@ -1,10 +1,39 @@
-;;; src/world_wasm.aln -- Zero-import WebAssembly (wasm32-web) C-ABI kernel for AIKit-WORLD SI.
-;;; Exposes deterministic O(1) 7-stage Multi-Option bitmask switching, downstream stale
-;;; propagation, L4 OODA weighted continuity scoring, and Reverse-Gas Cycles guards
-;;; directly to the GitHub Pages interactive explorer with 0 host imports.
+;;; wasm/world_wasm.aln -- Zero-import WebAssembly (wasm32) C-ABI kernel for AIKit-WORLD SI & AlienDB-on-R2.
+;;; Compiles Pure-Alien domain modules + official AlienDB (db.types, db.store, db.branch, db.embed_wasm_wal)
+;;; into a single 0-import .wasm binary powering both Cloudflare Workers (R2 bucket persistence & cold-start
+;;; ADBW replay) and the interactive GitHub Pages Comic Studio.
 
-;; Returns the AIKit-WORLD SI WebAssembly ABI version (1).
-(def world-wasm-abi-version () -> i64 1)
+(import result :as res)
+(import db.store :as st)
+(import db.embed_wasm_wal :as wal)
+(import world.aliendb_r2_store :as r2db)
+(import world.comic_case_study :as cs)
+
+;; Returns the AIKit-WORLD SI + AlienDB-on-R2 WebAssembly ABI version (2).
+(def world-wasm-abi-version () -> i64 2)
+
+;; Bounded linear-memory byte writer returning exact byte length written, or -1 on null/overflow.
+(def- write-bytes-fit ((dst int) (cap i64) (payload str)) -> i64 !ffi
+  (let ((n (len payload)))
+    (cond
+      ((or (fx< cap n) (fx< cap 0)) -1)
+      ((fx= n 0) 0)
+      ((ffi-ptr-null? dst) -1)
+      (t (progn (ffi-write-bytes dst n payload) n)))))
+
+;; Bounded linear-memory byte reader returning (? str) or nil on invalid bounds.
+(def- read-bytes-bounded ((ptr int) (n i64) (max-n i64)) -> (? str) !ffi
+  (cond
+    ((or (fx< n 0) (fx> n max-n)) nil)
+    ((fx= n 0) "")
+    ((ffi-ptr-null? ptr) nil)
+    (t (ffi-read-str ptr n))))
+
+;; Sums total committed rows across all 8 Comic Studio AlienDB tables in snap.
+(def- sum-8-tables ((snap st/DbSnap) (tid i64) (acc i64)) -> i64
+  (if (fx> tid 8)
+    acc
+    (sum-8-tables snap (fx+ tid 1) (fx+ acc (r2db/snap-table-count snap tid)))))
 
 ;; Computes the downstream stale bitmask (bits 0..6 for steps 1..7) when upstream step (1..7) switches option.
 (def world-wasm-downstream-stale-mask ((changed-step i64) (ready-mask i64)) -> i64
@@ -23,7 +52,7 @@
 
 ;; Evaluates L4 Anti-Farming publish eligibility (1 = eligible, 0 = blocked).
 (def world-wasm-release-eligible ((consistency i64) (spatial i64) (dialogue i64) (layout i64)
-                                 (owner-approved i64)) -> i64
+                                  (owner-approved i64)) -> i64
   (let ((ooda (world-wasm-weighted-ooda-bps consistency spatial dialogue layout)))
     (if (and (fx= owner-approved 1) (fx>= consistency 8500) (fx>= ooda 8400))
       1
@@ -39,6 +68,50 @@
     ((fx= cloud-spot 1) 3)
     (t -1)))
 
+;; Executes the full 7-step Cyber-Lotus case study on AlienDB and writes its JSON report into out-ptr[0..out-cap).
+(def world-wasm-run-case-study-json ((out-ptr int) (out-cap i64)) -> i64 !ffi
+  (match (cs/run-cyber-lotus-case-study)
+    ((res/Err _) -1)
+    ((res/Ok ex) (write-bytes-fit out-ptr out-cap (cs/case-study-summary-json ex)))))
+
+;; Returns the number of R2 objects sealed by the Cyber-Lotus case study (8), or -1 on error.
+(def world-wasm-r2-object-count () -> i64
+  (match (cs/run-cyber-lotus-case-study)
+    ((res/Err _) -1)
+    ((res/Ok ex) (pvec-len (cs/casestudyexecution-r2-objects ex)))))
+
+;; Writes the canonical Cloudflare R2 key of sealed object obj-idx into out-ptr[0..out-cap).
+(def world-wasm-export-r2-object-key ((obj-idx i64) (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (match (cs/run-cyber-lotus-case-study)
+    ((res/Err _) -1)
+    ((res/Ok ex)
+     (let ((objs (cs/casestudyexecution-r2-objects ex)))
+       (if (or (fx< obj-idx 0) (fx>= obj-idx (pvec-len objs)))
+         -1
+         (write-bytes-fit out-ptr out-cap (r2db/r2objectentry-r2-key (pvec-ref objs obj-idx))))))))
+
+;; Writes the exact raw binary/UTF-8 body (ADBW checkpoint, WAL frames, MANIFEST, or SVG CAS) of R2 object obj-idx.
+(def world-wasm-export-r2-object-bytes ((obj-idx i64) (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (match (cs/run-cyber-lotus-case-study)
+    ((res/Err _) -1)
+    ((res/Ok ex)
+     (let ((objs (cs/casestudyexecution-r2-objects ex)))
+       (if (or (fx< obj-idx 0) (fx>= obj-idx (pvec-len objs)))
+         -1
+         (write-bytes-fit out-ptr out-cap (r2db/r2objectentry-body-bytes (pvec-ref objs obj-idx))))))))
+
+;; Cold-start verifier: replays raw R2 ADBW bytes at generation (1 or 2) and returns total recovered rows (87) or -1.
+(def world-wasm-verify-r2-adbw ((generation i64) (in-ptr int) (in-len i64)) -> i64 !ffi
+  (let ((raw (read-bytes-bounded in-ptr in-len 16777216)))
+    (if (null raw)
+      -1
+      (match (r2db/build-empty-comic-template "aliendb-cyber-lotus-ep01")
+        ((res/Err _) -1)
+        ((res/Ok tmpl)
+         (match (wal/wasm-wal-replay tmpl (r2db/comic-aliendb-schema-id) generation raw)
+           ((res/Err _) -1)
+           ((res/Ok tup) (sum-8-tables (at tup 0) 1 0))))))))
+
 (export-c "world_wasm_abi_version" world-wasm-abi-version () -> i32 :on-error -1)
 (export-c "world_wasm_downstream_stale_mask" world-wasm-downstream-stale-mask
           ((changed-step i32) (ready-mask i32)) -> i32 :on-error -1)
@@ -49,6 +122,12 @@
           -> i32 :on-error -1)
 (export-c "world_wasm_select_compute_tier" world-wasm-select-compute-tier
           ((sec-tier i32) (warm-local i32) (tee-pool i32) (cloud-spot i32)) -> i32 :on-error -1)
-
-;; No-op module entrypoint for standalone compilation checks.
-(def main () -> i64 0)
+(export-c "world_wasm_run_case_study_json" world-wasm-run-case-study-json
+          ((out-ptr c-ptr) (out-cap i32)) -> i32 :on-error -1)
+(export-c "world_wasm_r2_object_count" world-wasm-r2-object-count () -> i32 :on-error -1)
+(export-c "world_wasm_export_r2_object_key" world-wasm-export-r2-object-key
+          ((obj-idx i32) (out-ptr c-ptr) (out-cap i32)) -> i32 :on-error -1)
+(export-c "world_wasm_export_r2_object_bytes" world-wasm-export-r2-object-bytes
+          ((obj-idx i32) (out-ptr c-ptr) (out-cap i32)) -> i32 :on-error -1)
+(export-c "world_wasm_verify_r2_adbw" world-wasm-verify-r2-adbw
+          ((generation i32) (in-ptr c-ptr) (in-len i32)) -> i32 :on-error -1)

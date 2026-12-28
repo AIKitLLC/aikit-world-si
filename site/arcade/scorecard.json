@@ -5,44 +5,46 @@
   "verdict": "PASS",
   "errors": 0,
   "warnings": 0,
-  "num_entities": 116,
+  "num_entities": 154,
   "unmapped_entities": 0,
   "spec_coverage": 1.0,
   "smells_total": 0,
   "dependency_cycles": 0,
   "link_overload": 0,
   "concern_overload": 0,
-  "cohesion_family": 0.8169,
+  "cohesion_family": 0.7782,
   "metrics": {
-    "RCI": 0.8186,
-    "TurboMQ": 6.5273,
-    "BasicMQ": 0.8159,
-    "IntraConnectivity": 0.1081,
-    "InterConnectivity": 0.0189,
+    "RCI": 0.7711,
+    "TurboMQ": 7.8202,
+    "BasicMQ": 0.782,
+    "IntraConnectivity": 0.1013,
+    "InterConnectivity": 0.0217,
     "TwoWayPairRatio": 0.0,
-    "DependencyHealth": 0.9896,
-    "ComponentBalance": 0.8707,
-    "HubBalance": 0.5714,
-    "BoundaryClarity": 0.9464,
-    "DependencyDistribution": 0.75,
+    "DependencyHealth": 0.9881,
+    "ComponentBalance": 0.8766,
+    "HubBalance": 0.5556,
+    "BoundaryClarity": 0.9444,
+    "DependencyDistribution": 0.7308,
     "SmellDiscipline": 1.0,
-    "PrincipleAlignmentScore": 0.9175,
-    "BalancedArchitectureScore": 0.8796
+    "PrincipleAlignmentScore": 0.9146,
+    "BalancedArchitectureScore": 0.8592
   },
   "principle_signals": {
     "AcyclicDependencies": 1.0,
-    "LayeringHealth": 0.9922,
+    "LayeringHealth": 0.991,
     "ResponsibilityFocus": 1.0,
     "InterfaceSegregation": 1.0,
-    "ComponentBalance": 0.8707,
-    "HubBalance": 0.5714,
-    "BoundaryClarity": 0.9464,
-    "DependencyDistribution": 0.75,
+    "ComponentBalance": 0.8766,
+    "HubBalance": 0.5556,
+    "BoundaryClarity": 0.9444,
+    "DependencyDistribution": 0.7308,
     "SmellDiscipline": 1.0
   },
   "component_sizes": {
+    "aliendb-r2-store": 20,
     "attribution-evals": 17,
-    "comic-pipeline": 13,
+    "comic-case-study": 17,
+    "comic-pipeline": 14,
     "dag-state-core": 18,
     "governance-gates": 13,
     "hot-api-mcp-plane": 19,
@@ -52,9 +54,24 @@
   },
   "component_edges": [
     {
+      "from": "aliendb-r2-store",
+      "to": "ucg-ip-graph",
+      "count": 3
+    },
+    {
       "from": "attribution-evals",
       "to": "ucg-ip-graph",
       "count": 2
+    },
+    {
+      "from": "comic-case-study",
+      "to": "aliendb-r2-store",
+      "count": 11
+    },
+    {
+      "from": "comic-case-study",
+      "to": "comic-pipeline",
+      "count": 12
     },
     {
       "from": "comic-pipeline",
@@ -64,7 +81,7 @@
     {
       "from": "comic-pipeline",
       "to": "dag-state-core",
-      "count": 7
+      "count": 9
     },
     {
       "from": "comic-pipeline",

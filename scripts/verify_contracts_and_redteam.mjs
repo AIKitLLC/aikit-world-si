@@ -1,15 +1,18 @@
 #!/usr/bin/env node
 /**
- * Deterministic multi-tier verification for Pure-Alien (.aln) AIKit-WORLD SI:
- * 1. Zero-orphan Pure-Alien modules (all 8 src/world/*.aln wired in tests/world_test.aln)
+ * Deterministic multi-tier verification for Pure-Alien (.aln) AIKit-WORLD SI & AlienDB-on-R2:
+ * 1. Zero-orphan Pure-Alien modules (all 10 src/world/*.aln wired in tests/world_test.aln)
  * 2. File LOC caps (<= 600), No-Unicode-Dash in .aln, and zero /Users/<name> leaks
- * 3. Zero-import WebAssembly gate on site/aikit-world-si.wasm (< 64 KiB, 0 imports, live C-ABI execution)
- * 4. Black-box contract parity: OpenAPI 3.1 operationIds <-> hot_api_mcp_plane.aln, MCP 2026-07-28 server card, Redteam policy
+ * 3. Zero-import AlienDB WebAssembly gate on site/aikit-world-si.wasm (< 256 KiB raw, < 96 KiB gzip,
+ *    0 imports, ABI v2, live 7-step Cyber-Lotus case study + 87-row ADBW v3 CRC32C replay check)
+ * 4. Cloudflare Worker + R2 configuration & observability best-practices check (cloud/wrangler.jsonc)
+ * 5. Black-box contract parity: OpenAPI 3.1 operationIds <-> hot_api_mcp_plane.aln, MCP 2026-07-28, Redteam policy
  */
 
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import zlib from "node:zlib";
 
 const ROOT = process.cwd();
 const failures = [];
@@ -18,7 +21,7 @@ function check(cond, msg) {
   if (!cond) failures.push(msg);
 }
 
-// 1. Ensure strict Pure-Alien workspace hygiene anywhere in repository
+// 1. Strict Pure-Alien workspace hygiene anywhere in repository
 for (const forbidden of ["Cargo.toml", "Cargo.lock", "crates"]) {
   check(!fs.existsSync(path.join(ROOT, forbidden)), `Forbidden non-Alien manifest present: ${forbidden}`);
 }
@@ -28,7 +31,7 @@ const alnFiles = fs
   .filter((f) => f.endsWith(".aln"))
   .sort();
 
-check(alnFiles.length === 8, `Expected 8 sovereign Pure-Alien modules in src/world/, found ${alnFiles.length}`);
+check(alnFiles.length === 10, `Expected 10 sovereign Pure-Alien modules in src/world/, found ${alnFiles.length}`);
 
 const testRunnerSrc = fs.readFileSync(path.join(ROOT, "tests", "world_test.aln"), "utf8");
 
@@ -46,28 +49,66 @@ for (const file of alnFiles) {
   check(!/\/Users\/[A-Za-z0-9._-]+/.test(src), `Public hygiene leak (/Users/ path) in src/world/${file}`);
 }
 
-// 2. Zero-import WebAssembly binary verification (site/aikit-world-si.wasm)
+// 2. Zero-import AlienDB WebAssembly binary verification (site/aikit-world-si.wasm)
 const wasmPath = path.join(ROOT, "site", "aikit-world-si.wasm");
-check(fs.existsSync(wasmPath), "Missing compiled zero-import Alien WASM: site/aikit-world-si.wasm");
+let gzBytesLen = 0;
+check(fs.existsSync(wasmPath), "Missing compiled zero-import AlienDB WASM: site/aikit-world-si.wasm");
 if (fs.existsSync(wasmPath)) {
   const wasmBytes = fs.readFileSync(wasmPath);
-  check(wasmBytes.length > 0 && wasmBytes.length < 65536, `WASM budget exceeded: ${wasmBytes.length} B (>= 64 KiB)`);
+  gzBytesLen = zlib.gzipSync(wasmBytes, { level: 9 }).length;
+  check(wasmBytes.length > 0 && wasmBytes.length < 262144, `Raw WASM budget exceeded: ${wasmBytes.length} B (>= 256 KiB)`);
+  check(gzBytesLen < 98304, `Gzipped WASM budget exceeded: ${gzBytesLen} B (>= 96 KiB)`);
   const mod = new WebAssembly.Module(wasmBytes);
   const imports = WebAssembly.Module.imports(mod);
   check(imports.length === 0, `WASM must have 0 host imports, found ${imports.length}`);
-  const instance = new WebAssembly.Instance(mod);
-  check(instance.exports.world_wasm_abi_version() === 1, "world_wasm_abi_version() must equal 1");
+  const instance = new WebAssembly.Instance(mod, {});
+  const e = instance.exports;
+  check(typeof e.alien_lib_init === "function" && Number(e.alien_lib_init()) === 0, "alien_lib_init() must return 0");
+  check(e.world_wasm_abi_version() === 2, "world_wasm_abi_version() must equal 2");
   check(
-    instance.exports.world_wasm_downstream_stale_mask(2, 127) === 124,
+    e.world_wasm_downstream_stale_mask(2, 127) === 124,
     "world_wasm_downstream_stale_mask(2, 127) must mark steps 3..7 (bitmask 124)"
   );
   check(
-    instance.exports.world_wasm_select_compute_tier(0, 0, 1, 1) === -1,
+    e.world_wasm_select_compute_tier(0, 0, 1, 1) === -1,
     "world_wasm_select_compute_tier must block org_private when warm local GPU is offline"
   );
+
+  // Execute live 7-step Cyber-Lotus case study & ADBW v3 cold-replay inside WASM
+  const cap = 65536;
+  const ptr = Number(e.alien_wasm_alloc(cap)) >>> 0;
+  check(ptr > 0, "alien_wasm_alloc(65536) must succeed");
+  if (ptr > 0) {
+    const jsonLen = e.world_wasm_run_case_study_json(ptr, cap);
+    check(jsonLen > 400, "world_wasm_run_case_study_json must emit JSON report");
+    const rep = JSON.parse(new TextDecoder().decode(new Uint8Array(e.memory.buffer, ptr, jsonLen)));
+    check(rep.schema_id === 20261228 && rep.r2_object_count === 8, "AlienDB schema_id=20261228 and 8 R2 objects expected");
+    const ckptLen = e.world_wasm_export_r2_object_bytes(3, ptr, cap);
+    check(ckptLen > 2000, "gen-2/base.adbw checkpoint must be exported");
+    check(e.world_wasm_verify_r2_adbw(2, ptr, ckptLen) === 87, "Cold ADBW v3 replay must recover 87 AlienDB rows");
+    e.alien_wasm_free(ptr, cap);
+  }
 }
 
-// 3. Redteam policy & MCP 2026-07-28 + OpenAPI 3.1 <-> hot_api_mcp_plane.aln parity
+// 3. Cloudflare Worker + R2 configuration checks
+const wranglerRaw = fs.readFileSync(path.join(ROOT, "cloud", "wrangler.jsonc"), "utf8");
+const wranglerCfg = JSON.parse(wranglerRaw);
+check(wranglerCfg.compatibility_date >= "2026-12-28", "wrangler.jsonc compatibility_date must be current");
+check(
+  wranglerCfg.observability?.enabled === true && wranglerCfg.observability?.traces?.enabled === true,
+  "wrangler.jsonc must enable both Workers Logs and Traces"
+);
+check(
+  Array.isArray(wranglerCfg.r2_buckets) && wranglerCfg.r2_buckets.some((b) => b.binding === "ALIENDB_R2"),
+  "wrangler.jsonc must bind ALIENDB_R2 R2 bucket"
+);
+check(
+  Array.isArray(wranglerCfg.migrations) &&
+    wranglerCfg.migrations.some((m) => (m.new_sqlite_classes || []).includes("EpisodeAlienDbCoordinator")),
+  "wrangler.jsonc must configure SQLite-backed EpisodeAlienDbCoordinator Durable Object"
+);
+
+// 4. Redteam policy & MCP 2026-07-28 + OpenAPI 3.1 <-> hot_api_mcp_plane.aln parity
 const policyRaw = fs.readFileSync(path.join(ROOT, ".redteam", "policy.json"), "utf8");
 const policy = JSON.parse(policyRaw);
 const policyHash = crypto.createHash("sha256").update(policyRaw).digest("hex");
@@ -84,6 +125,8 @@ check(serverCard.stateless === true && serverCard.sessionManagement === "none", 
 const openapiRaw = fs.readFileSync(path.join(ROOT, "contracts", "openapi.yaml"), "utf8");
 const hotMcpSrc = fs.readFileSync(path.join(ROOT, "src", "world", "hot_api_mcp_plane.aln"), "utf8");
 for (const opId of [
+  "generateComicCaseStudyOnR2",
+  "getAlienDbR2Snapshot",
   "getUcgAnchorNode",
   "createAnchorSuggestion",
   "upsertCharacterBible",
@@ -95,17 +138,20 @@ for (const opId of [
   check(hotMcpSrc.includes(`"${opId}"`), `hot_api_mcp_plane.aln out of sync with OpenAPI operationId ${opId}`);
 }
 
-// 4. Docs, JSON-LD, site hygiene (0 .aln inside site/, 0 /Users/ leaks)
+// 5. Docs, Worker, JSON-LD, site hygiene (0 /Users/ leaks)
 for (const rel of [
   "docs/research/notebook-digest.md",
   "docs/ARCHITECTURE-DESIGN.md",
   "docs/COMIC-STUDIO-SPEC.md",
   "docs/ROADMAP-ISSUES.md",
   "docs/CHANGELOG.md",
-  "docs/changelog/2026-12-27.md",
   "AGENTS.md",
   "CLAUDE.md",
   "README.md",
+  "cloud/wrangler.jsonc",
+  "cloud/entry.mjs",
+  "cloud/aliendb_r2_runtime.mjs",
+  "tests/cloudflare_r2_worker_test.mjs",
   "site/index.html",
   "site/app.js",
   "site/llms.txt",
@@ -124,11 +170,11 @@ check(scorecard.language === "alien (.aln)", "scorecard.json language must be al
 check(scorecard.metrics.BalancedArchitectureScore >= 0.85, "scorecard.json BalancedArchitectureScore < 0.85");
 
 if (failures.length > 0) {
-  console.error("[FAIL] Pure-Alien contract & governance checks failed:");
+  console.error("[FAIL] Pure-Alien + AlienDB-on-R2 contract & governance checks failed:");
   for (const f of failures) console.error("  - " + f);
   process.exit(1);
 }
 
 console.log(
-  `[CONTRACTS & REDTEAM] PASS | alien_modules=${alnFiles.length} (0 orphans) | wasm=${fs.statSync(wasmPath).size}B (0 imports) | OpenAPI 3.1 + AGUL + MCP 2026-07-28 synced | policy_sha256=${policyHash.slice(0, 16)}...`
+  `[CONTRACTS & REDTEAM] PASS | alien_modules=${alnFiles.length} (0 orphans) | wasm=${fs.statSync(wasmPath).size}B (gzip9=${gzBytesLen}B, 0 imports, 87 AlienDB rows) | Worker+R2+OpenAPI+MCP 2026-07-28 synced | policy_sha256=${policyHash.slice(0, 16)}...`
 );

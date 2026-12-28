@@ -31,10 +31,14 @@ jobs:
         with:
           node-version: "24"
 
-      - name: Install & SHA-256 verify official Alien v0.1.1 Linux x86_64 compiler
+      - name: Install & SHA-256 verify official Alien v0.1.1 Linux x86_64 compiler & wasm-ld
         shell: bash
         run: |
           set -euo pipefail
+          if ! command -v wasm-ld >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq clang lld
+          fi
           TMP_DIR="$(mktemp -d)"
           curl -fsSL -o "$TMP_DIR/alien-linux-x86_64.tar.gz" \
             "https://github.com/alienlang/alien/releases/download/v0.1.1/alien-linux-x86_64.tar.gz"
@@ -47,7 +51,7 @@ jobs:
           echo "$HOME/.alien/bin" >> "$GITHUB_PATH"
           "$HOME/.alien/bin/alien" --version
 
-      - name: Run Pure-Alien fmt, --caps none --strict-types, native 24-test suite & 0-import WASM gates
+      - name: Run Pure-Alien fmt, --caps none --strict-types, 10-module AlienDB-R2 suite & 0-import WASM gates
         shell: bash
         run: |
           make test-fast ALIEN="$HOME/.alien/bin/alien" ALIEN_STDLIB="$HOME/.alien/lib"

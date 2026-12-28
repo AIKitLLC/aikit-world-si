@@ -1,0 +1,45 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "aikit-world-si",
+  "main": "entry.mjs",
+  "compatibility_date": "2026-12-28",
+  "workers_dev": true,
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    }
+  },
+  "assets": {
+    "directory": "../site",
+    "binding": "ASSETS"
+  },
+  "r2_buckets": [
+    {
+      "binding": "ALIENDB_R2",
+      "bucket_name": "aikit-world-si-aliendb"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "EPISODE_DB_COORDINATOR",
+        "class_name": "EpisodeAlienDbCoordinator"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "EpisodeAlienDbCoordinator"
+      ]
+    }
+  ]
+}

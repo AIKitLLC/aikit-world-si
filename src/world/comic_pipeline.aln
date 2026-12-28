@@ -15,7 +15,7 @@
           comicstudioorchestrator-gatekeeper comicstudioorchestrator-dag
           comicstudioorchestrator-ledger comicstudioorchestrator-audit-log
           validate-intent new-comic-orchestrator orchestrator-audit-count
-          submit-stage-intent submit-surgical-suggestion
+          submit-stage-intent submit-surgical-suggestion seed-orchestrator-stage-pair
           switch-branch-option publish-verified-release)
 
   (import result :as res)
@@ -135,6 +135,27 @@
                                   (surgicalsuggestionrequest-note req)
                                   (surgicalsuggestionrequest-cycles-budget req))))
       (submit-stage-intent orch actor-id org-slug role-code pkt)))
+
+  ;; Attaches primary and secondary OptionCandidates onto step 1..7 inside ComicStudioOrchestrator.
+  (def seed-orchestrator-stage-pair ((orch ComicStudioOrchestrator) (step i64)
+                                     (id-a str) (id-b str) (uri str) (parent str))
+    -> (res/Result ComicStudioOrchestrator str)
+    (match (dag/build-option-candidate id-a uri parent (cat id-a " primary") 9550 t (cat "cid-" id-a))
+      ((res/Err e0) (res/Err e0))
+      ((res/Ok ca)
+       (match (dag/build-option-candidate id-b uri parent (cat id-b " branch") 9420 t (cat "cid-" id-b))
+         ((res/Err e1) (res/Err e1))
+         ((res/Ok cb)
+          (match (dag/attach-stage-option (comicstudioorchestrator-dag orch) step ca t)
+            ((res/Err e2) (res/Err e2))
+            ((res/Ok d1)
+             (match (dag/attach-stage-option d1 step cb nil)
+               ((res/Err e3) (res/Err e3))
+               ((res/Ok d2)
+                (res/Ok (make-comicstudioorchestrator (comicstudioorchestrator-gatekeeper orch)
+                                                      d2
+                                                      (comicstudioorchestrator-ledger orch)
+                                                      (comicstudioorchestrator-audit-log orch))))))))))))
 
   ;; Switches active OptionCandidate (A/B/C) in O(1) and returns impacted downstream steps.
   (def switch-branch-option ((orch ComicStudioOrchestrator) (actor-id str) (org-slug str)

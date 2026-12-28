@@ -1,13 +1,14 @@
 openapi: 3.1.0
 info:
-  title: AIKit-WORLD SI — UCG & Async Multi-Option Comic Studio Control Plane
-  version: 0.1.0
-  summary: Stateless MCP 2026-07-28 & OpenAPI 3.1 contract compatible with @aikitstudio/agul-react and A2UI v0.8.
+  title: AIKit-WORLD SI — Pure-Alien 7-Step Comic Studio on AlienDB + Cloudflare R2
+  version: 0.2.0
+  summary: Stateless MCP 2026-07-28 & OpenAPI 3.1 contract backed by Pure-Alien AlienDB ADBW v3 on Cloudflare R2.
   description: >
-    Thin hot control plane (`hot-api-mcp-plane`) orchestrating the 7-stage Async Multi-Option
-    Comic & Webtoon Studio over the Universal Content Graph (`ucg://<project>/<domain>/<node>#<anchor>`).
-    Heavy rendering and typesetting jobs always return `202 Accepted` async leases consumed by
-    isolated worker planes (`media-render-workers`, `typesetting-export-worker`).
+    Thin hot control plane (`hot-api-mcp-plane`) and Cloudflare Worker + Durable Object gateway (`cloud/entry.mjs`)
+    orchestrating the 7-stage Async Multi-Option Comic & Webtoon Studio over the Universal Content Graph
+    (`ucg://<project>/<domain>/<node>#<anchor>`). All state (8 MVCC relational tables, O(1) `db.branch` forks,
+    24 decomposed SVG panel layers, 24 multi-locale `VI/EN/JP/KR` vector speech bubbles, leases, and `calc_receipt_v2`
+    royalty splits) is persisted in Castagnoli CRC32C-sealed AlienDB `ADBW` v3 checkpoints & WAL frames on Cloudflare R2.
   license:
     name: Apache-2.0
     url: https://www.apache.org/licenses/LICENSE-2.0
@@ -27,8 +28,70 @@ tags:
     description: Universal Content Graph anchor reads and Suggestion-First surgical patches.
   - name: ComicStudio
     description: 7-Stage Async Multi-Option Comic production DAG, O(1) option switching, and L4 release publishing.
+  - name: AlienDBR2
+    description: Pure-Alien MVCC AlienDB (`ADBW` v3 + Castagnoli CRC32C) checkpoints, WAL streams, and FastCDC CAS on Cloudflare R2.
 
 paths:
+  /v1/case-study/generate:
+    post:
+      tags: [ComicStudio, AlienDBR2]
+      operationId: generateComicCaseStudyOnR2
+      summary: Execute full 7-step Cyber-Lotus Ep.01 comic case study in Pure-Alien WASM and persist ADBW v3 + CAS objects to Cloudflare R2
+      x-agul-surface: agul.comic.casestudy
+      x-a2ui-card: comic-casestudy-generator
+      responses:
+        "201":
+          description: 87 rows committed across 8 AlienDB tables and 8 R2 objects (MANIFEST + ADBW base/WAL/ckpt + SVG CAS) sealed to R2
+          content:
+            application/json:
+              schema:
+                type: object
+
+  /v1/aliendb/r2/snapshot:
+    get:
+      tags: [AlienDBR2]
+      operationId: getAlienDbR2Snapshot
+      summary: Cold-start replay & Castagnoli CRC32C verification of AlienDB ADBW v3 checkpoint & WAL frames directly from Cloudflare R2
+      x-agul-surface: agul.aliendb.r2
+      x-a2ui-card: aliendb-r2-inspector
+      parameters:
+        - name: series
+          in: query
+          required: false
+          schema:
+            type: string
+            default: cyber-lotus
+        - name: episode
+          in: query
+          required: false
+          schema:
+            type: string
+            default: ep01
+      responses:
+        "200":
+          description: Verified AlienDB snapshot table counts, LSN, and R2 ETags
+          content:
+            application/json:
+              schema:
+                type: object
+        "422":
+          description: CorruptAlienDbCheckpoint — Castagnoli CRC32C or ADBW schema check failed closed
+
+  /v1/aliendb/r2/object/{r2Key}:
+    get:
+      tags: [AlienDBR2]
+      operationId: getAlienDbR2Object
+      summary: Stream raw AlienDB ADBW checkpoint/WAL bytes or FastCDC SVG/JSON CAS asset from Cloudflare R2
+      parameters:
+        - name: r2Key
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Raw R2 object stream with `x-aliendb-crc32c` integrity header
+
   /mcp/v2:
     post:
       tags: [MCPv2]

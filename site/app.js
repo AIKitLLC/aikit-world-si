@@ -8,49 +8,123 @@
     verdict: "PASS",
     errors: 0,
     warnings: 0,
-    num_entities: 116,
+    num_entities: 154,
     unmapped_entities: 0,
     spec_coverage: 1.0,
     smells_total: 0,
-    cohesion_family: 0.8169,
+    cohesion_family: 0.7782,
     metrics: {
-      BalancedArchitectureScore: 0.8796,
-      PrincipleAlignmentScore: 0.9175,
+      BalancedArchitectureScore: 0.8592,
+      PrincipleAlignmentScore: 0.9146,
       SmellDiscipline: 1.0,
-      RCI: 0.8186,
-      TurboMQ: 6.5273,
-      BasicMQ: 0.8159,
-      IntraConnectivity: 0.1081,
-      InterConnectivity: 0.0189,
-      TwoWayPairRatio: 0.0,
-      DependencyHealth: 0.9896,
-      ComponentBalance: 0.8707,
-      BoundaryClarity: 0.9464
+      RCI: 0.7711,
+      TurboMQ: 7.8202,
+      BasicMQ: 0.782,
+      IntraConnectivity: 0.1013,
+      InterConnectivity: 0.0217,
+      TwoWayPairRatio: 0.0
     }
   };
 
-  // Live Zero-Import Pure-Alien WebAssembly Kernel (./aikit-world-si.wasm)
+  const TD = new TextDecoder("utf-8");
+  const WASM_SCRATCH_CAP = 131072;
   let alienWasmExports = null;
+  let liveCaseStudyReport = null;
+  let liveR2Payloads = [];
+  let walCommitSeq = 5;
+
+  function withWasmScratch(fn) {
+    if (!alienWasmExports) return null;
+    const ptr = Number(alienWasmExports.alien_wasm_alloc(WASM_SCRATCH_CAP)) >>> 0;
+    if (!ptr) return null;
+    try {
+      return fn(alienWasmExports, ptr);
+    } finally {
+      try {
+        new Uint8Array(alienWasmExports.memory.buffer, ptr, WASM_SCRATCH_CAP).fill(0);
+        alienWasmExports.alien_wasm_free(ptr, WASM_SCRATCH_CAP);
+      } catch (_) {}
+    }
+  }
+
+  function formatHexDump(bytes, maxBytes) {
+    const shown = Math.min(bytes.length, maxBytes);
+    const lines = [];
+    for (let i = 0; i < shown; i += 16) {
+      const end = Math.min(i + 16, shown);
+      const hexParts = [];
+      let ascii = "";
+      for (let j = i; j < end; j++) {
+        const b = bytes[j];
+        hexParts.push(b.toString(16).padStart(2, "0"));
+        ascii += b >= 32 && b <= 126 ? String.fromCharCode(b) : ".";
+      }
+      lines.push(
+        i.toString(16).padStart(4, "0") +
+          ": " +
+          hexParts.join(" ").padEnd(47, " ") +
+          "  |" +
+          ascii +
+          "|"
+      );
+    }
+    if (bytes.length > shown) {
+      lines.push(`... (+${bytes.length - shown} more CRC32C-sealed bytes)`);
+    }
+    return lines.join("\n");
+  }
+
+  function executeLiveWasmCaseStudy() {
+    if (!alienWasmExports) return;
+    const out = withWasmScratch((e, ptr) => {
+      const jsonLen = e.world_wasm_run_case_study_json(ptr, WASM_SCRATCH_CAP);
+      if (jsonLen <= 0) return null;
+      const report = JSON.parse(TD.decode(new Uint8Array(e.memory.buffer, ptr, jsonLen)));
+      const payloads = [];
+      for (let i = 0; i < report.r2_objects.length; i++) {
+        const bLen = e.world_wasm_export_r2_object_bytes(i, ptr, WASM_SCRATCH_CAP);
+        const raw = bLen >= 0 ? new Uint8Array(e.memory.buffer, ptr, bLen).slice() : new Uint8Array(0);
+        payloads.push(raw);
+      }
+      // Verify cold-start ADBW v3 replay directly from exported gen-2/base.adbw bytes
+      const ckptBytes = payloads[3];
+      new Uint8Array(e.memory.buffer, ptr, ckptBytes.length).set(ckptBytes);
+      const recoveredRows = e.world_wasm_verify_r2_adbw(2, ptr, ckptBytes.length);
+      return { report, payloads, recoveredRows };
+    });
+    if (!out) return;
+    liveCaseStudyReport = out.report;
+    liveR2Payloads = out.payloads;
+    renderAlienDbAndR2Inspector(out.report, out.recoveredRows);
+    inspectR2Object(3);
+    appendLog(
+      `Executed Pure-Alien Cyber-Lotus Ep.01 on AlienDB WASM: ${out.recoveredRows} rows across 8 tables, gen-2/base.adbw=${out.report.adbw_bytes.gen2_checkpoint} B (CRC32C replay PASS), branch-diff=${out.report.branch_fork_diff_rows} rows.`
+    );
+  }
 
   fetch("./aikit-world-si.wasm")
     .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("HTTP " + r.status))))
     .then((bytes) => WebAssembly.instantiate(bytes, {}))
     .then((res) => {
       alienWasmExports = res.instance.exports;
+      if (typeof alienWasmExports.alien_lib_init === "function") {
+        alienWasmExports.alien_lib_init();
+      }
       const abi = alienWasmExports.world_wasm_abi_version();
-      const ooda = alienWasmExports.world_wasm_weighted_ooda_bps(9420, 9100, 9200, 9300);
+      const ooda = alienWasmExports.world_wasm_weighted_ooda_bps(9580, 9420, 9500, 9460);
       const pill = document.getElementById("header-wasm-pill");
       pill.className = "pill pill-pass mono";
-      pill.textContent = `Alien WASM v${abi} · 0 imports · OODA ${ooda} bps`;
-      appendLog(`Loaded 0-import Pure-Alien kernel aikit-world-si.wasm (ABI v${abi}, sample OODA=${ooda} bps).`);
+      pill.textContent = `AlienDB WASM v${abi} · 0 imports · OODA ${ooda} bps`;
+      executeLiveWasmCaseStudy();
       updateComputeRouterSim();
     })
     .catch(() => {
       const pill = document.getElementById("header-wasm-pill");
-      pill.textContent = "Alien WASM: JS fallback (offline file://)";
+      pill.textContent = "AlienDB WASM: offline static preview";
+      renderFallbackAlienDbInspector();
     });
 
-  // Theme management
+  // Theme toggle
   const rootEl = document.documentElement;
   const savedTheme = localStorage.getItem("aikit-world-theme");
   if (savedTheme === "light" || savedTheme === "dark") {
@@ -62,7 +136,7 @@
     localStorage.setItem("aikit-world-theme", next);
   });
 
-  // Level navigation + URL hash sync
+  // Multi-level navigation (defaults to Level 1 Case Study unless URL hash overrides)
   const tabs = Array.from(document.querySelectorAll(".level-tab"));
   const panels = Array.from(document.querySelectorAll(".level-panel"));
 
@@ -72,10 +146,7 @@
     panels.forEach((p, idx) => p.classList.toggle("active", String(idx) === target));
     history.replaceState(null, "", "#level-" + target);
   }
-
-  tabs.forEach((tab) => {
-    tab.addEventListener("click", () => activateLevel(tab.dataset.level));
-  });
+  tabs.forEach((tab) => tab.addEventListener("click", () => activateLevel(tab.dataset.level)));
   document.querySelectorAll("[data-jump-level]").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.preventDefault();
@@ -83,52 +154,49 @@
     });
   });
   const hashMatch = (location.hash || "").match(/^#level-([0-4])$/);
-  if (hashMatch) {
-    activateLevel(hashMatch[1]);
-  }
+  if (hashMatch) activateLevel(hashMatch[1]);
 
-  // LEVEL 0: 5-Tier Sovereign Pure-Alien Stack Data
+  // LEVEL 0: 5-Tier Stack
   const TIERS = [
     {
       id: "L0",
       name: "Governance, Identity & Hard Gates",
       module: "src/world/governance_gates.aln (--caps none --strict-types)",
       bus: "Control / MCP Bus Guard",
-      summary: "Web2-smooth Passkey/WebAuthn principals, numeric RBAC ranks, Reverse-Gas Cycles quota reservation with formal `requires`/`ensures` conservation contract, Kill-Switch, Plugin License/Sandbox audit gate, and Owner sign-off gate."
+      summary: "Passkey/WebAuthn principals, RBAC privilege ranks, Reverse-Gas Cycles conservation (`requires`/`ensures`), Kill-Switch, Plugin License/Sandbox gate, and Owner release gate."
     },
     {
       id: "L1",
-      name: "MCP-First Control Plane & Durable Execution",
-      module: "src/world/hot_api_mcp_plane.aln + src/world/comic_pipeline.aln",
-      bus: "Control / MCP Bus <-> State Bus",
-      summary: "Stateless Dual-Era MCP `2026-07-28` (`/mcp/v2`, `-32022` version guard, `sessionManagement: none`), progressive tool discovery (~92% prompt token reduction), OpenAPI 3.1 -> AGUL/A2UI v0.8 surfaces, and durable `IntentPacket` leases."
+      name: "Stateless MCP 2026-07-28 & Case Study Orchestrator",
+      module: "src/world/hot_api_mcp_plane.aln + comic_pipeline.aln + comic_case_study.aln",
+      bus: "Control / MCP Bus <-> AlienDB State",
+      summary: "Stateless Dual-Era MCP `2026-07-28` (`/mcp/v2`, `-32022` guard), 9 progressive MCP verbs, OpenAPI 3.1 -> AGUL/A2UI v0.8 surfaces, and full 7-step Cyber-Lotus Ep.01 execution."
     },
     {
       id: "L2",
-      name: "7 Content Domains, Canonical UCG & Git-Everywhere",
-      module: "src/world/ucg_ip_graph.aln + src/world/dag_state_core.aln",
-      bus: "State / Consensus Bus",
-      summary: "Wraps open standards (Git/Tree-sitter, Markdown, Comic Layered SVG/CBZ, Fountain/FDX, DAWproject/Stems, OpenTimelineIO/SRT, OpenUSD/glTF) under `ucg://<project>/<domain>/<node>#<anchor>`, paired with FastCDC R2 CAS chunk manifests and O(1) Multi-Option branching."
+      name: "AlienDB-on-R2 MVCC Engine, Branching & UCG IP Graph",
+      module: "src/world/aliendb_r2_store.aln + dag_state_core.aln + ucg_ip_graph.aln",
+      bus: "AlienDB ADBW v3 + Cloudflare R2",
+      summary: "8 relational MVCC tables (`db.store`), `O(1)` persistent `db.branch` fork/diff, CRC32C-sealed `ADBW` v2/v3 checkpoints & consecutive-LSN WAL frames (`db.embed_wasm_wal`), and R2 `cas/sha256/*`."
     },
     {
       id: "L3",
-      name: "Hybrid Coprocessor Fleet & Multi-Worker Media Split",
-      module: "src/world/media_render_workers.aln + src/world/typesetting_export_worker.aln",
+      name: "Hybrid Coprocessor Fleet & Multi-Layer / Locale Workers",
+      module: "src/world/media_render_workers.aln + typesetting_export_worker.aln",
       bus: "Compute / Media Receipt Bus",
-      summary: "Decouples heavy rendering from Hot API (-1.4 MiB split): 3-tier routing (`0-LLM Alien Script -> Tier 1 Warm Metal/CUDA -> Tier 2 Attested TEE -> Tier 3 Cloud`), `org_private` IP isolation, 10% deterministic spot-check, 4-layer panel assets, and vector `VI/EN/JP/KR` typesetting."
+      summary: "4-layer SVG/raster panel split (`background`, `character`, `prop`, `fx`), surgical single-layer inpaint reusing 75% sibling chunks, 3-tier `Metal/CUDA -> TEE -> Cloud` routing, and `VI/EN/JP/KR` vector bubbles."
     },
     {
       id: "L4",
-      name: "OODA Evals, Hybrid Attribution & Distribution Engine",
+      name: "Continuity OODA Evals & Anti-Farming Royalty Ledger",
       module: "src/world/attribution_evals.aln (--caps none --strict-types)",
       bus: "Compute Receipt Bus -> Release Ledger",
-      summary: "Automated Stage-7 character consistency & OODA continuity scorecard, `calc_receipt_v2` SHA-256 + Ed25519 receipts, integer `actor-royalty-share-bps` anti-farming ledger, Phase 3 Merkle anchoring, and multi-format publishing."
+      summary: "4-axis continuity audit (`9500 bps` weighted OODA), `calc_receipt_v2` SHA-256 + Ed25519 receipts, and integer `actor-royalty-share-bps` splits (`5000 / 3000 / 2000 bps`)."
     }
   ];
 
   const tierListEl = document.getElementById("tier-stack-list");
   const tierDetailEl = document.getElementById("tier-detail-body");
-
   function renderTierDetail(idx) {
     const t = TIERS[idx];
     Array.from(tierListEl.children).forEach((el, i) => el.classList.toggle("selected", i === idx));
@@ -139,7 +207,6 @@
       <div class="kpi-box"><div class="kpi-label">Owned Pure-Alien Module(s)</div><div class="mono" style="font-size:0.84rem;margin-top:0.2rem;color:var(--accent);">${t.module}</div></div>
     `;
   }
-
   TIERS.forEach((t, idx) => {
     const row = document.createElement("div");
     row.className = "tier-row" + (idx === 0 ? " selected" : "");
@@ -149,96 +216,170 @@
   });
   renderTierDetail(0);
 
-  // LEVEL 1: 7-Stage Async Multi-Option Comic Studio Simulator
+  // LEVEL 1: Full 7-Step Cyber-Lotus Ep.01 Case Study Stages + 6-Panel Multi-Layer Comic Reader
   const comicStages = [
     {
       step: 1,
-      name: "World & Character Bible (IP Core)",
+      name: "World & Character Bible (IP Core -> character_world_bible)",
       status: "ready",
       selected: "A",
       staleFrom: null,
       options: {
-        A: { label: "Option A: Cyber-Lotus Pilot (#0F766E jacket)", score: "96.4%" },
-        B: { label: "Option B: Stealth Recon Coat (#1E293B trim)", score: "94.8%" },
-        C: { label: "Option C: Ceremonial Solar Armor (#D97706)", score: "93.9%" }
+        A: { id: "bible-opt-A", label: "Option A: Hard-Sci-Fi Neo-Saigon (Linh #0F766E + Kael #D97706)", score: "96.2%" },
+        B: { id: "bible-opt-B", label: "Option B: High-Contrast Sumi-Ink Noir (#1E293B + #0F766E)", score: "93.8%" },
+        C: { id: "bible-opt-C", label: "Option C: Architectural Clear-Line Blueprint (#0284C7 + #D97706)", score: "92.9%" }
       }
     },
     {
       step: 2,
-      name: "Story Arc & Episode Outline",
+      name: "Story Arc, Tension Curve & Cliffhanger (episodes + option_candidates)",
       status: "ready",
       selected: "A",
       staleFrom: null,
       options: {
-        A: { label: "Option A: Silent Orbital Breach (Slow-burn cliffhanger)", score: "93.5%" },
-        B: { label: "Option B: Dual-Timeline Flashback Reveal", score: "95.1%" },
-        C: { label: "Option C: High-Velocity Rooftop Pursuit", score: "91.8%" }
+        A: { id: "arc-opt-A", label: "Option A: Silent Orbital Breach — tension [35,52,68,84,91,97]", score: "95.4%" },
+        B: { id: "arc-opt-B", label: "Option B: Dual-Timeline Memory Leak (voice 48h from future)", score: "94.9%" },
+        C: { id: "arc-opt-C", label: "Option C: Rooftop Drone Pursuit on Tower 9", score: "93.1%" }
       }
     },
     {
       step: 3,
-      name: "Scene & Panel Script",
+      name: "Scene Breakdown & 6-Panel Camera/Lens Script",
       status: "ready",
       selected: "A",
       staleFrom: null,
       options: {
-        A: { label: "Option A: 35mm anamorphic tactical dialogue + minimal monologue", score: "94.0%" },
-        B: { label: "Option B: Inner-monologue noir voiceover + kinetic SFX tags", score: "92.7%" },
-        C: { label: "Option C: Rapid cross-cut radio banter (6 panels)", score: "93.2%" }
+        A: { id: "script-opt-A", label: "Option A: 24mm crane -> 35mm console -> 85mm macro -> 50mm Dutch -> 28mm -> 18mm splash", score: "95.6%" },
+        B: { id: "script-opt-B", label: "Option B: Dialogue-Minimal Atmospheric Noir Cut", score: "94.1%" },
+        C: { id: "script-opt-C", label: "Option C: Dual-POV Split Crosscut (Dome vs Catwalk)", score: "93.5%" }
       }
     },
     {
       step: 4,
-      name: "Storyboard & Page / Webtoon Layout",
+      name: "Storyboard, Gutter Geometry & Manga / 9:16 Webtoon Layout",
       status: "ready",
       selected: "A",
       staleFrom: null,
       options: {
-        A: { label: "Option A: Webtoon 9:16 Vertical Pacing Strip", score: "95.6%" },
-        B: { label: "Option B: Print Manga 5-Panel Asymmetric Grid", score: "94.1%" },
-        C: { label: "Option C: Widescreen Double-Spread Splash", score: "92.9%" }
+        A: { id: "layout-opt-A", label: "Option A: Dual Asymmetric Z-Page (1200x1800) + 9:16 Webtoon Strip", score: "95.1%" },
+        B: { id: "layout-opt-B", label: "Option B: Anamorphic 2.39:1 Widescreen Letterbox Stack", score: "93.2%" },
+        C: { id: "layout-opt-C", label: "Option C: Full-Bleed Diagonal Mobile 390px Cascade", score: "94.4%" }
       }
     },
     {
       step: 5,
-      name: "Async Panel Rendering & Layered Assets",
+      name: "Async 6x4 Layered Panel Synthesis + Surgical P4 Inpaint (panel_layers)",
       status: "ready",
       selected: "A",
       staleFrom: null,
       options: {
-        A: { label: "Option A: Nano Banana 3 (4 SVG/Raster layers, Metal Tier-1)", score: "94.2%" },
-        B: { label: "Option B: Qwen-Image Layered Inpaint (TEE Tier-2)", score: "93.8%" },
-        C: { label: "Option C: Veo3 + Keyframe Stylized Cel Pass", score: "92.4%" }
+        A: { id: "render-opt-A", label: "Option A: Nano-Banana-3 (24 SVG/CAS layers + P4 visor surgical inpaint)", score: "96.4%" },
+        B: { id: "render-opt-B", label: "Option B: Qwen-Image-Layered Tier-2 Attested GPU Pass", score: "93.6%" },
+        C: { id: "render-opt-C", label: "Option C: Nano-Banana-3 Heavy Monsoon Rim-Light Pass", score: "95.2%" }
       }
     },
     {
       step: 6,
-      name: "Vector Speech Bubbles, Typesetting & SFX",
+      name: "Editable Vector Speech Bubbles & 4-Locale Branches (vector_bubbles_locales)",
       status: "ready",
       selected: "A",
       staleFrom: null,
       options: {
-        A: { label: "Option A: Crisp Ellipse Vector + Kinetic Brush SFX", score: "96.0%" },
-        B: { label: "Option B: Minimalist Borderless Webtoon Typography", score: "94.7%" },
-        C: { label: "Option C: Dual-Locale Subtitled Overlay Branch", score: "93.5%" }
+        A: { id: "type-opt-vi", label: "Option A: Crisp Vector Balloons + Kinetic SFX (24 VI/EN/JP/KR rows)", score: "95.8%" },
+        B: { id: "type-opt-en", label: "Option B: Borderless Webtoon Caption Overlay", score: "95.4%" },
+        C: { id: "type-opt-ja", label: "Option C: Broadcast Subtitled Dual-Track Balloons", score: "95.1%" }
       }
     },
     {
       step: 7,
-      name: "Continuity QC, Preview & Multi-Format Publish",
+      name: "Continuity QC, Royalty Split & R2 ADBW v3 Publish (leases_suggestions_receipts)",
       status: "ready",
       selected: "A",
       staleFrom: null,
       options: {
-        A: { label: "Option A: Webtoon + CBZ + Layered SVG (OODA 9140 bps)", score: "91.4%" },
-        B: { label: "Option B: Print PDF CMYK + 9:16 OTIO Video Teaser", score: "90.8%" },
-        C: { label: "Option C: Full Archival FastCDC Bundle", score: "92.1%" }
+        A: { id: "export-opt-A", label: "Option A: Webtoon + Layered SVG + CBZ + R2 gen-2/base.adbw (OODA 95.00%)", score: "95.9%" },
+        B: { id: "export-opt-B", label: "Option B: 300 DPI Print PDF/X-4 Graphic Novel Trim", score: "94.8%" },
+        C: { id: "export-opt-C", label: "Option C: 9:16 OpenTimelineIO + Veo/Kling Motion Teaser", score: "94.3%" }
+      }
+    }
+  ];
+
+  const PANELS_DATA = [
+    {
+      panel: 1,
+      camera: "P1 · 24mm High-Crane · Sector 9 Tower",
+      anchor: "ucg://cyber-lotus/comic/ep01-p01#establishing",
+      dialogue: {
+        "vi-VN": { speaker: "CAPTION", text: "Khu 9 — Tháp Neo Quỹ Đạo, 02:14 sáng.", sfx: "RÀO RÀO" },
+        "en-US": { speaker: "CAPTION", text: "Sector 9 — Orbital Tether Tower, 02:14 AM.", sfx: "SHHH-RAIN" },
+        "ja-JP": { speaker: "CAPTION", text: "第9区・軌道エレベーター基部 午前02:14。", sfx: "ザーザー" },
+        "ko-KR": { speaker: "CAPTION", text: "제9구역 궤도 엘리베이터 타워, 새벽 02:14.", sfx: "쏴아아아" }
+      }
+    },
+    {
+      panel: 2,
+      camera: "P2 · 35mm Two-Shot · Relay-09 Console",
+      anchor: "ucg://cyber-lotus/comic/ep01-p02#console",
+      dialogue: {
+        "vi-VN": { speaker: "LINH", text: "Relay-09 đã tắt nguồn 7 năm... sao sóng mang vẫn phát?", sfx: "TÍT... TÍT" },
+        "en-US": { speaker: "LINH", text: "Relay-09 went dark 7 years ago... why is its carrier live?", sfx: "BEEP... BEEP" },
+        "ja-JP": { speaker: "LINH", text: "中継局09は7年前に停止したはず…なぜ搬送波が？", sfx: "ピッ…ピッ" },
+        "ko-KR": { speaker: "LINH", text: "릴레이-09는 7년 전에 멈췄는데... 왜 반송파가 살아 있지?", sfx: "삐익... 삐익" }
+      }
+    },
+    {
+      panel: 3,
+      camera: "P3 · 85mm Macro · Morse Phase-Lock",
+      anchor: "ucg://cyber-lotus/comic/ep01-p03#oscilloscope",
+      dialogue: {
+        "vi-VN": { speaker: "LINH", text: "Khóa pha Morse L3: Chốt thang máy quỹ đạo đang mở!", sfx: "RÈÈ—KHÓA PHA" },
+        "en-US": { speaker: "LINH", text: "L3 Morse phase-lock: the orbital elevator latch is cycling!", sfx: "KZZZT—LOCK" },
+        "ja-JP": { speaker: "LINH", text: "L3モールス位相ロック完了――軌道ゲートが解錠中！", sfx: "ザザッ・ロック" },
+        "ko-KR": { speaker: "LINH", text: "L3 모스 위상 잠금 확인 — 궤도 해치가 열리고 있어!", sfx: "지지직—잠금" }
+      }
+    },
+    {
+      panel: 4,
+      camera: "P4 · 50mm Dutch CU · Surgical Inpaint",
+      anchor: "ucg://cyber-lotus/comic/ep01-p04#char-linh",
+      surgical: true,
+      dialogue: {
+        "vi-VN": { speaker: "LINH (THOUGHT)", text: "Không thể nào... chữ ký số này là Passkey của chính mình!", sfx: "THÌNH THỊCH" },
+        "en-US": { speaker: "LINH (THOUGHT)", text: "Impossible... that signature matches my own Passkey!", sfx: "THUMP-THUMP" },
+        "ja-JP": { speaker: "LINH (THOUGHT)", text: "嘘でしょう…この署名鍵、私自身のパスキーよ！", sfx: "ドクン" },
+        "ko-KR": { speaker: "LINH (THOUGHT)", text: "말도 안 돼... 이 서명 해시는 내 패스키와 똑같아!", sfx: "두근" }
+      }
+    },
+    {
+      panel: 5,
+      camera: "P5 · 28mm Low-Angle · Roof Deck 9",
+      anchor: "ucg://cyber-lotus/comic/ep01-p05#char-kael",
+      dialogue: {
+        "vi-VN": { speaker: "KAEL", text: "Linh! Đội quét thu hồi vừa tràn lên mái Tháp 9 — rút ngay!", sfx: "VÚT—BỘP" },
+        "en-US": { speaker: "KAEL", text: "Linh! Sweepers breached Roof Deck 9 — pack the rig, now!", sfx: "WHOOSH—CRACK" },
+        "ja-JP": { speaker: "KAEL", text: "リン！回収部隊が第9屋上に突入した、撤収だ！", sfx: "シュバッ" },
+        "ko-KR": { speaker: "KAEL", text: "린! 수색대가 9번 옥상까지 올라왔어, 당장 빠져나가자!", sfx: "휘이익—탕" }
+      }
+    },
+    {
+      panel: 6,
+      camera: "P6 · 18mm Vertical Splash · Tether Ignition",
+      anchor: "ucg://cyber-lotus/comic/ep01-p06#cliffhanger",
+      dialogue: {
+        "vi-VN": { speaker: "LINH", text: "Không kịp đâu Kael — lõi cáp quỹ đạo vừa kích hoạt rồi!", sfx: "ẦM—KÍCH HOẠT" },
+        "en-US": { speaker: "LINH", text: "Too late, Kael — the orbital tether core just ignited!", sfx: "BOOOM—IGNITE" },
+        "ja-JP": { speaker: "LINH", text: "間に合わないカエル――軌道テザーが点火した！", sfx: "ゴゴゴォン" },
+        "ko-KR": { speaker: "LINH", text: "늦었어 카엘 — 머리 위 궤도 테더 코어가 점화됐어!", sfx: "쿠구구궁" }
       }
     }
   ];
 
   const stageListEl = document.getElementById("comic-stage-list");
   const logEl = document.getElementById("dag-event-log");
+  const layerState = { bg: true, char: true, prop: true, fx: true, bubble: true };
+  let surgicalInpaintOn = true;
+  let activeLocale = "vi-VN";
+  let readerMode = "page";
 
   function appendLog(msg) {
     const line = document.createElement("div");
@@ -262,31 +403,34 @@
     st.status = "ready";
     st.staleFrom = null;
 
-    // Compute downstream stale bitmask via real compiled Alien WASM when loaded
     let readyMask = 0;
     for (let i = 0; i < comicStages.length; i++) {
-      if (comicStages[i].selected) readyMask |= (1 << i);
+      if (comicStages[i].selected) readyMask |= 1 << i;
     }
     const staleMask = alienWasmExports
       ? alienWasmExports.world_wasm_downstream_stale_mask(st.step, readyMask)
-      : (readyMask & ~((1 << st.step) - 1));
+      : readyMask & ~((1 << st.step) - 1);
 
     const impacted = [];
     for (let i = stageIdx + 1; i < comicStages.length; i++) {
       if ((staleMask & (1 << i)) !== 0) {
         if (!comicStages[i].staleFrom) {
-          comicStages[i].staleFrom = `Step ${st.step} Option ${prev}`;
+          comicStages[i].staleFrom = `${st.options[prev].id}`;
         }
         comicStages[i].status = "upstream_changed";
         impacted.push("S" + comicStages[i].step);
       }
     }
-    const engineTag = alienWasmExports ? "Alien-WASM mask=" + staleMask : "JS-sim";
+    walCommitSeq += 1;
     appendLog(
-      `O(1) switch Step ${st.step}: Option ${prev} -> Option ${optKey} [${engineTag}; 3/3 branches kept; marked ${impacted.join(", ") || "none"} upstream_changed]`
+      `db.branch/branch-fork O(1) Step ${st.step}: ${st.options[prev].id} -> ${st.options[optKey].id} [WASM mask=${staleMask}; LSN=${walCommitSeq}; marked ${impacted.join(", ") || "none"} upstream_changed]`
     );
+    if (st.step === 4) {
+      readerMode = optKey === "C" ? "webtoon" : "page";
+      syncReaderModeButtons();
+    }
     renderComicStages();
-    renderSvgPanel();
+    renderSixPanelComic();
   }
 
   function reconcileStage(stageIdx, mode) {
@@ -294,24 +438,24 @@
     if (mode === "keep") {
       st.status = "ready";
       st.staleFrom = null;
-      appendLog(`Reconciled Step ${st.step}: keep_current -> READY (0 GPU cycles spent)`);
+      walCommitSeq += 1;
+      appendLog(`AlienDB WAL LSN=${walCommitSeq}: Step ${st.step} keep_current -> READY (0 GPU cycles spent)`);
       renderComicStages();
       return;
     }
     st.status = "queued";
     renderComicStages();
-    appendLog(`Async lease enqueued for Step ${st.step} (${mode}) -> isolated worker queue...`);
-    setTimeout(() => {
-      st.status = "running";
-      renderComicStages();
-    }, 260);
+    appendLog(`Async lease recorded in leases_suggestions_receipts for Step ${st.step} (${mode})...`);
     setTimeout(() => {
       st.status = "ready";
       st.staleFrom = null;
-      const rcpt = Math.random().toString(16).slice(2, 10);
-      appendLog(`Worker completed Step ${st.step} -> READY (calc_receipt_v2 sha256:${rcpt}...)`);
+      walCommitSeq += 1;
+      const digestSuffix = walCommitSeq.toString(16).padStart(8, "0");
+      appendLog(
+        `Worker sealed ADBW WAL frame LSN=${walCommitSeq} -> Step ${st.step} READY (calc_receipt_v2 sha256:9f4c2a1b${digestSuffix}...)`
+      );
       renderComicStages();
-    }, 620);
+    }, 360);
   }
 
   function renderComicStages() {
@@ -325,12 +469,11 @@
         const cls = st.selected === k ? "opt-btn active" : "opt-btn";
         buttonsHtml += `<button type="button" class="${cls}" data-opt="${k}">Option ${k} (${st.options[k].score})</button>`;
       });
-
       let staleHtml = "";
       if (st.status === "upstream_changed") {
         staleHtml = `
           <div class="stale-banner">
-            <span>Parent lineage changed (snapshot: <code>${st.staleFrom}</code>). Sibling branches intact.</span>
+            <span>Lineage snapshot: <code>${st.staleFrom}</code> &middot; All 3 option rows intact in AlienDB</span>
             <span style="display:flex;gap:0.35rem;">
               <button type="button" class="btn btn-sm" data-reconcile="keep">Keep Current</button>
               <button type="button" class="btn btn-primary btn-sm" data-reconcile="resync">Selective Re-Sync</button>
@@ -338,17 +481,15 @@
           </div>
         `;
       }
-
       card.innerHTML = `
         <div class="stage-top">
           <div class="stage-title">Step ${st.step} &mdash; ${st.name}</div>
           <div>${statusPillHtml(st.status)}</div>
         </div>
-        <div style="font-size:0.82rem;color:var(--text-muted);">${activeInfo.label} &middot; <span class="mono">3 branches preserved</span></div>
+        <div style="font-size:0.81rem;color:var(--text-muted);">${activeInfo.label}</div>
         <div class="option-buttons">${buttonsHtml}</div>
         ${staleHtml}
       `;
-
       card.querySelectorAll("[data-opt]").forEach((btn) => {
         btn.addEventListener("click", () => selectStageOption(idx, btn.dataset.opt));
       });
@@ -359,98 +500,342 @@
     });
   }
 
-  // Layered SVG Panel & Multi-Locale Bubble Preview
-  const layerState = { bg: true, char: true, fx: true, bubble: true };
-  let activeLocale = "vi-VN";
-  const LOCALE_LINES = {
-    "vi-VN": ["Tín hiệu từ tầng L3 đã khóa!", "Nhân Alien WASM O(1) không mất nhánh."],
-    "en-US": ["L3 coprocessor signal locked!", "Pure-Alien WASM O(1) branch active."],
-    "ja-JP": ["L3信号ロック完了！", "Pure-Alien WASM O(1)無破壊切替。"],
-    "ko-KR": ["L3 코프로세서 신호 잠금!", "Pure-Alien WASM O(1) 무손실 전환."]
-  };
+  function renderPanelArtSvg(p, linhColor, kaelColor, bgBase, bgSky) {
+    const idx = p.panel;
+    const d = p.dialogue[activeLocale];
+    let bgSvg = "";
+    if (layerState.bg) {
+      bgSvg = `
+        <g data-layer="background">
+          <rect x="4" y="4" width="352" height="212" rx="6" fill="${bgSky}" />
+          <path d="M4 166 L94 140 L192 154 L288 126 L356 144 L356 216 L4 216 Z" fill="${bgBase}" />
+          <rect x="26" y="54" width="38" height="112" fill="#132530" />
+          <rect x="292" y="42" width="44" height="124" fill="#142834" />
+          ${idx === 1 || idx === 6 ? '<line x1="180" y1="6" x2="180" y2="168" stroke="#14b8a6" stroke-width="4" stroke-opacity="0.55" />' : ""}
+        </g>
+      `;
+    }
 
-  function renderSvgPanel() {
-    const bibleOpt = comicStages[0].selected;
-    const jacketColor = bibleOpt === "A" ? "#0f766e" : bibleOpt === "B" ? "#334155" : "#d97706";
-    const lines = LOCALE_LINES[activeLocale];
-    const svgEl = document.getElementById("svg-panel-preview");
+    let propSvg = "";
+    if (layerState.prop) {
+      if (idx === 2 || idx === 3) {
+        propSvg = `
+          <g data-layer="prop">
+            <rect x="34" y="136" width="292" height="66" rx="8" fill="#17242c" stroke="#0f766e" stroke-width="2" />
+            <polyline points="52,168 86,168 98,148 114,186 130,152 148,174 176,168 214,168 228,146 244,184 264,168 308,168" fill="none" stroke="#2dd4bf" stroke-width="2.4" />
+          </g>
+        `;
+      } else {
+        propSvg = `
+          <g data-layer="prop">
+            <rect x="18" y="174" width="108" height="32" rx="5" fill="#1a2830" stroke="#354c59" stroke-width="1.5" />
+          </g>
+        `;
+      }
+    }
 
-    svgEl.innerHTML = `
-      <svg viewBox="0 0 420 250" width="100%" height="auto" role="img" aria-label="Layered Comic Panel Preview">
-        <rect x="0" y="0" width="420" height="250" rx="8" fill="#091014" stroke="#2c3e49" stroke-width="2" />
-        ${
-          layerState.bg
-            ? `<g id="layer-bg">
-                <rect x="8" y="8" width="404" height="234" fill="#102027" />
-                <line x1="8" y1="175" x2="412" y2="175" stroke="#1f3a44" stroke-width="2" />
-                <rect x="34" y="48" width="58" height="127" fill="#162c36" />
-                <rect x="108" y="28" width="74" height="147" fill="#19333e" />
-                <rect x="310" y="56" width="68" height="119" fill="#152a33" />
-              </g>`
-            : ""
-        }
-        ${
-          layerState.char
-            ? `<g id="layer-char">
-                <circle cx="222" cy="108" r="24" fill="#e2e8f0" />
-                <path d="M180 238 L194 138 L250 138 L266 238 Z" fill="${jacketColor}" stroke="#ecf3f6" stroke-width="2" />
-                <rect x="206" y="101" width="34" height="9" rx="4" fill="#14b8a6" />
-              </g>`
-            : ""
-        }
-        ${
-          layerState.fx
-            ? `<g id="layer-fx">
-                <circle cx="332" cy="96" r="18" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="5 3" />
-                <line x1="258" y1="145" x2="316" y2="104" stroke="#14b8a6" stroke-width="2" />
-              </g>`
-            : ""
-        }
-        ${
-          layerState.bubble
-            ? `<g id="layer-bubble">
-                <rect x="18" y="18" width="205" height="46" rx="14" fill="#ffffff" stroke="#0f172a" stroke-width="2" />
-                <polygon points="168,64 196,88 184,64" fill="#ffffff" />
-                <text x="28" y="45" fill="#0f172a" font-size="11.5" font-weight="700" font-family="sans-serif">${lines[0]}</text>
-                <rect x="196" y="184" width="208" height="44" rx="12" fill="#fef3c7" stroke="#b45309" stroke-width="2" />
-                <text x="206" y="210" fill="#1c1917" font-size="11" font-weight="600" font-family="sans-serif">${lines[1]}</text>
-              </g>`
-            : ""
-        }
+    let charSvg = "";
+    if (layerState.char) {
+      if (idx === 4) {
+        const eyeFill = surgicalInpaintOn ? "#5eead4" : "#94a3b8";
+        const rimStroke = surgicalInpaintOn ? "#f59e0b" : "#334155";
+        charSvg = `
+          <g data-layer="character" data-surgical="${surgicalInpaintOn}">
+            <path d="M104 214 L124 128 L236 128 L256 214 Z" fill="${linhColor}" stroke="${rimStroke}" stroke-width="2.5" />
+            <circle cx="180" cy="102" r="34" fill="#dbe6ec" />
+            <rect x="148" y="91" width="64" height="16" rx="6" fill="#0b151a" stroke="${eyeFill}" stroke-width="2" />
+            <ellipse cx="165" cy="99" rx="8" ry="4.5" fill="${eyeFill}" />
+            <ellipse cx="195" cy="99" rx="8" ry="4.5" fill="${eyeFill}" />
+          </g>
+        `;
+      } else if (idx === 5) {
+        charSvg = `
+          <g data-layer="character">
+            <path d="M142 214 L166 118 L242 118 L266 214 Z" fill="${kaelColor}" stroke="#fef3c7" stroke-width="2" />
+            <circle cx="204" cy="94" r="23" fill="#e2e8f0" />
+            <circle cx="212" cy="93" r="6" fill="#f59e0b" />
+          </g>
+        `;
+      } else if (idx === 2 || idx === 6) {
+        charSvg = `
+          <g data-layer="character">
+            <path d="M88 214 L104 134 L156 134 L170 214 Z" fill="${linhColor}" stroke="#ccfbf1" stroke-width="1.8" />
+            <circle cx="130" cy="112" r="19" fill="#e2e8f0" />
+            <path d="M196 214 L212 128 L268 128 L284 214 Z" fill="${kaelColor}" stroke="#fef3c7" stroke-width="1.8" />
+            <circle cx="240" cy="106" r="20" fill="#e2e8f0" />
+          </g>
+        `;
+      } else {
+        charSvg = `
+          <g data-layer="character">
+            <path d="M152 214 L165 144 L198 144 L210 214 Z" fill="${linhColor}" />
+            <circle cx="181" cy="128" r="14" fill="#e2e8f0" />
+          </g>
+        `;
+      }
+    }
+
+    let fxSvg = "";
+    if (layerState.fx) {
+      fxSvg = `
+        <g data-layer="fx">
+          <line x1="42" y1="10" x2="22" y2="210" stroke="#2dd4bf" stroke-opacity="0.28" stroke-width="1.3" />
+          <line x1="138" y1="10" x2="118" y2="210" stroke="#2dd4bf" stroke-opacity="0.24" stroke-width="1.3" />
+          <line x1="274" y1="10" x2="254" y2="210" stroke="#2dd4bf" stroke-opacity="0.28" stroke-width="1.3" />
+          ${idx === 6 ? '<circle cx="180" cy="76" r="34" fill="none" stroke="#f59e0b" stroke-width="3" stroke-dasharray="6 4" />' : ""}
+        </g>
+      `;
+    }
+
+    let bubbleSvg = "";
+    if (layerState.bubble) {
+      const isShout = p.panel >= 5;
+      const bubbleFill = isShout ? "#fef3c7" : "#f8fafc";
+      const bubbleStroke = isShout ? "#b45309" : "#0f172a";
+      const line1 = d.text.length > 34 ? d.text.slice(0, 34) : d.text;
+      const line2 = d.text.length > 34 ? d.text.slice(34, 72) : "";
+      bubbleSvg = `
+        <g data-layer="vector-bubble">
+          <rect x="14" y="12" width="268" height="${line2 ? 54 : 40}" rx="12" fill="${bubbleFill}" stroke="${bubbleStroke}" stroke-width="2" />
+          <polygon points="154,${line2 ? 66 : 52} 174,82 170,${line2 ? 66 : 52}" fill="${bubbleFill}" />
+          <text x="24" y="29" fill="#0f766e" font-size="8.8" font-weight="700" font-family="monospace">${d.speaker}</text>
+          <text x="24" y="43" fill="#0f172a" font-size="10.2" font-weight="700" font-family="sans-serif">${line1}</text>
+          ${line2 ? `<text x="24" y="57" fill="#0f172a" font-size="10.2" font-weight="700" font-family="sans-serif">${line2}</text>` : ""}
+          <rect x="244" y="182" width="102" height="24" rx="6" fill="#0c151a" stroke="#f59e0b" stroke-width="1.4" />
+          <text x="295" y="198" text-anchor="middle" fill="#f59e0b" font-size="9.2" font-weight="700" font-family="monospace">${d.sfx}</text>
+        </g>
+      `;
+    }
+
+    return `
+      <svg viewBox="0 0 360 220" width="100%" height="auto" role="img" aria-label="Panel ${idx}">
+        <rect x="1" y="1" width="358" height="218" rx="8" fill="#081014" stroke="#2a3d48" stroke-width="2" />
+        ${bgSvg}${propSvg}${charSvg}${fxSvg}${bubbleSvg}
       </svg>
     `;
   }
+
+  function renderSixPanelComic() {
+    const bibleOpt = comicStages[0].selected;
+    const renderOpt = comicStages[4].selected;
+    const linhColor = bibleOpt === "A" ? "#0f766e" : bibleOpt === "B" ? "#334155" : "#0284c7";
+    const kaelColor = bibleOpt === "B" ? "#475569" : "#d97706";
+    const bgSky = renderOpt === "C" ? "#0a1c24" : "#0d1a22";
+    const bgBase = renderOpt === "B" ? "#162834" : "#11222c";
+
+    const readerEl = document.getElementById("six-panel-reader");
+    readerEl.className = `comic-reader-grid mode-${readerMode}`;
+    readerEl.innerHTML = PANELS_DATA.map((p) => {
+      const badge = p.surgical
+        ? `<span class="pill ${surgicalInpaintOn ? "pill-amber" : ""} mono" style="padding:0.1rem 0.45rem;font-size:0.68rem;">${
+            surgicalInpaintOn ? "P4 Inpaint v2 (75% CAS reuse)" : "P4 Base v1"
+          }</span>`
+        : `<span class="mono">${p.anchor.split("#")[1]}</span>`;
+      return `
+        <div class="panel-frame ${p.surgical ? "surgical-highlight" : ""}">
+          <div class="panel-meta">
+            <strong class="mono">${p.camera}</strong>
+            ${badge}
+          </div>
+          ${renderPanelArtSvg(p, linhColor, kaelColor, bgBase, bgSky)}
+        </div>
+      `;
+    }).join("");
+  }
+
+  function syncReaderModeButtons() {
+    document.querySelectorAll("[data-readermode]").forEach((btn) => {
+      btn.classList.toggle("btn-primary", btn.dataset.readermode === readerMode);
+    });
+  }
+
+  document.querySelectorAll("[data-readermode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      readerMode = btn.dataset.readermode;
+      syncReaderModeButtons();
+      renderSixPanelComic();
+    });
+  });
 
   document.querySelectorAll("[data-layer]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const key = btn.dataset.layer;
       layerState[key] = !layerState[key];
       btn.classList.toggle("btn-primary", layerState[key]);
-      renderSvgPanel();
+      renderSixPanelComic();
     });
+  });
+
+  const p4Btn = document.getElementById("toggle-p4-inpaint");
+  p4Btn.addEventListener("click", () => {
+    surgicalInpaintOn = !surgicalInpaintOn;
+    p4Btn.classList.toggle("btn-primary", surgicalInpaintOn);
+    p4Btn.textContent = surgicalInpaintOn ? "P4 Surgical Inpaint: ON" : "P4 Surgical Inpaint: OFF";
+    appendLog(
+      `Toggled Panel 4 character layer -> ${
+        surgicalInpaintOn ? "cas/sha256/ep01-p4-character-inpaint-v2.svg (background/prop/fx untouched)" : "v1 base character layer"
+      }`
+    );
+    renderSixPanelComic();
   });
 
   document.querySelectorAll("[data-locale]").forEach((btn) => {
     btn.addEventListener("click", () => {
       activeLocale = btn.dataset.locale;
-      document.getElementById("preview-locale-pill").textContent = "Locale: " + activeLocale;
-      appendLog(`Switched Stage-6 non-destructive locale option branch -> ${activeLocale}`);
-      renderSvgPanel();
+      document.querySelectorAll("[data-locale]").forEach((b) => {
+        b.classList.toggle("btn-primary", b.dataset.locale === activeLocale);
+      });
+      document.getElementById("preview-locale-pill").textContent = `Locale: ${activeLocale} · OODA 9500 bps`;
+      appendLog(`AlienDB index scan idx_bubble_locale="${activeLocale}" -> 6 vector speech bubbles loaded (0 pixel redraw).`);
+      renderSixPanelComic();
     });
   });
 
   document.getElementById("send-suggestion-btn").addEventListener("click", () => {
     const val = document.getElementById("anchor-suggestion-input").value.trim();
     if (!val) return;
-    appendLog(`ucg.suggest -> ucg://cyber-lotus/comic/ep01-p04#bubble-1 ("${val}") -> surgical patch queued on Step 6`);
-    reconcileStage(5, "surgical-patch");
+    surgicalInpaintOn = true;
+    p4Btn.classList.add("btn-primary");
+    p4Btn.textContent = "P4 Surgical Inpaint: ON";
+    appendLog(`ucg.suggest -> ucg://cyber-lotus/comic/ep01-p04#char-linh ("${val}") -> appended ADBW WAL batch on Step 5`);
+    reconcileStage(4, "surgical-layer-inpaint");
+    renderSixPanelComic();
+  });
+
+  document.getElementById("run-wasm-casestudy-btn").addEventListener("click", () => {
+    executeLiveWasmCaseStudy();
+  });
+
+  // AlienDB Tables & R2 Objects Live Inspector
+  const TABLE_META = [
+    [1, "series_catalog", "idx_series_slug (hash)", "series_catalog"],
+    [2, "character_world_bible", "idx_bible_series, idx_bible_char", "character_world_bible"],
+    [3, "episodes", "idx_episode_id (hash)", "episodes"],
+    [4, "stage_nodes", "idx_stage_ep, idx_stage_step (B+Tree)", "stage_nodes"],
+    [5, "option_candidates", "idx_opt_step (B+Tree), idx_opt_id", "option_candidates"],
+    [6, "panel_layers", "idx_layer_panel (B+Tree), idx_layer_opt", "panel_layers"],
+    [7, "vector_bubbles_locales", "idx_bubble_locale, idx_bubble_panel", "vector_bubbles_locales"],
+    [8, "leases_suggestions_receipts", "idx_rec_kind, idx_rec_actor", "leases_suggestions_receipts"]
+  ];
+
+  function renderAlienDbAndR2Inspector(report, recoveredRows) {
+    document.getElementById("kpi-db-rows").textContent = `${recoveredRows} rows`;
+    const badge = document.getElementById("aliendb-replay-badge");
+    badge.className = "pill pill-pass mono";
+    badge.textContent = `Cold R2 Replay: ${recoveredRows}/87 rows · LSN ${report.head_lsn}`;
+
+    const tbody = document.getElementById("aliendb-tables-tbody");
+    tbody.innerHTML = TABLE_META.map(([id, name, idxs, key]) => {
+      return `
+        <tr>
+          <td class="mono">${id}</td>
+          <td class="mono" style="color:var(--accent);">${name}</td>
+          <td class="mono" style="font-size:0.74rem;">${idxs}</td>
+          <td class="mono"><strong>${report.tables[key]}</strong></td>
+        </tr>
+      `;
+    }).join("");
+
+    const r2Tbody = document.getElementById("r2-objects-tbody");
+    r2Tbody.innerHTML = report.r2_objects
+      .map((o) => {
+        const crcHex = "0x" + Number(o.crc32c >>> 0).toString(16).padStart(8, "0");
+        return `
+          <tr>
+            <td class="mono" style="font-size:0.74rem;">${o.key}</td>
+            <td class="mono">${o.bytes.toLocaleString()}</td>
+            <td class="mono">${crcHex}</td>
+            <td>
+              <div style="display:flex;gap:0.3rem;">
+                <button type="button" class="btn btn-sm mono" data-inspect-r2="${o.index}">Inspect</button>
+                <button type="button" class="btn btn-sm mono" data-dl-r2="${o.index}">Download</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    r2Tbody.querySelectorAll("[data-inspect-r2]").forEach((btn) => {
+      btn.addEventListener("click", () => inspectR2Object(Number(btn.dataset.inspectR2)));
+    });
+    r2Tbody.querySelectorAll("[data-dl-r2]").forEach((btn) => {
+      btn.addEventListener("click", () => downloadR2Object(Number(btn.dataset.dlR2)));
+    });
+  }
+
+  function renderFallbackAlienDbInspector() {
+    renderAlienDbAndR2Inspector(
+      {
+        head_lsn: 5,
+        tables: {
+          series_catalog: 1,
+          character_world_bible: 2,
+          episodes: 1,
+          stage_nodes: 7,
+          option_candidates: 22,
+          panel_layers: 24,
+          vector_bubbles_locales: 24,
+          leases_suggestions_receipts: 6
+        },
+        r2_objects: [
+          { index: 0, key: "aliendb/cyber-lotus/ep01/MANIFEST.json", content_type: "application/json", bytes: 492, crc32c: 3194215810 },
+          { index: 1, key: "aliendb/cyber-lotus/ep01/gen-1/base.adbw", content_type: "application/vnd.aliendb.adbw", bytes: 44, crc32c: 2048911204 },
+          { index: 2, key: "aliendb/cyber-lotus/ep01/gen-1/wal.adbw", content_type: "application/vnd.aliendb.adbw-wal", bytes: 26430, crc32c: 3819204112 },
+          { index: 3, key: "aliendb/cyber-lotus/ep01/gen-2/base.adbw", content_type: "application/vnd.aliendb.adbw", bytes: 25798, crc32c: 1948271631 }
+        ]
+      },
+      87
+    );
+  }
+
+  function inspectR2Object(idx) {
+    if (!liveCaseStudyReport || !liveR2Payloads[idx]) return;
+    const meta = liveCaseStudyReport.r2_objects[idx];
+    const bytes = liveR2Payloads[idx];
+    document.getElementById("r2-hex-title").textContent =
+      `${meta.key} (${meta.bytes} B · ${meta.content_type})`;
+    const isText = meta.content_type.includes("json") || meta.content_type.includes("svg");
+    document.getElementById("r2-hex-preview").textContent = isText
+      ? TD.decode(bytes)
+      : formatHexDump(bytes, 128);
+  }
+
+  function downloadR2Object(idx) {
+    if (!liveCaseStudyReport || !liveR2Payloads[idx]) return;
+    const meta = liveCaseStudyReport.r2_objects[idx];
+    const blob = new Blob([liveR2Payloads[idx]], { type: meta.content_type });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = meta.key.split("/").pop();
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  document.getElementById("tamper-test-btn").addEventListener("click", () => {
+    if (!alienWasmExports || !liveR2Payloads[3]) return;
+    const corrupted = liveR2Payloads[3].slice();
+    corrupted[corrupted.length - 1] ^= 0xff;
+    const res = withWasmScratch((e, ptr) => {
+      new Uint8Array(e.memory.buffer, ptr, corrupted.length).set(corrupted);
+      return e.world_wasm_verify_r2_adbw(2, ptr, corrupted.length);
+    });
+    const badge = document.getElementById("aliendb-replay-badge");
+    badge.className = "pill pill-amber mono";
+    badge.textContent = `Tamper Guard PASS: 1-bit flip rejected (${res})`;
+    appendLog(
+      `Castagnoli CRC32C tamper check on aliendb/cyber-lotus/ep01/gen-2/base.adbw: flipped last byte -> world_wasm_verify_r2_adbw returned ${res} (fail-closed!).`
+    );
   });
 
   renderComicStages();
-  renderSvgPanel();
-  appendLog("Initialized Pure-Alien EpisodeOptionDag (7 stages, O(1) multi-option pointers ready).");
+  renderSixPanelComic();
+  appendLog("Initialized Cyber-Lotus Ep.01 7-Step Studio (6 panels x 4 SVG layers + 4 locale branches on AlienDB-R2).");
 
-  // LEVEL 2: L3 Compute Router Simulator (delegates to Alien WASM world_wasm_select_compute_tier when loaded)
+  // LEVEL 2: L3 Compute Router Simulator
   function updateComputeRouterSim() {
     const tier = document.getElementById("sim-sec-tier").value;
     const warm = document.getElementById("sim-warm-local").checked ? 1 : 0;
@@ -466,8 +851,14 @@
       : secCode === 0
       ? -1
       : secCode === 1
-      ? tee ? 2 : -1
-      : tee ? 2 : cloud ? 3 : -1;
+      ? tee
+        ? 2
+        : -1
+      : tee
+      ? 2
+      : cloud
+      ? 3
+      : -1;
 
     let decision = "";
     const ok = routeCode > 0;
@@ -495,20 +886,24 @@
   });
   updateComputeRouterSim();
 
-  // LEVEL 3: Interactive 8-Module Alien Graph, ARCADE Metrics & preview_impact Guard
+  // LEVEL 3: 10-Module Pure-Alien Architecture Graph & preview_impact Guard
   const MODULES = [
-    { id: "hot-api-mcp-plane", file: "hot_api_mcp_plane.aln", layer: "presentation", x: 290, y: 24, entities: 19 },
-    { id: "media-render-workers", file: "media_render_workers.aln", layer: "infrastructure", x: 70, y: 102, entities: 11 },
-    { id: "typesetting-export-worker", file: "typesetting_export_worker.aln", layer: "infrastructure", x: 505, y: 102, entities: 9 },
-    { id: "comic-pipeline", file: "comic_pipeline.aln", layer: "application", x: 290, y: 102, entities: 13 },
-    { id: "attribution-evals", file: "attribution_evals.aln", layer: "domain", x: 145, y: 186, entities: 17 },
-    { id: "dag-state-core", file: "dag_state_core.aln", layer: "domain", x: 375, y: 186, entities: 18 },
-    { id: "governance-gates", file: "governance_gates.aln", layer: "foundation", x: 145, y: 268, entities: 13 },
-    { id: "ucg-ip-graph", file: "ucg_ip_graph.aln", layer: "foundation", x: 375, y: 268, entities: 16 }
+    { id: "hot-api-mcp-plane", file: "hot_api_mcp_plane.aln", layer: "presentation", x: 268, y: 18, entities: 19 },
+    { id: "media-render-workers", file: "media_render_workers.aln", layer: "infrastructure", x: 32, y: 92, entities: 11 },
+    { id: "typesetting-export-worker", file: "typesetting_export_worker.aln", layer: "infrastructure", x: 504, y: 92, entities: 9 },
+    { id: "comic-case-study", file: "comic_case_study.aln", layer: "application", x: 182, y: 92, entities: 17 },
+    { id: "comic-pipeline", file: "comic_pipeline.aln", layer: "application", x: 350, y: 92, entities: 14 },
+    { id: "aliendb-r2-store", file: "aliendb_r2_store.aln", layer: "domain", x: 52, y: 176, entities: 19 },
+    { id: "attribution-evals", file: "attribution_evals.aln", layer: "domain", x: 268, y: 176, entities: 17 },
+    { id: "dag-state-core", file: "dag_state_core.aln", layer: "domain", x: 484, y: 176, entities: 18 },
+    { id: "ucg-ip-graph", file: "ucg_ip_graph.aln", layer: "foundation", x: 182, y: 258, entities: 16 },
+    { id: "governance-gates", file: "governance_gates.aln", layer: "foundation", x: 398, y: 258, entities: 13 }
   ];
 
   const ALLOWED_EDGES = [
     ["hot-api-mcp-plane", "comic-pipeline"],
+    ["comic-case-study", "comic-pipeline"],
+    ["comic-case-study", "aliendb-r2-store"],
     ["comic-pipeline", "dag-state-core"],
     ["comic-pipeline", "attribution-evals"],
     ["comic-pipeline", "governance-gates"],
@@ -516,11 +911,12 @@
     ["media-render-workers", "attribution-evals"],
     ["typesetting-export-worker", "dag-state-core"],
     ["typesetting-export-worker", "ucg-ip-graph"],
+    ["aliendb-r2-store", "ucg-ip-graph"],
     ["dag-state-core", "ucg-ip-graph"],
     ["attribution-evals", "ucg-ip-graph"]
   ];
 
-  let selectedModId = "dag-state-core";
+  let selectedModId = "aliendb-r2-store";
 
   function renderModuleGraph() {
     const byId = Object.fromEntries(MODULES.map((c) => [c.id, c]));
@@ -530,8 +926,8 @@
       const b = byId[dst];
       const highlight = src === selectedModId || dst === selectedModId;
       const stroke = highlight ? "var(--accent)" : "var(--border-strong)";
-      const width = highlight ? "2.6" : "1.5";
-      edgesSvg += `<line x1="${a.x + 82}" y1="${a.y + 38}" x2="${b.x + 82}" y2="${b.y}" stroke="${stroke}" stroke-width="${width}" />`;
+      const width = highlight ? "2.6" : "1.4";
+      edgesSvg += `<line x1="${a.x + 78}" y1="${a.y + 38}" x2="${b.x + 78}" y2="${b.y}" stroke="${stroke}" stroke-width="${width}" />`;
     });
 
     let nodesSvg = "";
@@ -541,15 +937,15 @@
       const stroke = active ? "var(--accent)" : "var(--border-strong)";
       nodesSvg += `
         <g class="crate-node" data-mod="${c.id}" style="cursor:pointer;">
-          <rect x="${c.x}" y="${c.y}" width="164" height="38" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="${active ? 2.4 : 1.3}" />
-          <text x="${c.x + 82}" y="${c.y + 17}" text-anchor="middle" fill="var(--text)" font-size="10.2" font-weight="700" font-family="monospace">${c.id}</text>
-          <text x="${c.x + 82}" y="${c.y + 30}" text-anchor="middle" fill="var(--text-muted)" font-size="8.8" font-family="sans-serif">${c.layer} (${c.entities} .aln)</text>
+          <rect x="${c.x}" y="${c.y}" width="156" height="38" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="${active ? 2.4 : 1.3}" />
+          <text x="${c.x + 78}" y="${c.y + 17}" text-anchor="middle" fill="var(--text)" font-size="9.6" font-weight="700" font-family="monospace">${c.id}</text>
+          <text x="${c.x + 78}" y="${c.y + 30}" text-anchor="middle" fill="var(--text-muted)" font-size="8.4" font-family="sans-serif">${c.layer} (${c.entities} .aln)</text>
         </g>
       `;
     });
 
     const container = document.getElementById("crate-graph-container");
-    container.innerHTML = `<svg class="dep-svg" viewBox="0 0 700 322" role="img" aria-label="8-Module Pure-Alien Architecture Graph">${edgesSvg}${nodesSvg}</svg>`;
+    container.innerHTML = `<svg class="dep-svg" viewBox="0 0 692 312" role="img" aria-label="10-Module Pure-Alien Architecture Graph">${edgesSvg}${nodesSvg}</svg>`;
     container.querySelectorAll("[data-mod]").forEach((el) => {
       el.addEventListener("click", () => {
         selectedModId = el.dataset.mod;

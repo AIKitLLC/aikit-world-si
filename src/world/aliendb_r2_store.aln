@@ -1,0 +1,400 @@
+;;; src/world/aliendb_r2_store.aln -- Sovereign AlienDB-on-R2 MVCC Storage, Branching & ADBW WAL Engine.
+;;; Manages all 8 Comic Production & UCG tables on official AlienDB (db.types, db.store, db.branch,
+;;; db.embed_wasm_wal) with Castagnoli CRC32C-sealed ADBW v2/v3 checkpoints, consecutive-LSN WAL frames,
+;;; O(1) persistent branch fork/diff, and Cloudflare R2 object layout (MANIFEST.json + base.adbw + wal.adbw + cas/).
+;;; Strictly --caps none --strict-types (zero external I/O, zero FFI).
+
+(module world.aliendb_r2_store
+  (export R2ObjectEntry make-r2objectentry
+          r2objectentry-r2-key r2objectentry-content-type
+          r2objectentry-body-bytes r2objectentry-byte-length r2objectentry-crc32c-u32
+          AlienDbR2State make-aliendbr2state
+          aliendbr2state-db-uuid aliendbr2state-series-slug aliendbr2state-episode-id
+          aliendbr2state-generation aliendbr2state-template-snap
+          aliendbr2state-main-branch aliendbr2state-alt-branch aliendbr2state-alt-diff-rows
+          aliendbr2state-gen1-base-adbw aliendbr2state-gen1-wal-adbw
+          aliendbr2state-gen2-ckpt-adbw aliendbr2state-cas-objects
+          comic-aliendb-schema-id build-empty-comic-template init-episode-aliendb
+          commit-stage-wal-batch put-r2-cas-object fork-option-branch-on-db
+          seal-r2-checkpoint-and-objects replay-verify-r2-bundle
+          snap-table-count query-by-index-text query-by-index-int
+          format-aliendb-r2-json)
+
+  (import result :as res)
+  (import db.types :as dbt)
+  (import db.store :as st)
+  (import db.branch :as br)
+  (import db.embed_wasm_wal :as wal)
+  (import world.ucg_ip_graph :as ucg)
+
+  ;; Immutable Cloudflare R2 object descriptor ready for env.ALIENDB_R2.put(key, body).
+  (struct R2ObjectEntry
+    (r2-key str)
+    (content-type str)
+    (body-bytes str)
+    (byte-length i64)
+    (crc32c-u32 i64))
+
+  ;; Complete pure AlienDB-on-R2 state pairing MVCC branches, ADBW WAL/checkpoints, and R2 CAS objects.
+  (struct AlienDbR2State
+    (db-uuid str)
+    (series-slug str)
+    (episode-id str)
+    (generation i64)
+    (template-snap st/DbSnap)
+    (main-branch br/Branch)
+    (alt-branch br/Branch)
+    (alt-diff-rows i64)
+    (gen1-base-adbw str)
+    (gen1-wal-adbw str)
+    (gen2-ckpt-adbw str)
+    (cas-objects (pvec R2ObjectEntry)))
+
+  ;; Canonical 32-bit AlienDB schema identifier binding all 8 Comic Studio tables.
+  (def comic-aliendb-schema-id () -> i64 20261228)
+
+  ;; Helper constructing a non-null strict column definition with empty check AST.
+  (def- make-col ((name str) (ty sym)) -> dbt/ColDef
+    (dbt/make-coldef name ty nil ""))
+
+  ;; Registers all 8 Comic Production & UCG tables (series, bible, episodes, stages, options, layers, bubbles, receipts).
+  (def- register-comic-tables ((s0 st/DbSnap)) -> (res/Result st/DbSnap dbt/DbErr)
+    (let ((t1 (dbt/make-tableschema 1 "series_catalog" 1 "pk"
+                (list (make-col "series_slug" 'str) (make-col "title" 'str)
+                      (make-col "security_tier" 'str) (make-col "owner_principal" 'str)
+                      (make-col "remaining_cycles" 'i64) (make-col "active_branch" 'str)
+                      (make-col "r2_generation" 'i64))
+                (list (dbt/make-indexdef "idx_series_slug" "series_slug" nil))
+                'durable))
+          (t2 (dbt/make-tableschema 2 "character_world_bible" 1 "pk"
+                (list (make-col "series_slug" 'str) (make-col "character_id" 'str)
+                      (make-col "display_name" 'str) (make-col "ucg_uri" 'str)
+                      (make-col "primary_hex" 'str) (make-col "secondary_hex" 'str)
+                      (make-col "outfit_tag" 'str) (make-col "voice_anchor" 'str)
+                      (make-col "turnaround_cas_key" 'str))
+                (list (dbt/make-indexdef "idx_bible_series" "series_slug" nil)
+                      (dbt/make-indexdef "idx_bible_char" "character_id" nil))
+                'durable))
+          (t3 (dbt/make-tableschema 3 "episodes" 1 "pk"
+                (list (make-col "series_slug" 'str) (make-col "episode_id" 'str)
+                      (make-col "title" 'str) (make-col "panel_count" 'i64)
+                      (make-col "active_locale" 'str) (make-col "active_branch" 'str)
+                      (make-col "adbw_lsn" 'i64) (make-col "published_release_id" 'str))
+                (list (dbt/make-indexdef "idx_episode_id" "episode_id" nil))
+                'durable))
+          (t4 (dbt/make-tableschema 4 "stage_nodes" 1 "pk"
+                (list (make-col "episode_id" 'str) (make-col "step" 'i64)
+                      (make-col "stage_slug" 'str) (make-col "status" 'str)
+                      (make-col "selected_option_id" 'str) (make-col "upstream_snapshot" 'str)
+                      (make-col "updated_lsn" 'i64))
+                (list (dbt/make-indexdef "idx_stage_ep" "episode_id" nil)
+                      (dbt/make-indexdef "idx_stage_step" "step" t))
+                'durable))
+          (t5 (dbt/make-tableschema 5 "option_candidates" 1 "pk"
+                (list (make-col "episode_id" 'str) (make-col "step" 'i64)
+                      (make-col "option_id" 'str) (make-col "branch_label" 'str)
+                      (make-col "ucg_uri" 'str) (make-col "parent_lineage" 'str)
+                      (make-col "summary" 'str) (make-col "payload_json" 'str)
+                      (make-col "quality_bps" 'i64) (make-col "cas_cid" 'str))
+                (list (dbt/make-indexdef "idx_opt_step" "step" t)
+                      (dbt/make-indexdef "idx_opt_id" "option_id" nil))
+                'durable))
+          (t6 (dbt/make-tableschema 6 "panel_layers" 1 "pk"
+                (list (make-col "episode_id" 'str) (make-col "option_id" 'str)
+                      (make-col "panel_index" 'i64) (make-col "layer_role" 'str)
+                      (make-col "backend_slug" 'str) (make-col "route_tier" 'str)
+                      (make-col "consistency_bps" 'i64) (make-col "r2_cas_key" 'str)
+                      (make-col "svg_fragment" 'str))
+                (list (dbt/make-indexdef "idx_layer_panel" "panel_index" t)
+                      (dbt/make-indexdef "idx_layer_opt" "option_id" nil))
+                'durable))
+          (t7 (dbt/make-tableschema 7 "vector_bubbles_locales" 1 "pk"
+                (list (make-col "episode_id" 'str) (make-col "option_id" 'str)
+                      (make-col "panel_index" 'i64) (make-col "locale" 'str)
+                      (make-col "reading_order" 'i64) (make-col "speaker_id" 'str)
+                      (make-col "bubble_style" 'str) (make-col "editable_text" 'str)
+                      (make-col "sfx_tag" 'str) (make-col "svg_path" 'str))
+                (list (dbt/make-indexdef "idx_bubble_locale" "locale" nil)
+                      (dbt/make-indexdef "idx_bubble_panel" "panel_index" t))
+                'durable))
+          (t8 (dbt/make-tableschema 8 "leases_suggestions_receipts" 1 "pk"
+                (list (make-col "episode_id" 'str) (make-col "record_kind" 'str)
+                      (make-col "record_id" 'str) (make-col "step" 'i64)
+                      (make-col "ucg_uri" 'str) (make-col "actor_id" 'str)
+                      (make-col "model_sha" 'str) (make-col "output_sha" 'str)
+                      (make-col "units_or_score" 'i64) (make-col "r2_object_key" 'str))
+                (list (dbt/make-indexdef "idx_rec_kind" "record_kind" nil)
+                      (dbt/make-indexdef "idx_rec_actor" "actor_id" nil))
+                'durable)))
+      (match (st/db-create-table s0 t1)
+        ((res/Err e) (res/Err e))
+        ((res/Ok s1)
+         (match (st/db-create-table s1 t2)
+           ((res/Err e) (res/Err e))
+           ((res/Ok s2)
+            (match (st/db-create-table s2 t3)
+              ((res/Err e) (res/Err e))
+              ((res/Ok s3)
+               (match (st/db-create-table s3 t4)
+                 ((res/Err e) (res/Err e))
+                 ((res/Ok s4)
+                  (match (st/db-create-table s4 t5)
+                    ((res/Err e) (res/Err e))
+                    ((res/Ok s5)
+                     (match (st/db-create-table s5 t6)
+                       ((res/Err e) (res/Err e))
+                       ((res/Ok s6)
+                        (match (st/db-create-table s6 t7)
+                          ((res/Err e) (res/Err e))
+                          ((res/Ok s7) (st/db-create-table s7 t8)))))))))))))))))
+
+  ;; Constructs the empty 8-table AlienDB schema template required by wasm-wal-init/checkpoint/replay.
+  (def build-empty-comic-template ((db-uuid str)) -> (res/Result st/DbSnap str)
+    (if (fx= (len db-uuid) 0)
+      (res/Err "db-uuid must be non-empty")
+      (match (register-comic-tables (st/db-empty-snap db-uuid))
+        ((res/Err e1) (res/Err (dbt/db-err-msg e1)))
+        ((res/Ok s8) (res/Ok s8)))))
+
+  ;; Initializes an episode AlienDB-on-R2 state with a CRC32C-sealed ADBW gen-1 base checkpoint.
+  (def init-episode-aliendb ((db-uuid str) (series-slug str) (episode-id str) (timestamp i64))
+    -> (res/Result AlienDbR2State str)
+    (if (or (fx= (len series-slug) 0) (fx= (len episode-id) 0) (fx< timestamp 0))
+      (res/Err "series-slug, episode-id, and non-negative timestamp required")
+      (match (build-empty-comic-template db-uuid)
+        ((res/Err e0) (res/Err e0))
+        ((res/Ok tmpl)
+         (match (wal/wasm-wal-init tmpl (comic-aliendb-schema-id) 1)
+           ((res/Err e1) (res/Err e1))
+           ((res/Ok base1)
+            (let ((main-b (br/branch-create "main" tmpl timestamp)))
+              (res/Ok (make-aliendbr2state db-uuid series-slug episode-id 1 tmpl
+                                           main-b main-b 0 base1 "" "" (pvec-empty))))))))))
+
+  ;; Applies a transactional list of WalOp upserts/deletes onto an immutable DbSnap.
+  (def- apply-wal-ops-loop ((snap st/DbSnap) (ops (list wal/WalOp))) -> (res/Result st/DbSnap str)
+    (if (null ops)
+      (res/Ok snap)
+      (let ((step-res (match (car ops)
+                        ((wal/WalPut tid row) (st/db-snap-put snap tid row))
+                        ((wal/WalDel tid pk) (st/db-snap-del snap tid pk)))))
+        (match step-res
+          ((res/Err e) (res/Err (dbt/db-err-msg e)))
+          ((res/Ok next-s) (apply-wal-ops-loop next-s (cdr ops)))))))
+
+  ;; Commits an atomic batch to main-branch and appends a consecutive-LSN CRC32C ADBW WAL frame.
+  (def commit-stage-wal-batch ((state AlienDbR2State) (ops (list wal/WalOp)) (timestamp i64))
+    -> (res/Result AlienDbR2State str)
+    (let* ((main-b (aliendbr2state-main-branch state))
+           (head (br/branch-head main-b))
+           (next-lsn (fx+ (st/dbsnap-lsn head) 1)))
+      (match (apply-wal-ops-loop head ops)
+        ((res/Err e0) (res/Err e0))
+        ((res/Ok staged)
+         (match (br/branch-commit main-b staged next-lsn timestamp)
+           ((res/Err e1) (res/Err (dbt/db-err-msg e1)))
+           ((res/Ok next-main)
+            (match (wal/wasm-wal-append-batch (aliendbr2state-template-snap state) next-lsn ops)
+              ((res/Err e2) (res/Err e2))
+              ((res/Ok frame-bytes)
+               (res/Ok (make-aliendbr2state
+                         (aliendbr2state-db-uuid state)
+                         (aliendbr2state-series-slug state)
+                         (aliendbr2state-episode-id state)
+                         (aliendbr2state-generation state)
+                         (aliendbr2state-template-snap state)
+                         next-main
+                         (aliendbr2state-alt-branch state)
+                         (aliendbr2state-alt-diff-rows state)
+                         (aliendbr2state-gen1-base-adbw state)
+                         (cat (aliendbr2state-gen1-wal-adbw state) frame-bytes)
+                         (aliendbr2state-gen2-ckpt-adbw state)
+                         (aliendbr2state-cas-objects state)))))))))))
+
+  ;; Validates a ucg:// anchor + FastCDC chunk and stages a Content-Addressed object for R2 cas/sha256/.
+  (def put-r2-cas-object ((state AlienDbR2State) (raw-ucg-uri str)
+                          (r2-key str) (content-type str) (body str))
+    -> (res/Result AlienDbR2State str)
+    (match (ucg/parse-ucg-uri raw-ucg-uri)
+      ((res/Err e0) (res/Err e0))
+      ((res/Ok _)
+       (match (ucg/build-cas-chunk 0 (len body) r2-key)
+         ((res/Err e1) (res/Err e1))
+         ((res/Ok ch)
+          (let* ((blen (ucg/caschunkref-length ch))
+                 (crc (bytes-crc32c body 0 blen))
+                 (obj (make-r2objectentry r2-key content-type body blen crc)))
+            (res/Ok (make-aliendbr2state
+                      (aliendbr2state-db-uuid state)
+                      (aliendbr2state-series-slug state)
+                      (aliendbr2state-episode-id state)
+                      (aliendbr2state-generation state)
+                      (aliendbr2state-template-snap state)
+                      (aliendbr2state-main-branch state)
+                      (aliendbr2state-alt-branch state)
+                      (aliendbr2state-alt-diff-rows state)
+                      (aliendbr2state-gen1-base-adbw state)
+                      (aliendbr2state-gen1-wal-adbw state)
+                      (aliendbr2state-gen2-ckpt-adbw state)
+                      (pvec-push (aliendbr2state-cas-objects state) obj)))))))))
+
+  ;; Counts exact row changes emitted by db.branch/branch-diff in O(|delta|) tail-recursively.
+  (def- count-row-changes ((xs (list br/RowChange)) (acc i64)) -> i64
+    (if (null xs) acc (count-row-changes (cdr xs) (fx+ acc 1))))
+
+  ;; Forks an O(1) persistent AlienDB branch for an alternative comic option and measures exact branch-diff rows.
+  (def fork-option-branch-on-db ((state AlienDbR2State) (fork-name str)
+                                 (ops (list wal/WalOp)) (timestamp i64))
+    -> (res/Result AlienDbR2State str)
+    (let* ((main-b (aliendbr2state-main-branch state))
+           (fork0 (br/branch-fork main-b fork-name))
+           (head0 (br/branch-head fork0))
+           (next-lsn (fx+ (st/dbsnap-lsn head0) 1)))
+      (match (apply-wal-ops-loop head0 ops)
+        ((res/Err e0) (res/Err e0))
+        ((res/Ok staged)
+         (match (br/branch-commit fork0 staged next-lsn timestamp)
+           ((res/Err e1) (res/Err (dbt/db-err-msg e1)))
+           ((res/Ok fork1)
+            (let ((changes (count-row-changes (br/branch-diff head0 (br/branch-head fork1)) 0)))
+              (res/Ok (make-aliendbr2state
+                        (aliendbr2state-db-uuid state)
+                        (aliendbr2state-series-slug state)
+                        (aliendbr2state-episode-id state)
+                        (aliendbr2state-generation state)
+                        (aliendbr2state-template-snap state)
+                        main-b
+                        fork1
+                        changes
+                        (aliendbr2state-gen1-base-adbw state)
+                        (aliendbr2state-gen1-wal-adbw state)
+                        (aliendbr2state-gen2-ckpt-adbw state)
+                        (aliendbr2state-cas-objects state))))))))))
+
+  ;; Appends all staged CAS objects after the 4 core AlienDB R2 metadata/WAL objects and formats JSON array.
+  (def- append-cas-and-json-loop ((cas (pvec R2ObjectEntry)) (idx i64) (n i64)
+                                  (out (pvec R2ObjectEntry))) -> (pvec R2ObjectEntry)
+    (if (fx>= idx n)
+      out
+      (append-cas-and-json-loop cas (fx+ idx 1) n (pvec-push out (pvec-ref cas idx)))))
+
+  ;; Compacts main-branch into a gen-2 ADBW v3 checkpoint and emits the full R2 bucket object manifest.
+  (def seal-r2-checkpoint-and-objects ((state AlienDbR2State))
+    -> (res/Result (pair AlienDbR2State (pvec R2ObjectEntry)) str)
+    (let* ((head (br/branch-head (aliendbr2state-main-branch state)))
+           (series (aliendbr2state-series-slug state))
+           (ep (aliendbr2state-episode-id state))
+           (prefix (cat "aliendb/" series "/" ep "/")))
+      (match (wal/wasm-wal-checkpoint head (comic-aliendb-schema-id) 2)
+        ((res/Err e0) (res/Err e0))
+        ((res/Ok ckpt2)
+         (let* ((b1 (aliendbr2state-gen1-base-adbw state))
+                (w1 (aliendbr2state-gen1-wal-adbw state))
+                (cas (aliendbr2state-cas-objects state))
+                (lsn (st/dbsnap-lsn head))
+                (b1-crc (bytes-crc32c b1 0 (len b1)))
+                (w1-crc (bytes-crc32c w1 0 (len w1)))
+                (c2-crc (bytes-crc32c ckpt2 0 (len ckpt2)))
+                (manifest-json
+                  (cat "{\"engine\":\"aliendb-r2-adbw-v3\",\"schema_id\":20261228,"
+                       "\"series_slug\":\"" series "\",\"episode_id\":\"" ep "\","
+                       "\"active_generation\":2,\"head_lsn\":" (number-to-string lsn) ","
+                       "\"active_branch\":\"" (br/branch-name (aliendbr2state-main-branch state)) "\","
+                       "\"fork_branch\":\"" (br/branch-name (aliendbr2state-alt-branch state)) "\","
+                       "\"fork_diff_rows\":" (number-to-string (aliendbr2state-alt-diff-rows state)) ","
+                       "\"gen1_base_key\":\"" prefix "gen-1/base.adbw\","
+                       "\"gen1_wal_key\":\"" prefix "gen-1/wal.adbw\","
+                       "\"gen2_checkpoint_key\":\"" prefix "gen-2/base.adbw\","
+                       "\"gen1_wal_bytes\":" (number-to-string (len w1)) ","
+                       "\"gen2_checkpoint_bytes\":" (number-to-string (len ckpt2)) ","
+                       "\"gen2_crc32c\":" (number-to-string c2-crc) ","
+                       "\"cas_object_count\":" (number-to-string (pvec-len cas)) "}"))
+                (m-crc (bytes-crc32c manifest-json 0 (len manifest-json)))
+                (o-man (make-r2objectentry (cat prefix "MANIFEST.json") "application/json"
+                                           manifest-json (len manifest-json) m-crc))
+                (o-b1 (make-r2objectentry (cat prefix "gen-1/base.adbw") "application/vnd.aliendb.adbw"
+                                          b1 (len b1) b1-crc))
+                (o-w1 (make-r2objectentry (cat prefix "gen-1/wal.adbw") "application/vnd.aliendb.adbw-wal"
+                                          w1 (len w1) w1-crc))
+                (o-c2 (make-r2objectentry (cat prefix "gen-2/base.adbw") "application/vnd.aliendb.adbw"
+                                          ckpt2 (len ckpt2) c2-crc))
+                (core-objs (pvec-push (pvec-push (pvec-push (pvec-push (pvec-empty) o-man) o-b1) o-w1) o-c2))
+                (all-objs (append-cas-and-json-loop cas 0 (pvec-len cas) core-objs))
+                (sealed (make-aliendbr2state
+                          (aliendbr2state-db-uuid state) series ep 2
+                          (aliendbr2state-template-snap state)
+                          (aliendbr2state-main-branch state)
+                          (aliendbr2state-alt-branch state)
+                          (aliendbr2state-alt-diff-rows state)
+                          b1 w1 ckpt2 cas)))
+           (res/Ok (cons sealed all-objs)))))))
+
+  ;; Replays both gen-1 (base+WAL frames) and gen-2 (compacted v3 checkpoint) from raw R2 bytes and verifies 0 drift.
+  (def replay-verify-r2-bundle ((db-uuid str) (gen1-stream str) (gen2-ckpt str))
+    -> (res/Result st/DbSnap str)
+    (match (build-empty-comic-template db-uuid)
+      ((res/Err e0) (res/Err e0))
+      ((res/Ok tmpl)
+       (match (wal/wasm-wal-replay tmpl (comic-aliendb-schema-id) 1 gen1-stream)
+         ((res/Err e1) (res/Err (cat "gen-1 WAL replay failed: " e1)))
+         ((res/Ok tup1)
+          (match (wal/wasm-wal-replay tmpl (comic-aliendb-schema-id) 2 gen2-ckpt)
+            ((res/Err e2) (res/Err (cat "gen-2 checkpoint replay failed: " e2)))
+            ((res/Ok tup2)
+             (let ((snap1 (at tup1 0))
+                   (lsn1 (at tup1 1))
+                   (snap2 (at tup2 0))
+                   (lsn2 (at tup2 1)))
+               (cond
+                 ((not (fx= lsn1 lsn2))
+                  (res/Err "LSN mismatch between gen-1 WAL replay and gen-2 compacted checkpoint"))
+                 ((not (null (br/branch-diff snap1 snap2)))
+                  (res/Err "Row diff detected between gen-1 WAL replay and gen-2 compacted checkpoint"))
+                 (t (res/Ok snap2)))))))))))
+
+  ;; Returns exact committed row count for table tid (1..8) in an AlienDB snapshot.
+  (def snap-table-count ((snap st/DbSnap) (tid i64)) -> i64
+    (st/db-snap-count snap tid))
+
+  ;; Queries rows matching an indexed text column value via AlienDB hash/ordered secondary index.
+  (def query-by-index-text ((snap st/DbSnap) (tid i64) (idx-name str) (val str)) -> (list dbt/DbRow)
+    (st/db-index-eq snap tid idx-name (dbt/DbText val)))
+
+  ;; Queries rows matching an indexed integer column value via AlienDB ordered/hash secondary index.
+  (def query-by-index-int ((snap st/DbSnap) (tid i64) (idx-name str) (val i64)) -> (list dbt/DbRow)
+    (st/db-index-eq snap tid idx-name (dbt/DbInt val)))
+
+  ;; Formats all R2ObjectEntry descriptors into a JSON array with index, key, MIME, byte size, and CRC32C.
+  (def- format-r2-objs-loop ((objs (pvec R2ObjectEntry)) (idx i64) (n i64) (acc str)) -> str
+    (if (fx>= idx n)
+      acc
+      (let* ((o (pvec-ref objs idx))
+             (sep (if (fx= idx 0) "" ","))
+             (row (cat sep "{\"index\":" (number-to-string idx)
+                       ",\"key\":\"" (r2objectentry-r2-key o)
+                       "\",\"content_type\":\"" (r2objectentry-content-type o)
+                       "\",\"bytes\":" (number-to-string (r2objectentry-byte-length o))
+                       ",\"crc32c\":" (number-to-string (r2objectentry-crc32c-u32 o)) "}")))
+        (format-r2-objs-loop objs (fx+ idx 1) n (cat acc row)))))
+
+  ;; Formats R2 objects, ADBW byte footprints, branch diff, and all 8 AlienDB table counts as JSON fields.
+  (def format-aliendb-r2-json ((dbs AlienDbR2State) (snap st/DbSnap) (objs (pvec R2ObjectEntry))) -> str
+    (let ((b1 (aliendbr2state-gen1-base-adbw dbs))
+          (w1 (aliendbr2state-gen1-wal-adbw dbs))
+          (c2 (aliendbr2state-gen2-ckpt-adbw dbs)))
+      (cat "\"schema_id\":" (number-to-string (comic-aliendb-schema-id)) ","
+           "\"head_lsn\":" (number-to-string (st/dbsnap-lsn snap)) ","
+           "\"branch_fork_diff_rows\":" (number-to-string (aliendbr2state-alt-diff-rows dbs)) ","
+           "\"adbw_bytes\":{\"gen1_base\":" (number-to-string (len b1))
+           ",\"gen1_wal\":" (number-to-string (len w1))
+           ",\"gen2_checkpoint\":" (number-to-string (len c2)) "},"
+           "\"tables\":{\"series_catalog\":" (number-to-string (snap-table-count snap 1))
+           ",\"character_world_bible\":" (number-to-string (snap-table-count snap 2))
+           ",\"episodes\":" (number-to-string (snap-table-count snap 3))
+           ",\"stage_nodes\":" (number-to-string (snap-table-count snap 4))
+           ",\"option_candidates\":" (number-to-string (snap-table-count snap 5))
+           ",\"panel_layers\":" (number-to-string (snap-table-count snap 6))
+           ",\"vector_bubbles_locales\":" (number-to-string (snap-table-count snap 7))
+           ",\"leases_suggestions_receipts\":" (number-to-string (snap-table-count snap 8)) "},"
+           "\"r2_object_count\":" (number-to-string (pvec-len objs)) ","
+           "\"r2_objects\":[" (format-r2-objs-loop objs 0 (pvec-len objs) "") "]"))))

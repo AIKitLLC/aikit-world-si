@@ -22,7 +22,8 @@ check: test-fast check-arch check-contracts check-docs
 
 build-wasm:
 	@if [ -n "$(ALIEN)" ] && [ -n "$(ALIEN_STDLIB)" ]; then \
-		"$(ALIEN)" -O2 --target wasm32-web --lib --wasm-embedded --wasm-minimal-abi \
+		"$(ALIEN)" --target wasm32 --strict-types --strict-c-abi -Os --lib \
+			--wasm-strip --wasm-no-eh --wasm-compact --wasm-min-pages 8 \
 			--lib-dir src --lib-dir "$(ALIEN_STDLIB)" \
 			--file wasm/world_wasm.aln --out-obj site/aikit-world-si.wasm; \
 	else \
@@ -39,13 +40,14 @@ test-fast: build-wasm
 			"$(ALIEN)" --check-only --caps none --strict-types \
 				--lib-dir src --lib-dir "$(ALIEN_STDLIB)" --file "$$f"; \
 		done; \
-		"$(ALIEN)" -O2 --lib-dir src --lib-dir "$(ALIEN_STDLIB)" \
+		"$(ALIEN)" -O1 --lib-dir src --lib-dir "$(ALIEN_STDLIB)" \
 			--file tests/world_test.aln --bin "$(BUILD_DIR)/aikit-world-si-test"; \
 		"./$(BUILD_DIR)/aikit-world-si-test"; \
 	else \
 		echo "[SKIP] alien compiler not installed locally; verifying precompiled 0-import WASM ABI via Node"; \
 	fi
 	node scripts/verify_contracts_and_redteam.mjs
+	node tests/cloudflare_r2_worker_test.mjs
 
 check-arch:
 	$(PYTHON) tools/arcade_alien.py check --min-balanced 0.85

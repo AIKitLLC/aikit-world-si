@@ -1,13 +1,18 @@
 graph TD
+    AliendbR2Store["AliendbR2Store\n(20 entities)"]
     AttributionEvals["AttributionEvals\n(17 entities)"]
-    ComicPipeline["ComicPipeline\n(13 entities)"]
+    ComicCaseStudy["ComicCaseStudy\n(17 entities)"]
+    ComicPipeline["ComicPipeline\n(14 entities)"]
     DagStateCore["DagStateCore\n(18 entities)"]
     GovernanceGates["GovernanceGates\n(13 entities)"]
     HotApiMcpPlane["HotApiMcpPlane\n(19 entities)"]
     MediaRenderWorkers["MediaRenderWorkers\n(11 entities)"]
     TypesettingExportWorker["TypesettingExportWorker\n(9 entities)"]
     UcgIpGraph["UcgIpGraph\n(16 entities)"]
+    AliendbR2Store --> UcgIpGraph
     AttributionEvals --> UcgIpGraph
+    ComicCaseStudy --> AliendbR2Store
+    ComicCaseStudy --> ComicPipeline
     ComicPipeline --> AttributionEvals
     ComicPipeline --> DagStateCore
     ComicPipeline --> GovernanceGates

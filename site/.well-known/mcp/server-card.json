@@ -1,10 +1,7 @@
 {
-  "schemaVersion": "2026-07-28",
-  "name": "aikit-world-si",
-  "title": "AIKit-WORLD SI — Pure-Alien Sovereign UCG & Async Multi-Option Comic Studio",
-  "description": "Stateless Dual-Era MCP 2026-07-28 control plane written in Pure Alien (.aln, --caps none --strict-types) & zero-import wasm32-web for Universal Content Graph (ucg://) and 7-stage non-destructive multi-option comic production.",
-  "runtimeLanguage": "alien (.aln)",
-  "wasmArtifact": "https://aikitllc.github.io/aikit-world-si/aikit-world-si.wasm",
+  "name": "aikit-world-si-mcp",
+  "title": "AIKit-WORLD SI — Pure-Alien 7-Step Comic Studio on AlienDB + Cloudflare R2",
+  "version": "0.2.0-aliendb-r2",
   "endpoint": "/mcp/v2",
   "stateless": true,
   "sessionManagement": "none",
@@ -14,21 +11,14 @@
     "2025-06-18",
     "2025-03-26"
   ],
-  "capabilities": {
-    "discover": {
-      "cacheScope": "public",
-      "ttlMs": 300000,
-      "progressiveProjection": true
-    },
-    "renderUi": {
-      "agulCompatible": true,
-      "a2uiVersion": "0.8"
-    }
+  "storage": {
+    "engine": "AlienDB (db.store + db.branch + db.embed_wasm_wal)",
+    "format": "ADBW v3 + Castagnoli CRC32C",
+    "persistence": "Cloudflare R2 (env.ALIENDB_R2) + EpisodeAlienDbCoordinator Durable Object"
   },
-  "documentation": {
-    "llmsTxt": "https://aikitllc.github.io/aikit-world-si/llms.txt",
-    "onboardMd": "https://aikitllc.github.io/aikit-world-si/onboard.md",
-    "openApi": "https://aikitllc.github.io/aikit-world-si/contracts/openapi.yaml",
-    "arcadeScorecard": "https://aikitllc.github.io/aikit-world-si/arcade/scorecard.json"
+  "discovery": {
+    "method": "server/discover",
+    "cacheScope": "public",
+    "ttlMs": 60000
   }
 }

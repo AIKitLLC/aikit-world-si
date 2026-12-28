@@ -100,15 +100,15 @@
 
     <div class="stats">
         <div class="stat-card">
-            <div class="number">116</div>
+            <div class="number">154</div>
             <div class="label">Entities</div>
         </div>
         <div class="stat-card">
-            <div class="number">204</div>
+            <div class="number">284</div>
             <div class="label">Dependencies</div>
         </div>
         <div class="stat-card">
-            <div class="number">8</div>
+            <div class="number">10</div>
             <div class="label">Components</div>
         </div>
         <div class="stat-card">
@@ -126,27 +126,27 @@
     <div>
     
         <div class="metric-card">
-            <div class="value">0.819</div>
+            <div class="value">0.771</div>
             <div class="name">RCI</div>
         </div>
     
         <div class="metric-card">
-            <div class="value">6.527</div>
+            <div class="value">7.820</div>
             <div class="name">TurboMQ</div>
         </div>
     
         <div class="metric-card">
-            <div class="value">0.816</div>
+            <div class="value">0.782</div>
             <div class="name">BasicMQ</div>
         </div>
     
         <div class="metric-card">
-            <div class="value">0.108</div>
+            <div class="value">0.101</div>
             <div class="name">IntraConnectivity</div>
         </div>
     
         <div class="metric-card">
-            <div class="value">0.019</div>
+            <div class="value">0.022</div>
             <div class="name">InterConnectivity</div>
         </div>
     
@@ -161,27 +161,27 @@
     <div>
     
         <div class="metric-card">
-            <div class="value">0.990</div>
+            <div class="value">0.988</div>
             <div class="name">DependencyHealth</div>
         </div>
     
         <div class="metric-card">
-            <div class="value">0.871</div>
+            <div class="value">0.877</div>
             <div class="name">ComponentBalance</div>
         </div>
     
         <div class="metric-card">
-            <div class="value">0.571</div>
+            <div class="value">0.556</div>
             <div class="name">HubBalance</div>
         </div>
     
         <div class="metric-card">
-            <div class="value">0.946</div>
+            <div class="value">0.944</div>
             <div class="name">BoundaryClarity</div>
         </div>
     
         <div class="metric-card">
-            <div class="value">0.750</div>
+            <div class="value">0.731</div>
             <div class="name">DependencyDistribution</div>
         </div>
     
@@ -191,12 +191,12 @@
         </div>
     
         <div class="metric-card">
-            <div class="value">0.917</div>
+            <div class="value">0.915</div>
             <div class="name">PrincipleAlignmentScore</div>
         </div>
     
         <div class="metric-card">
-            <div class="value">0.880</div>
+            <div class="value">0.859</div>
             <div class="name">BalancedArchitectureScore</div>
         </div>
     
@@ -209,15 +209,20 @@
         <button type="button" id="copy-mermaid">Copy Mermaid</button>
         <textarea id="mermaid-source" aria-label="Mermaid source" readonly
             hidden>graph TD
+    AliendbR2Store[&#34;AliendbR2Store\n(20 entities)&#34;]
     AttributionEvals[&#34;AttributionEvals\n(17 entities)&#34;]
-    ComicPipeline[&#34;ComicPipeline\n(13 entities)&#34;]
+    ComicCaseStudy[&#34;ComicCaseStudy\n(17 entities)&#34;]
+    ComicPipeline[&#34;ComicPipeline\n(14 entities)&#34;]
     DagStateCore[&#34;DagStateCore\n(18 entities)&#34;]
     GovernanceGates[&#34;GovernanceGates\n(13 entities)&#34;]
     HotApiMcpPlane[&#34;HotApiMcpPlane\n(19 entities)&#34;]
     MediaRenderWorkers[&#34;MediaRenderWorkers\n(11 entities)&#34;]
     TypesettingExportWorker[&#34;TypesettingExportWorker\n(9 entities)&#34;]
     UcgIpGraph[&#34;UcgIpGraph\n(16 entities)&#34;]
+    AliendbR2Store --&gt; UcgIpGraph
     AttributionEvals --&gt; UcgIpGraph
+    ComicCaseStudy --&gt; AliendbR2Store
+    ComicCaseStudy --&gt; ComicPipeline
     ComicPipeline --&gt; AttributionEvals
     ComicPipeline --&gt; DagStateCore
     ComicPipeline --&gt; GovernanceGates
@@ -245,15 +250,20 @@
         </script>
         <pre class="mermaid">
 graph TD
+    AliendbR2Store[&#34;AliendbR2Store\n(20 entities)&#34;]
     AttributionEvals[&#34;AttributionEvals\n(17 entities)&#34;]
-    ComicPipeline[&#34;ComicPipeline\n(13 entities)&#34;]
+    ComicCaseStudy[&#34;ComicCaseStudy\n(17 entities)&#34;]
+    ComicPipeline[&#34;ComicPipeline\n(14 entities)&#34;]
     DagStateCore[&#34;DagStateCore\n(18 entities)&#34;]
     GovernanceGates[&#34;GovernanceGates\n(13 entities)&#34;]
     HotApiMcpPlane[&#34;HotApiMcpPlane\n(19 entities)&#34;]
     MediaRenderWorkers[&#34;MediaRenderWorkers\n(11 entities)&#34;]
     TypesettingExportWorker[&#34;TypesettingExportWorker\n(9 entities)&#34;]
     UcgIpGraph[&#34;UcgIpGraph\n(16 entities)&#34;]
+    AliendbR2Store --&gt; UcgIpGraph
     AttributionEvals --&gt; UcgIpGraph
+    ComicCaseStudy --&gt; AliendbR2Store
+    ComicCaseStudy --&gt; ComicPipeline
     ComicPipeline --&gt; AttributionEvals
     ComicPipeline --&gt; DagStateCore
     ComicPipeline --&gt; GovernanceGates
@@ -284,6 +294,14 @@ graph TD
         <tbody>
         
             <tr>
+                <td><strong>AliendbR2Store</strong></td>
+                <td>Entities in aliendb_r2_store</td>
+                <td>20</td>
+                
+                <td class="entity-list">world.aliendb_r2_store.AlienDbR2State, world.aliendb_r2_store.R2ObjectEntry, world.aliendb_r2_store.append-cas-and-json-loop, world.aliendb_r2_store.apply-wal-ops-loop, world.aliendb_r2_store.build-empty-comic-template, world.aliendb_r2_store.comic-aliendb-schema-id, world.aliendb_r2_store.commit-stage-wal-batch, world.aliendb_r2_store.count-row-changes, ... (+12 more)</td>
+            </tr>
+        
+            <tr>
                 <td><strong>AttributionEvals</strong></td>
                 <td>Entities in attribution_evals</td>
                 <td>17</td>
@@ -292,11 +310,19 @@ graph TD
             </tr>
         
             <tr>
+                <td><strong>ComicCaseStudy</strong></td>
+                <td>Entities in comic_case_study</td>
+                <td>17</td>
+                
+                <td class="entity-list">world.comic_case_study.CaseStudyExecution, world.comic_case_study.bubble-row, world.comic_case_study.build-panel-4layers, world.comic_case_study.case-study-summary-json, world.comic_case_study.make-opt-row, world.comic_case_study.make-stage-row, world.comic_case_study.panel-layer-row, world.comic_case_study.run-cyber-lotus-case-study, ... (+9 more)</td>
+            </tr>
+        
+            <tr>
                 <td><strong>ComicPipeline</strong></td>
                 <td>Entities in comic_pipeline</td>
-                <td>13</td>
+                <td>14</td>
                 
-                <td class="entity-list">world.comic_pipeline.AsyncStageLease, world.comic_pipeline.ComicStudioOrchestrator, world.comic_pipeline.IntentPacket, world.comic_pipeline.PipelineAuditEntry, world.comic_pipeline.SurgicalSuggestionRequest, world.comic_pipeline.append-audit, world.comic_pipeline.new-comic-orchestrator, world.comic_pipeline.orchestrator-audit-count, ... (+5 more)</td>
+                <td class="entity-list">world.comic_pipeline.AsyncStageLease, world.comic_pipeline.ComicStudioOrchestrator, world.comic_pipeline.IntentPacket, world.comic_pipeline.PipelineAuditEntry, world.comic_pipeline.SurgicalSuggestionRequest, world.comic_pipeline.append-audit, world.comic_pipeline.new-comic-orchestrator, world.comic_pipeline.orchestrator-audit-count, ... (+6 more)</td>
             </tr>
         
             <tr>
@@ -364,6 +390,11 @@ graph TD
             <tbody>
             
                 <tr>
+                    <td><code>world.aliendb_r2_store</code></td>
+                    <td>20</td>
+                </tr>
+            
+                <tr>
                     <td><code>world.hot_api_mcp_plane</code></td>
                     <td>19</td>
                 </tr>
@@ -379,13 +410,18 @@ graph TD
                 </tr>
             
                 <tr>
+                    <td><code>world.comic_case_study</code></td>
+                    <td>17</td>
+                </tr>
+            
+                <tr>
                     <td><code>world.ucg_ip_graph</code></td>
                     <td>16</td>
                 </tr>
             
                 <tr>
                     <td><code>world.comic_pipeline</code></td>
-                    <td>13</td>
+                    <td>14</td>
                 </tr>
             
                 <tr>

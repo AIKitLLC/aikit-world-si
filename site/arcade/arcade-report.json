@@ -1,15 +1,155 @@
 {
   "graph": {
-    "num_entities": 116,
-    "num_edges": 204,
-    "class_count": 37,
-    "function_count": 79,
+    "num_entities": 154,
+    "num_edges": 284,
+    "class_count": 40,
+    "function_count": 114,
     "method_count": 0,
     "entity_kind_counts": {
-      "class": 37,
-      "function": 79
+      "class": 40,
+      "function": 114
     },
     "entities": {
+      "world.aliendb_r2_store.R2ObjectEntry": {
+        "name": "R2ObjectEntry",
+        "package": "world.aliendb_r2_store",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/aliendb_r2_store.aln"
+      },
+      "world.aliendb_r2_store.AlienDbR2State": {
+        "name": "AlienDbR2State",
+        "package": "world.aliendb_r2_store",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/aliendb_r2_store.aln"
+      },
+      "world.aliendb_r2_store.comic-aliendb-schema-id": {
+        "name": "comic-aliendb-schema-id",
+        "package": "world.aliendb_r2_store",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/aliendb_r2_store.aln"
+      },
+      "world.aliendb_r2_store.make-col": {
+        "name": "make-col",
+        "package": "world.aliendb_r2_store",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/aliendb_r2_store.aln"
+      },
+      "world.aliendb_r2_store.register-comic-tables": {
+        "name": "register-comic-tables",
+        "package": "world.aliendb_r2_store",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/aliendb_r2_store.aln"
+      },
+      "world.aliendb_r2_store.build-empty-comic-template": {
+        "name": "build-empty-comic-template",
+        "package": "world.aliendb_r2_store",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/aliendb_r2_store.aln"
+      },
+      "world.aliendb_r2_store.init-episode-aliendb": {
+        "name": "init-episode-aliendb",
+        "package": "world.aliendb_r2_store",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/aliendb_r2_store.aln"
+      },
+      "world.aliendb_r2_store.apply-wal-ops-loop": {
+        "name": "apply-wal-ops-loop",
+        "package": "world.aliendb_r2_store",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/aliendb_r2_store.aln"
+      },
+      "world.aliendb_r2_store.commit-stage-wal-batch": {
+        "name": "commit-stage-wal-batch",
+        "package": "world.aliendb_r2_store",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/aliendb_r2_store.aln"
+      },
+      "world.aliendb_r2_store.put-r2-cas-object": {
+        "name": "put-r2-cas-object",
+        "package": "world.aliendb_r2_store",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/aliendb_r2_store.aln"
+      },
+      "world.aliendb_r2_store.count-row-changes": {
+        "name": "count-row-changes",
+        "package": "world.aliendb_r2_store",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/aliendb_r2_store.aln"
+      },
+      "world.aliendb_r2_store.fork-option-branch-on-db": {
+        "name": "fork-option-branch-on-db",
+        "package": "world.aliendb_r2_store",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/aliendb_r2_store.aln"
+      },
+      "world.aliendb_r2_store.append-cas-and-json-loop": {
+        "name": "append-cas-and-json-loop",
+        "package": "world.aliendb_r2_store",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/aliendb_r2_store.aln"
+      },
+      "world.aliendb_r2_store.seal-r2-checkpoint-and-objects": {
+        "name": "seal-r2-checkpoint-and-objects",
+        "package": "world.aliendb_r2_store",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/aliendb_r2_store.aln"
+      },
+      "world.aliendb_r2_store.replay-verify-r2-bundle": {
+        "name": "replay-verify-r2-bundle",
+        "package": "world.aliendb_r2_store",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/aliendb_r2_store.aln"
+      },
+      "world.aliendb_r2_store.snap-table-count": {
+        "name": "snap-table-count",
+        "package": "world.aliendb_r2_store",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/aliendb_r2_store.aln"
+      },
+      "world.aliendb_r2_store.query-by-index-text": {
+        "name": "query-by-index-text",
+        "package": "world.aliendb_r2_store",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/aliendb_r2_store.aln"
+      },
+      "world.aliendb_r2_store.query-by-index-int": {
+        "name": "query-by-index-int",
+        "package": "world.aliendb_r2_store",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/aliendb_r2_store.aln"
+      },
+      "world.aliendb_r2_store.format-r2-objs-loop": {
+        "name": "format-r2-objs-loop",
+        "package": "world.aliendb_r2_store",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/aliendb_r2_store.aln"
+      },
+      "world.aliendb_r2_store.format-aliendb-r2-json": {
+        "name": "format-aliendb-r2-json",
+        "package": "world.aliendb_r2_store",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/aliendb_r2_store.aln"
+      },
       "world.attribution_evals.AlgorithmDigest": {
         "name": "AlgorithmDigest",
         "package": "world.attribution_evals",
@@ -129,6 +269,125 @@
         "language": "alien",
         "file_path": "world/attribution_evals.aln"
       },
+      "world.comic_case_study.CaseStudyExecution": {
+        "name": "CaseStudyExecution",
+        "package": "world.comic_case_study",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/comic_case_study.aln"
+      },
+      "world.comic_case_study.make-stage-row": {
+        "name": "make-stage-row",
+        "package": "world.comic_case_study",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_case_study.aln"
+      },
+      "world.comic_case_study.make-opt-row": {
+        "name": "make-opt-row",
+        "package": "world.comic_case_study",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_case_study.aln"
+      },
+      "world.comic_case_study.stage1-and-2-ops": {
+        "name": "stage1-and-2-ops",
+        "package": "world.comic_case_study",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_case_study.aln"
+      },
+      "world.comic_case_study.stage3-and-4-ops": {
+        "name": "stage3-and-4-ops",
+        "package": "world.comic_case_study",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_case_study.aln"
+      },
+      "world.comic_case_study.panel-layer-row": {
+        "name": "panel-layer-row",
+        "package": "world.comic_case_study",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_case_study.aln"
+      },
+      "world.comic_case_study.build-panel-4layers": {
+        "name": "build-panel-4layers",
+        "package": "world.comic_case_study",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_case_study.aln"
+      },
+      "world.comic_case_study.stage5-render-and-inpaint-ops": {
+        "name": "stage5-render-and-inpaint-ops",
+        "package": "world.comic_case_study",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_case_study.aln"
+      },
+      "world.comic_case_study.bubble-row": {
+        "name": "bubble-row",
+        "package": "world.comic_case_study",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_case_study.aln"
+      },
+      "world.comic_case_study.stage6-multilocale-bubble-ops": {
+        "name": "stage6-multilocale-bubble-ops",
+        "package": "world.comic_case_study",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_case_study.aln"
+      },
+      "world.comic_case_study.stage7-qc-and-release-ops": {
+        "name": "stage7-qc-and-release-ops",
+        "package": "world.comic_case_study",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_case_study.aln"
+      },
+      "world.comic_case_study.stage-fork-arc-b-ops": {
+        "name": "stage-fork-arc-b-ops",
+        "package": "world.comic_case_study",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_case_study.aln"
+      },
+      "world.comic_case_study.seed-all-orchestrator-stages": {
+        "name": "seed-all-orchestrator-stages",
+        "package": "world.comic_case_study",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_case_study.aln"
+      },
+      "world.comic_case_study.stage-cas-svg-assets": {
+        "name": "stage-cas-svg-assets",
+        "package": "world.comic_case_study",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_case_study.aln"
+      },
+      "world.comic_case_study.run-orchestrator-flow": {
+        "name": "run-orchestrator-flow",
+        "package": "world.comic_case_study",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_case_study.aln"
+      },
+      "world.comic_case_study.run-cyber-lotus-case-study": {
+        "name": "run-cyber-lotus-case-study",
+        "package": "world.comic_case_study",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_case_study.aln"
+      },
+      "world.comic_case_study.case-study-summary-json": {
+        "name": "case-study-summary-json",
+        "package": "world.comic_case_study",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_case_study.aln"
+      },
       "world.comic_pipeline.IntentPacket": {
         "name": "IntentPacket",
         "package": "world.comic_pipeline",
@@ -201,6 +460,13 @@
       },
       "world.comic_pipeline.submit-surgical-suggestion": {
         "name": "submit-surgical-suggestion",
+        "package": "world.comic_pipeline",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_pipeline.aln"
+      },
+      "world.comic_pipeline.seed-orchestrator-stage-pair": {
+        "name": "seed-orchestrator-stage-pair",
         "package": "world.comic_pipeline",
         "kind": "function",
         "language": "alien",
@@ -825,6 +1091,151 @@
     },
     "edges": [
       {
+        "source": "world.aliendb_r2_store.AlienDbR2State",
+        "target": "world.aliendb_r2_store.R2ObjectEntry",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.register-comic-tables",
+        "target": "world.aliendb_r2_store.make-col",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.build-empty-comic-template",
+        "target": "world.aliendb_r2_store.register-comic-tables",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.init-episode-aliendb",
+        "target": "world.aliendb_r2_store.AlienDbR2State",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.init-episode-aliendb",
+        "target": "world.aliendb_r2_store.build-empty-comic-template",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.init-episode-aliendb",
+        "target": "world.aliendb_r2_store.comic-aliendb-schema-id",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.commit-stage-wal-batch",
+        "target": "world.aliendb_r2_store.AlienDbR2State",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.commit-stage-wal-batch",
+        "target": "world.aliendb_r2_store.apply-wal-ops-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.put-r2-cas-object",
+        "target": "world.aliendb_r2_store.AlienDbR2State",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.put-r2-cas-object",
+        "target": "world.aliendb_r2_store.R2ObjectEntry",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.put-r2-cas-object",
+        "target": "world.ucg_ip_graph.build-cas-chunk",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.put-r2-cas-object",
+        "target": "world.ucg_ip_graph.CasChunkRef",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.put-r2-cas-object",
+        "target": "world.ucg_ip_graph.parse-ucg-uri",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.fork-option-branch-on-db",
+        "target": "world.aliendb_r2_store.AlienDbR2State",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.fork-option-branch-on-db",
+        "target": "world.aliendb_r2_store.apply-wal-ops-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.fork-option-branch-on-db",
+        "target": "world.aliendb_r2_store.count-row-changes",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.append-cas-and-json-loop",
+        "target": "world.aliendb_r2_store.R2ObjectEntry",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.seal-r2-checkpoint-and-objects",
+        "target": "world.aliendb_r2_store.AlienDbR2State",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.seal-r2-checkpoint-and-objects",
+        "target": "world.aliendb_r2_store.R2ObjectEntry",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.seal-r2-checkpoint-and-objects",
+        "target": "world.aliendb_r2_store.append-cas-and-json-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.seal-r2-checkpoint-and-objects",
+        "target": "world.aliendb_r2_store.comic-aliendb-schema-id",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.replay-verify-r2-bundle",
+        "target": "world.aliendb_r2_store.build-empty-comic-template",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.replay-verify-r2-bundle",
+        "target": "world.aliendb_r2_store.comic-aliendb-schema-id",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.format-r2-objs-loop",
+        "target": "world.aliendb_r2_store.R2ObjectEntry",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.format-aliendb-r2-json",
+        "target": "world.aliendb_r2_store.AlienDbR2State",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.format-aliendb-r2-json",
+        "target": "world.aliendb_r2_store.R2ObjectEntry",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.format-aliendb-r2-json",
+        "target": "world.aliendb_r2_store.comic-aliendb-schema-id",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.format-aliendb-r2-json",
+        "target": "world.aliendb_r2_store.format-r2-objs-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.format-aliendb-r2-json",
+        "target": "world.aliendb_r2_store.snap-table-count",
+        "relation": "calls"
+      },
+      {
         "source": "world.attribution_evals.CalcReceiptV2",
         "target": "world.attribution_evals.AlgorithmDigest",
         "relation": "calls"
@@ -960,6 +1371,246 @@
         "relation": "calls"
       },
       {
+        "source": "world.comic_case_study.CaseStudyExecution",
+        "target": "world.comic_pipeline.ComicStudioOrchestrator",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.CaseStudyExecution",
+        "target": "world.aliendb_r2_store.AlienDbR2State",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.CaseStudyExecution",
+        "target": "world.aliendb_r2_store.R2ObjectEntry",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.stage1-and-2-ops",
+        "target": "world.comic_case_study.make-opt-row",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.stage1-and-2-ops",
+        "target": "world.comic_case_study.make-stage-row",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.stage3-and-4-ops",
+        "target": "world.comic_case_study.make-opt-row",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.stage3-and-4-ops",
+        "target": "world.comic_case_study.make-stage-row",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.build-panel-4layers",
+        "target": "world.comic_case_study.panel-layer-row",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.stage5-render-and-inpaint-ops",
+        "target": "world.comic_case_study.build-panel-4layers",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.stage5-render-and-inpaint-ops",
+        "target": "world.comic_case_study.make-opt-row",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.stage5-render-and-inpaint-ops",
+        "target": "world.comic_case_study.make-stage-row",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.stage6-multilocale-bubble-ops",
+        "target": "world.comic_case_study.bubble-row",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.stage6-multilocale-bubble-ops",
+        "target": "world.comic_case_study.make-opt-row",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.stage6-multilocale-bubble-ops",
+        "target": "world.comic_case_study.make-stage-row",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.stage7-qc-and-release-ops",
+        "target": "world.comic_case_study.make-opt-row",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.stage7-qc-and-release-ops",
+        "target": "world.comic_case_study.make-stage-row",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.stage-fork-arc-b-ops",
+        "target": "world.comic_case_study.make-stage-row",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.seed-all-orchestrator-stages",
+        "target": "world.comic_pipeline.ComicStudioOrchestrator",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.seed-all-orchestrator-stages",
+        "target": "world.comic_pipeline.seed-orchestrator-stage-pair",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.stage-cas-svg-assets",
+        "target": "world.aliendb_r2_store.AlienDbR2State",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.stage-cas-svg-assets",
+        "target": "world.aliendb_r2_store.put-r2-cas-object",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.run-orchestrator-flow",
+        "target": "world.comic_pipeline.ComicStudioOrchestrator",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.run-orchestrator-flow",
+        "target": "world.comic_pipeline.AsyncStageLease",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.run-orchestrator-flow",
+        "target": "world.comic_pipeline.IntentPacket",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.run-orchestrator-flow",
+        "target": "world.comic_pipeline.SurgicalSuggestionRequest",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.run-orchestrator-flow",
+        "target": "world.comic_pipeline.new-comic-orchestrator",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.run-orchestrator-flow",
+        "target": "world.comic_pipeline.publish-verified-release",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.run-orchestrator-flow",
+        "target": "world.comic_pipeline.submit-stage-intent",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.run-orchestrator-flow",
+        "target": "world.comic_pipeline.submit-surgical-suggestion",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.run-orchestrator-flow",
+        "target": "world.comic_pipeline.switch-branch-option",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.run-orchestrator-flow",
+        "target": "world.comic_case_study.seed-all-orchestrator-stages",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.run-cyber-lotus-case-study",
+        "target": "world.comic_case_study.CaseStudyExecution",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.run-cyber-lotus-case-study",
+        "target": "world.aliendb_r2_store.AlienDbR2State",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.run-cyber-lotus-case-study",
+        "target": "world.aliendb_r2_store.commit-stage-wal-batch",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.run-cyber-lotus-case-study",
+        "target": "world.aliendb_r2_store.fork-option-branch-on-db",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.run-cyber-lotus-case-study",
+        "target": "world.aliendb_r2_store.init-episode-aliendb",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.run-cyber-lotus-case-study",
+        "target": "world.aliendb_r2_store.replay-verify-r2-bundle",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.run-cyber-lotus-case-study",
+        "target": "world.aliendb_r2_store.seal-r2-checkpoint-and-objects",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.run-cyber-lotus-case-study",
+        "target": "world.comic_case_study.run-orchestrator-flow",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.run-cyber-lotus-case-study",
+        "target": "world.comic_case_study.stage-cas-svg-assets",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.run-cyber-lotus-case-study",
+        "target": "world.comic_case_study.stage-fork-arc-b-ops",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.run-cyber-lotus-case-study",
+        "target": "world.comic_case_study.stage1-and-2-ops",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.run-cyber-lotus-case-study",
+        "target": "world.comic_case_study.stage3-and-4-ops",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.run-cyber-lotus-case-study",
+        "target": "world.comic_case_study.stage5-render-and-inpaint-ops",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.run-cyber-lotus-case-study",
+        "target": "world.comic_case_study.stage6-multilocale-bubble-ops",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.run-cyber-lotus-case-study",
+        "target": "world.comic_case_study.stage7-qc-and-release-ops",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.case-study-summary-json",
+        "target": "world.comic_case_study.CaseStudyExecution",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.case-study-summary-json",
+        "target": "world.aliendb_r2_store.format-aliendb-r2-json",
+        "relation": "calls"
+      },
+      {
         "source": "world.comic_pipeline.ComicStudioOrchestrator",
         "target": "world.comic_pipeline.PipelineAuditEntry",
         "relation": "calls"
@@ -1087,6 +1738,21 @@
       {
         "source": "world.comic_pipeline.submit-surgical-suggestion",
         "target": "world.comic_pipeline.submit-stage-intent",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.seed-orchestrator-stage-pair",
+        "target": "world.comic_pipeline.ComicStudioOrchestrator",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.seed-orchestrator-stage-pair",
+        "target": "world.dag_state_core.attach-stage-option",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.seed-orchestrator-stage-pair",
+        "target": "world.dag_state_core.build-option-candidate",
         "relation": "calls"
       },
       {
@@ -1846,6 +2512,28 @@
       }
     ],
     "packages": {
+      "world.aliendb_r2_store": [
+        "world.aliendb_r2_store.R2ObjectEntry",
+        "world.aliendb_r2_store.AlienDbR2State",
+        "world.aliendb_r2_store.comic-aliendb-schema-id",
+        "world.aliendb_r2_store.make-col",
+        "world.aliendb_r2_store.register-comic-tables",
+        "world.aliendb_r2_store.build-empty-comic-template",
+        "world.aliendb_r2_store.init-episode-aliendb",
+        "world.aliendb_r2_store.apply-wal-ops-loop",
+        "world.aliendb_r2_store.commit-stage-wal-batch",
+        "world.aliendb_r2_store.put-r2-cas-object",
+        "world.aliendb_r2_store.count-row-changes",
+        "world.aliendb_r2_store.fork-option-branch-on-db",
+        "world.aliendb_r2_store.append-cas-and-json-loop",
+        "world.aliendb_r2_store.seal-r2-checkpoint-and-objects",
+        "world.aliendb_r2_store.replay-verify-r2-bundle",
+        "world.aliendb_r2_store.snap-table-count",
+        "world.aliendb_r2_store.query-by-index-text",
+        "world.aliendb_r2_store.query-by-index-int",
+        "world.aliendb_r2_store.format-r2-objs-loop",
+        "world.aliendb_r2_store.format-aliendb-r2-json"
+      ],
       "world.attribution_evals": [
         "world.attribution_evals.AlgorithmDigest",
         "world.attribution_evals.CalcReceiptV2",
@@ -1865,6 +2553,25 @@
         "world.attribution_evals.sum-ledger-loop",
         "world.attribution_evals.actor-royalty-share-bps"
       ],
+      "world.comic_case_study": [
+        "world.comic_case_study.CaseStudyExecution",
+        "world.comic_case_study.make-stage-row",
+        "world.comic_case_study.make-opt-row",
+        "world.comic_case_study.stage1-and-2-ops",
+        "world.comic_case_study.stage3-and-4-ops",
+        "world.comic_case_study.panel-layer-row",
+        "world.comic_case_study.build-panel-4layers",
+        "world.comic_case_study.stage5-render-and-inpaint-ops",
+        "world.comic_case_study.bubble-row",
+        "world.comic_case_study.stage6-multilocale-bubble-ops",
+        "world.comic_case_study.stage7-qc-and-release-ops",
+        "world.comic_case_study.stage-fork-arc-b-ops",
+        "world.comic_case_study.seed-all-orchestrator-stages",
+        "world.comic_case_study.stage-cas-svg-assets",
+        "world.comic_case_study.run-orchestrator-flow",
+        "world.comic_case_study.run-cyber-lotus-case-study",
+        "world.comic_case_study.case-study-summary-json"
+      ],
       "world.comic_pipeline": [
         "world.comic_pipeline.IntentPacket",
         "world.comic_pipeline.AsyncStageLease",
@@ -1877,6 +2584,7 @@
         "world.comic_pipeline.orchestrator-audit-count",
         "world.comic_pipeline.submit-stage-intent",
         "world.comic_pipeline.submit-surgical-suggestion",
+        "world.comic_pipeline.seed-orchestrator-stage-pair",
         "world.comic_pipeline.switch-branch-option",
         "world.comic_pipeline.publish-verified-release"
       ],
@@ -1985,8 +2693,20 @@
     "rationale": "Package-based grouping (depth=1 after common prefix 'world').",
     "component_dependencies": [
       {
+        "source": "AliendbR2Store",
+        "target": "UcgIpGraph"
+      },
+      {
         "source": "AttributionEvals",
         "target": "UcgIpGraph"
+      },
+      {
+        "source": "ComicCaseStudy",
+        "target": "AliendbR2Store"
+      },
+      {
+        "source": "ComicCaseStudy",
+        "target": "ComicPipeline"
       },
       {
         "source": "ComicPipeline",
@@ -2027,6 +2747,40 @@
     ],
     "components": [
       {
+        "name": "AliendbR2Store",
+        "responsibility": "Entities in aliendb_r2_store",
+        "num_entities": 20,
+        "class_count": 2,
+        "function_count": 18,
+        "method_count": 0,
+        "entity_kind_counts": {
+          "class": 2,
+          "function": 18
+        },
+        "entities": [
+          "world.aliendb_r2_store.AlienDbR2State",
+          "world.aliendb_r2_store.R2ObjectEntry",
+          "world.aliendb_r2_store.append-cas-and-json-loop",
+          "world.aliendb_r2_store.apply-wal-ops-loop",
+          "world.aliendb_r2_store.build-empty-comic-template",
+          "world.aliendb_r2_store.comic-aliendb-schema-id",
+          "world.aliendb_r2_store.commit-stage-wal-batch",
+          "world.aliendb_r2_store.count-row-changes",
+          "world.aliendb_r2_store.fork-option-branch-on-db",
+          "world.aliendb_r2_store.format-aliendb-r2-json",
+          "world.aliendb_r2_store.format-r2-objs-loop",
+          "world.aliendb_r2_store.init-episode-aliendb",
+          "world.aliendb_r2_store.make-col",
+          "world.aliendb_r2_store.put-r2-cas-object",
+          "world.aliendb_r2_store.query-by-index-int",
+          "world.aliendb_r2_store.query-by-index-text",
+          "world.aliendb_r2_store.register-comic-tables",
+          "world.aliendb_r2_store.replay-verify-r2-bundle",
+          "world.aliendb_r2_store.seal-r2-checkpoint-and-objects",
+          "world.aliendb_r2_store.snap-table-count"
+        ]
+      },
+      {
         "name": "AttributionEvals",
         "responsibility": "Entities in attribution_evals",
         "num_entities": 17,
@@ -2058,15 +2812,46 @@
         ]
       },
       {
+        "name": "ComicCaseStudy",
+        "responsibility": "Entities in comic_case_study",
+        "num_entities": 17,
+        "class_count": 1,
+        "function_count": 16,
+        "method_count": 0,
+        "entity_kind_counts": {
+          "class": 1,
+          "function": 16
+        },
+        "entities": [
+          "world.comic_case_study.CaseStudyExecution",
+          "world.comic_case_study.bubble-row",
+          "world.comic_case_study.build-panel-4layers",
+          "world.comic_case_study.case-study-summary-json",
+          "world.comic_case_study.make-opt-row",
+          "world.comic_case_study.make-stage-row",
+          "world.comic_case_study.panel-layer-row",
+          "world.comic_case_study.run-cyber-lotus-case-study",
+          "world.comic_case_study.run-orchestrator-flow",
+          "world.comic_case_study.seed-all-orchestrator-stages",
+          "world.comic_case_study.stage-cas-svg-assets",
+          "world.comic_case_study.stage-fork-arc-b-ops",
+          "world.comic_case_study.stage1-and-2-ops",
+          "world.comic_case_study.stage3-and-4-ops",
+          "world.comic_case_study.stage5-render-and-inpaint-ops",
+          "world.comic_case_study.stage6-multilocale-bubble-ops",
+          "world.comic_case_study.stage7-qc-and-release-ops"
+        ]
+      },
+      {
         "name": "ComicPipeline",
         "responsibility": "Entities in comic_pipeline",
-        "num_entities": 13,
+        "num_entities": 14,
         "class_count": 5,
-        "function_count": 8,
+        "function_count": 9,
         "method_count": 0,
         "entity_kind_counts": {
           "class": 5,
-          "function": 8
+          "function": 9
         },
         "entities": [
           "world.comic_pipeline.AsyncStageLease",
@@ -2078,6 +2863,7 @@
           "world.comic_pipeline.new-comic-orchestrator",
           "world.comic_pipeline.orchestrator-audit-count",
           "world.comic_pipeline.publish-verified-release",
+          "world.comic_pipeline.seed-orchestrator-stage-pair",
           "world.comic_pipeline.submit-stage-intent",
           "world.comic_pipeline.submit-surgical-suggestion",
           "world.comic_pipeline.switch-branch-option",
@@ -2259,44 +3045,48 @@
   "metrics": [
     {
       "name": "RCI",
-      "value": 0.8186,
+      "value": 0.7711,
       "details": {
-        "intra_edges": 167,
-        "inter_edges": 37,
-        "total_edges": 204
+        "intra_edges": 219,
+        "inter_edges": 65,
+        "total_edges": 284
       }
     },
     {
       "name": "TurboMQ",
-      "value": 6.5273,
+      "value": 7.8202,
       "details": {
         "cluster_factors": {
+          "AliendbR2Store": 0.7879,
           "AttributionEvals": 0.8772,
-          "ComicPipeline": 0.6441,
-          "DagStateCore": 0.8276,
+          "ComicCaseStudy": 0.6849,
+          "ComicPipeline": 0.5333,
+          "DagStateCore": 0.809,
           "GovernanceGates": 0.8571,
           "HotApiMcpPlane": 0.9286,
           "MediaRenderWorkers": 0.8333,
           "TypesettingExportWorker": 0.7333,
-          "UcgIpGraph": 0.8261
+          "UcgIpGraph": 0.7755
         },
-        "num_components": 8,
-        "raw_sum": 6.5273,
-        "normalized": 0.8159
+        "num_components": 10,
+        "raw_sum": 7.8202,
+        "normalized": 0.782
       }
     },
     {
       "name": "BasicMQ",
-      "value": 0.8159,
+      "value": 0.782,
       "details": {}
     },
     {
       "name": "IntraConnectivity",
-      "value": 0.1081,
+      "value": 0.1013,
       "details": {
         "per_component": {
+          "AliendbR2Store": 0.0684,
           "AttributionEvals": 0.0919,
-          "ComicPipeline": 0.1218,
+          "ComicCaseStudy": 0.0919,
+          "ComicPipeline": 0.1099,
           "DagStateCore": 0.1176,
           "GovernanceGates": 0.1346,
           "HotApiMcpPlane": 0.076,
@@ -2308,9 +3098,9 @@
     },
     {
       "name": "InterConnectivity",
-      "value": 0.0189,
+      "value": 0.0217,
       "details": {
-        "num_connected_pairs": 10
+        "num_connected_pairs": 13
       }
     },
     {
@@ -2318,12 +3108,12 @@
       "value": 0.0,
       "details": {
         "bidirectional_pairs": 0,
-        "total_pairs": 10
+        "total_pairs": 13
       }
     },
     {
       "name": "DependencyHealth",
-      "value": 0.9896,
+      "value": 0.9881,
       "details": {
         "group": "Balanced / Principle-aligned Scores",
         "higher_is_better": true,
@@ -2332,7 +3122,7 @@
     },
     {
       "name": "ComponentBalance",
-      "value": 0.8707,
+      "value": 0.8766,
       "details": {
         "group": "Balanced / Principle-aligned Scores",
         "higher_is_better": true,
@@ -2341,7 +3131,7 @@
     },
     {
       "name": "HubBalance",
-      "value": 0.5714,
+      "value": 0.5556,
       "details": {
         "group": "Balanced / Principle-aligned Scores",
         "higher_is_better": true,
@@ -2350,7 +3140,7 @@
     },
     {
       "name": "BoundaryClarity",
-      "value": 0.9464,
+      "value": 0.9444,
       "details": {
         "group": "Balanced / Principle-aligned Scores",
         "higher_is_better": true,
@@ -2359,7 +3149,7 @@
     },
     {
       "name": "DependencyDistribution",
-      "value": 0.75,
+      "value": 0.7308,
       "details": {
         "group": "Balanced / Principle-aligned Scores",
         "higher_is_better": true,
@@ -2377,20 +3167,20 @@
     },
     {
       "name": "PrincipleAlignmentScore",
-      "value": 0.9175,
+      "value": 0.9146,
       "details": {
         "group": "Balanced / Principle-aligned Scores",
         "higher_is_better": true,
         "formula": "weighted average of principle-oriented normalized signals (see PRINCIPLE_SIGNAL_WEIGHTS)",
         "signals": {
           "AcyclicDependencies": 1.0,
-          "LayeringHealth": 0.9922,
+          "LayeringHealth": 0.991,
           "ResponsibilityFocus": 1.0,
           "InterfaceSegregation": 1.0,
-          "ComponentBalance": 0.8707,
-          "HubBalance": 0.5714,
-          "BoundaryClarity": 0.9464,
-          "DependencyDistribution": 0.75,
+          "ComponentBalance": 0.8766,
+          "HubBalance": 0.5556,
+          "BoundaryClarity": 0.9444,
+          "DependencyDistribution": 0.7308,
           "SmellDiscipline": 1.0
         },
         "weights": {
@@ -2407,7 +3197,7 @@
     },
     {
       "name": "BalancedArchitectureScore",
-      "value": 0.8796,
+      "value": 0.8592,
       "details": {
         "group": "Balanced / Principle-aligned Scores",
         "higher_is_better": true,

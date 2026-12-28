@@ -59,6 +59,20 @@
       ]
     },
     {
+      "name": "comic-case-study",
+      "match": "**/world/comic_case_study.aln",
+      "layer": "application",
+      "keywords": [
+        "case-study",
+        "cyber-lotus",
+        "end-to-end",
+        "episode-01",
+        "inpaint",
+        "multilocale",
+        "r2-bundle"
+      ]
+    },
+    {
       "name": "comic-pipeline",
       "match": "**/world/comic_pipeline.aln",
       "layer": "application",
@@ -71,6 +85,23 @@
         "patch",
         "episode",
         "production"
+      ]
+    },
+    {
+      "name": "aliendb-r2-store",
+      "match": "**/world/aliendb_r2_store.aln",
+      "layer": "domain",
+      "keywords": [
+        "aliendb",
+        "r2",
+        "adbw",
+        "wal",
+        "checkpoint",
+        "mvcc",
+        "branch",
+        "crc32c",
+        "manifest",
+        "schema"
       ]
     },
     {
@@ -151,6 +182,14 @@
       "to": "comic-pipeline"
     },
     {
+      "from": "comic-case-study",
+      "to": "comic-pipeline"
+    },
+    {
+      "from": "comic-case-study",
+      "to": "aliendb-r2-store"
+    },
+    {
       "from": "comic-pipeline",
       "to": "dag-state-core"
     },
@@ -184,6 +223,10 @@
     },
     {
       "from": "attribution-evals",
+      "to": "ucg-ip-graph"
+    },
+    {
+      "from": "aliendb-r2-store",
       "to": "ucg-ip-graph"
     }
   ],

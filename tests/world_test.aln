@@ -10,6 +10,8 @@
 (import world.media_render_workers :as media)
 (import world.typesetting_export_worker :as typo)
 (import world.hot_api_mcp_plane :as mcp)
+(import world.aliendb_r2_store :as r2db)
+(import world.comic_case_study :as cs)
 
 ;; Accumulates (passed . failed) test counters and prints failures immediately.
 (def- check ((label str) (ok bool) (pf (pair i64 i64))) -> (pair i64 i64) !io
@@ -189,16 +191,67 @@
                           (fx= (mcp/mcpgatewayresponse-remaining-cycles resp) 1500))
                      pf9)))))))))
 
-;; Runs the complete zero-orphan Pure-Alien verification suite across all 8 modules.
+;; Tests aliendb_r2_store + comic_case_study (8 AlienDB tables, O(1) branch-diff, dual ADBW replay, R2 objects, CRC tamper fail-closed).
+(def- test-aliendb-r2-case-study ((pf (pair i64 i64))) -> (pair i64 i64) !io
+  (match (cs/run-cyber-lotus-case-study)
+    ((res/Err e)
+     (progn
+       (print (cat "[CASE-STUDY-ERR] " e))
+       (check "cyber-lotus-case-study-runs" nil pf)))
+    ((res/Ok ex)
+     (let* ((snap (cs/casestudyexecution-recovered-snap ex))
+            (dbs (cs/casestudyexecution-db-state ex))
+            (objs (cs/casestudyexecution-r2-objects ex))
+            (c2 (r2db/aliendbr2state-gen2-ckpt-adbw dbs))
+            (b1 (r2db/aliendbr2state-gen1-base-adbw dbs))
+            (w1 (r2db/aliendbr2state-gen1-wal-adbw dbs))
+            (tampered (cat (sub c2 0 (fx- (len c2) 1))
+                           (if (equal (sub c2 (fx- (len c2) 1) (len c2)) "A") "B" "A")))
+            (vi-bubbles (r2db/query-by-index-text snap 7 "idx_bubble_locale" "vi-VN"))
+            (ja-bubbles (r2db/query-by-index-text snap 7 "idx_bubble_locale" "ja-JP"))
+            (p4-layers (r2db/query-by-index-int snap 6 "idx_layer_panel" 4))
+            (summary (cs/case-study-summary-json ex))
+            (pf1 (check "aliendb-8-tables-87-rows"
+                        (and (fx= (r2db/snap-table-count snap 1) 1)
+                             (fx= (r2db/snap-table-count snap 2) 2)
+                             (fx= (r2db/snap-table-count snap 3) 1)
+                             (fx= (r2db/snap-table-count snap 4) 7)
+                             (fx= (r2db/snap-table-count snap 5) 22)
+                             (fx= (r2db/snap-table-count snap 6) 24)
+                             (fx= (r2db/snap-table-count snap 7) 24)
+                             (fx= (r2db/snap-table-count snap 8) 6))
+                        pf))
+            (pf2 (check "aliendb-secondary-indexes-multilocale-and-panel4"
+                        (and (not (null vi-bubbles))
+                             (not (null ja-bubbles))
+                             (not (null p4-layers)))
+                        pf1))
+            (pf3 (check "aliendb-o1-branch-fork-diff-6-rows-and-5-downstream"
+                        (and (fx= (r2db/aliendbr2state-alt-diff-rows dbs) 6)
+                             (fx= (cs/casestudyexecution-impacted-downstream-count ex) 5))
+                        pf2))
+            (pf4 (check "aliendb-ooda-9500-and-r2-8-objects"
+                        (and (fx= (cs/casestudyexecution-weighted-ooda-bps ex) 9500)
+                             (fx= (pvec-len objs) 8)
+                             (fx> (len w1) 2000)
+                             (fx> (len c2) 2000)
+                             (fx> (len summary) 400))
+                        pf3)))
+       (check "aliendb-adbw-crc32c-tamper-fails-closed"
+              (res/err-p (r2db/replay-verify-r2-bundle "aliendb-cyber-lotus-ep01" (cat b1 w1) tampered))
+              pf4)))))
+
+;; Runs the complete zero-orphan Pure-Alien verification suite across all 10 modules.
 (def main () -> i64 !io
   (let* ((pf0 (cons 0 0))
          (pf1 (test-ucg-ip-graph pf0))
          (pf2 (test-governance-gates pf1))
          (pf3 (test-dag-state-core pf2))
          (pf4 (test-workers-evals-and-mcp pf3))
-         (passed (car pf4))
-         (failed (cdr pf4)))
-    (print (cat "[ALIEN-TEST] AIKit-WORLD SI 8-module suite: "
+         (pf5 (test-aliendb-r2-case-study pf4))
+         (passed (car pf5))
+         (failed (cdr pf5)))
+    (print (cat "[ALIEN-TEST] AIKit-WORLD SI 10-module Pure-Alien + AlienDB-R2 suite: "
                 (number-to-string passed) " passed, "
                 (number-to-string failed) " failed"))
     (if (fx= failed 0) 0 1)))

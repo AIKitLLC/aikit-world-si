@@ -1,0 +1,464 @@
+;;; src/world/comic_case_study.aln -- End-to-End 7-Step Async Multi-Option Comic Production Case Study
+;;; ("Cyber-Lotus -- Episode 01: Signal Above Sector 9") persisted 100% on AlienDB + Cloudflare R2.
+;;; Executes all 7 stages (World/Character Bible, 3-Act Story Arc, 6-Panel Camera Script, Dual Page/Webtoon
+;;; Layout, 24 Decomposed Panel SVG Layers + Surgical Panel-4 Inpaint, 24 Multi-Locale VI/EN/JP/KR Vector
+;;; Speech Bubbles, Continuity QC + Royalty Release + O(1) AlienDB Branch Fork/Diff + ADBW v3 R2 Compaction).
+;;; Strictly --caps none --strict-types (zero external I/O, zero FFI).
+
+(module world.comic_case_study
+  (export CaseStudyExecution make-casestudyexecution
+          casestudyexecution-orchestrator casestudyexecution-switched-orchestrator
+          casestudyexecution-impacted-downstream-count casestudyexecution-db-state
+          casestudyexecution-recovered-snap casestudyexecution-r2-objects
+          casestudyexecution-weighted-ooda-bps casestudyexecution-remaining-cycles
+          run-cyber-lotus-case-study case-study-summary-json)
+
+  (import result :as res)
+  (import db.types :as dbt)
+  (import db.store :as st)
+  (import db.embed_wasm_wal :as wal)
+  (import world.aliendb_r2_store :as r2db)
+  (import world.comic_pipeline :as pipe)
+
+  ;; Verified end-to-end execution artifact bundling orchestrator, AlienDB-on-R2 state, and recovered DbSnap.
+  (struct CaseStudyExecution
+    (orchestrator pipe/ComicStudioOrchestrator)
+    (switched-orchestrator pipe/ComicStudioOrchestrator)
+    (impacted-downstream-count i64)
+    (db-state r2db/AlienDbR2State)
+    (recovered-snap st/DbSnap)
+    (r2-objects (pvec r2db/R2ObjectEntry))
+    (weighted-ooda-bps i64)
+    (remaining-cycles i64))
+
+  ;; Builds a WalPut row for Table 4 (stage_nodes).
+  (def- make-stage-row ((pk i64) (step i64) (slug str) (status str)
+                        (sel str) (snap str) (lsn i64)) -> wal/WalOp
+    (wal/WalPut 4 (dbt/make-dbrow pk
+                    (vec (dbt/DbText "ep01") (dbt/DbInt step) (dbt/DbText slug)
+                         (dbt/DbText status) (dbt/DbText sel) (dbt/DbText snap) (dbt/DbInt lsn)))))
+
+  ;; Builds a WalPut row for Table 5 (option_candidates).
+  (def- make-opt-row ((pk i64) (step i64) (oid str) (lbl str) (anchor str)
+                      (parent str) (sum str) (payload str) (qbps i64) (cid str)) -> wal/WalOp
+    (wal/WalPut 5 (dbt/make-dbrow pk
+                    (vec (dbt/DbText "ep01") (dbt/DbInt step) (dbt/DbText oid) (dbt/DbText lbl)
+                         (dbt/DbText anchor) (dbt/DbText parent) (dbt/DbText sum)
+                         (dbt/DbText payload) (dbt/DbInt qbps) (dbt/DbText cid)))))
+
+  ;; Builds Stage 1 (World & Character Bible IP Core) + Stage 2 (Story Arc & Tension Curve) AlienDB ops.
+  (def- stage1-and-2-ops () -> (list wal/WalOp)
+    (list
+      (wal/WalPut 1 (dbt/make-dbrow 1
+                      (vec (dbt/DbText "cyber-lotus")
+                           (dbt/DbText "Cyber-Lotus: Signal Above Sector 9")
+                           (dbt/DbText "tee_attested")
+                           (dbt/DbText "owner-linh-studio")
+                           (dbt/DbInt 4650)
+                           (dbt/DbText "main")
+                           (dbt/DbInt 2))))
+      (wal/WalPut 2 (dbt/make-dbrow 101
+                      (vec (dbt/DbText "cyber-lotus") (dbt/DbText "char-linh")
+                           (dbt/DbText "Linh Tran")
+                           (dbt/DbText "ucg://cyber-lotus/comic/bible#char-linh")
+                           (dbt/DbText "#0F766E") (dbt/DbText "#CCFBF1")
+                           (dbt/DbText "teal-weatherproof-pilot-jacket-brass-collar-pins")
+                           (dbt/DbText "measured-observant-dry-technical-wit")
+                           (dbt/DbText "cas/sha256/turnaround-linh-v1.svg"))))
+      (wal/WalPut 2 (dbt/make-dbrow 102
+                      (vec (dbt/DbText "cyber-lotus") (dbt/DbText "char-kael")
+                           (dbt/DbText "Kael Vance")
+                           (dbt/DbText "ucg://cyber-lotus/comic/bible#char-kael")
+                           (dbt/DbText "#D97706") (dbt/DbText "#FEF3C7")
+                           (dbt/DbText "amber-stitched-ballistic-poncho-monocular-visor")
+                           (dbt/DbText "clipped-street-pragmatic-protective")
+                           (dbt/DbText "cas/sha256/turnaround-kael-v1.svg"))))
+      (wal/WalPut 3 (dbt/make-dbrow 1
+                      (vec (dbt/DbText "cyber-lotus") (dbt/DbText "ep01")
+                           (dbt/DbText "Episode 01: Signal Above Sector 9")
+                           (dbt/DbInt 6) (dbt/DbText "vi-VN") (dbt/DbText "main")
+                           (dbt/DbInt 5) (dbt/DbText "rel-cyber-lotus-ep01-v1"))))
+      (make-stage-row 1 1 "world_character_bible" "ready" "bible-opt-A" "" 1)
+      (make-opt-row 1001 1 "bible-opt-A" "Option A" "ucg://cyber-lotus/comic/ep01#bible" "root-ip-v1"
+        "Grounded Industrial Hard-Sci-Fi: Neo-Saigon basalt towers, teal #0F766E + amber #D97706 anchors"
+        "{\"world\":\"Neo-Saigon Sector 9\",\"lighting\":\"rain-basalt-teal-amber\",\"chars\":[\"char-linh\",\"char-kael\"]}"
+        9620 "cas/sha256/turnaround-linh-v1.svg")
+      (make-opt-row 1002 1 "bible-opt-B" "Option B" "ucg://cyber-lotus/comic/ep01#bible" "root-ip-v1"
+        "High-Contrast Sumi-Ink Noir: Monochrome ink wash with selective #0F766E signal accents"
+        "{\"world\":\"Neo-Saigon Noir\",\"lighting\":\"sumi-ink-monochrome\",\"chars\":[\"char-linh\",\"char-kael\"]}"
+        9380 "cas/sha256/turnaround-bible-opt-b.json")
+      (make-opt-row 1003 1 "bible-opt-C" "Option C" "ucg://cyber-lotus/comic/ep01#bible" "root-ip-v1"
+        "Architectural Clear-Line Blueprint: Franco-Belgian ligne-claire technical cross-sections"
+        "{\"world\":\"Orbital Elevator Schematic\",\"lighting\":\"clear-line-dayusk\",\"chars\":[\"char-linh\",\"char-kael\"]}"
+        9290 "cas/sha256/turnaround-bible-opt-c.json")
+      (make-stage-row 2 2 "story_arc_outline" "ready" "arc-opt-A" "" 1)
+      (make-opt-row 2001 2 "arc-opt-A" "Option A" "ucg://cyber-lotus/comic/ep01#arc" "bible-opt-A"
+        "Silent Orbital Breach: Decommissioned Relay-09 emits encrypted Morse carrier; tension [35,52,68,84,91,97]"
+        "{\"acts\":3,\"tension\":[35,52,68,84,91,97],\"cliffhanger\":\"Orbital tether ignites above Sector 9\"}"
+        9540 "cas/sha256/ep01-arc-a.json")
+      (make-opt-row 2002 2 "arc-opt-B" "Option B" "ucg://cyber-lotus/comic/ep01#arc" "bible-opt-A"
+        "Dual-Timeline Memory Leak: Relay-09 broadcasts Linh own voice timestamped 48h in the future"
+        "{\"acts\":3,\"tension\":[42,60,74,89,94,99],\"cliffhanger\":\"Future voice warns Kael not to open Hatch 4\"}"
+        9490 "cas/sha256/ep01-arc-b.json")
+      (make-opt-row 2003 2 "arc-opt-C" "Option C" "ucg://cyber-lotus/comic/ep01#arc" "bible-opt-A"
+        "Rooftop Drone Pursuit: Kinetic cold-open as Kael jams a corporate hunter-seeker on Tower 9"
+        "{\"acts\":3,\"tension\":[70,75,64,82,93,96],\"cliffhanger\":\"Downed drone reveals orbital launch key\"}"
+        9310 "cas/sha256/ep01-arc-c.json")))
+
+  ;; Builds Stage 3 (6-Panel Camera/Lens Script) + Stage 4 (Manga Page & 9:16 Webtoon Layout) AlienDB ops.
+  (def- stage3-and-4-ops () -> (list wal/WalOp)
+    (list
+      (make-stage-row 3 3 "scene_panel_script" "ready" "script-opt-A" "" 2)
+      (make-opt-row 3001 3 "script-opt-A" "Option A" "ucg://cyber-lotus/comic/ep01#script" "arc-opt-A"
+        "6-Panel Precision Camera Script: 24mm crane -> 35mm console -> 85mm waveform -> 50mm Dutch eye -> 28mm flare -> 18mm splash"
+        "{\"panels\":[{\"p\":1,\"lens\":\"24mm\",\"angle\":\"high-crane\"},{\"p\":2,\"lens\":\"35mm\",\"angle\":\"two-shot\"},{\"p\":3,\"lens\":\"85mm\",\"angle\":\"macro\"},{\"p\":4,\"lens\":\"50mm\",\"angle\":\"dutch-cu\"},{\"p\":5,\"lens\":\"28mm\",\"angle\":\"low-rooftop\"},{\"p\":6,\"lens\":\"18mm\",\"angle\":\"vertical-splash\"}]}"
+        9560 "cas/sha256/ep01-script-a.json")
+      (make-opt-row 3002 3 "script-opt-B" "Option B" "ucg://cyber-lotus/comic/ep01#script" "arc-opt-A"
+        "Dialogue-Minimal Atmospheric Cut: Silent visual storytelling across Panels 1-3 before sudden alarm"
+        "{\"panels\":6,\"dialogue_density\":\"minimal\",\"focus\":\"environmental-tension\"}"
+        9410 "cas/sha256/ep01-script-b.json")
+      (make-opt-row 3003 3 "script-opt-C" "Option C" "ucg://cyber-lotus/comic/ep01#script" "arc-opt-A"
+        "Dual-POV Split Crosscut: Interleaves Linh inside Relay-09 dome with Kael on exterior catwalk"
+        "{\"panels\":6,\"dialogue_density\":\"crosscut\",\"focus\":\"parallel-suspense\"}"
+        9350 "cas/sha256/ep01-script-c.json")
+      (make-stage-row 4 4 "storyboard_layout" "ready" "layout-opt-A" "" 2)
+      (make-opt-row 4001 4 "layout-opt-A" "Option A" "ucg://cyber-lotus/comic/ep01#layout" "script-opt-A"
+        "Dual-Mode Asymmetric Z-Grid (1200x1800 Page) + 9:16 Vertical Webtoon Strip (800x4800, 140px pacing gutters)"
+        "{\"page_view\":\"1200x1800\",\"webtoon_view\":\"800x4800\",\"gutter_px\":18,\"bubble_safe_zones\":true}"
+        9510 "cas/sha256/ep01-layout-a.json")
+      (make-opt-row 4002 4 "layout-opt-B" "Option B" "ucg://cyber-lotus/comic/ep01#layout" "script-opt-A"
+        "Anamorphic Widescreen 2.39:1 Letterbox Stack with negative-space margin captions"
+        "{\"page_view\":\"1200x1800\",\"aspect\":\"2.39:1\",\"gutter_px\":28}"
+        9320 "cas/sha256/ep01-layout-b.json")
+      (make-opt-row 4003 4 "layout-opt-C" "Option C" "ucg://cyber-lotus/comic/ep01#layout" "script-opt-A"
+        "Full-Bleed Diagonal Action Cascade optimized for mobile 390px thumb-scroll rhythm"
+        "{\"webtoon_view\":\"800x5400\",\"diagonal_gutters\":true,\"gutter_px\":36}"
+        9440 "cas/sha256/ep01-layout-c.json")))
+
+  ;; Builds a single WalPut row for Table 6 (panel_layers).
+  (def- panel-layer-row ((pk i64) (pidx i64) (role str) (cid str) (svg str) (bps i64)) -> wal/WalOp
+    (wal/WalPut 6 (dbt/make-dbrow pk
+                    (vec (dbt/DbText "ep01") (dbt/DbText "render-opt-A")
+                         (dbt/DbInt pidx) (dbt/DbText role)
+                         (dbt/DbText "nano-banana-3-layered")
+                         (dbt/DbText "tier1_warm_local_mlx_cuda")
+                         (dbt/DbInt bps) (dbt/DbText cid) (dbt/DbText svg)))))
+
+  ;; Appends all 4 decomposed layers (background, character, prop, fx) for one panel onto acc.
+  (def- build-panel-4layers ((base-pk i64) (pidx i64) (ch-cid str) (ch-svg str)
+                             (ch-bps i64) (acc (list wal/WalOp))) -> (list wal/WalOp)
+    (let ((pstr (number-to-string pidx)))
+      (cons (panel-layer-row base-pk pidx "background"
+              (cat "cas/sha256/ep01-p" pstr "-background.svg")
+              (cat "<g data-layer='background' data-panel='" pstr "'><rect width='360' height='220' fill='#0B1320'/><path d='M0 165 L120 140 L240 155 L360 130 L360 220 L0 220 Z' fill='#112236'/></g>")
+              9540)
+        (cons (panel-layer-row (fx+ base-pk 1) pidx "character" ch-cid ch-svg ch-bps)
+          (cons (panel-layer-row (fx+ base-pk 2) pidx "prop"
+                  (cat "cas/sha256/ep01-p" pstr "-prop.svg")
+                  (cat "<g data-layer='prop' data-panel='" pstr "'><rect x='24' y='148' width='112' height='44' rx='6' fill='#1E293B' stroke='#0F766E' stroke-width='2'/></g>")
+                  9510)
+            (cons (panel-layer-row (fx+ base-pk 3) pidx "fx"
+                    (cat "cas/sha256/ep01-p" pstr "-fx.svg")
+                    (cat "<g data-layer='fx' data-panel='" pstr "'><line x1='30' y1='0' x2='12' y2='220' stroke='#2DD4BF' stroke-opacity='0.35'/><circle cx='290' cy='58' r='18' fill='#F59E0B' fill-opacity='0.28'/></g>")
+                    9560)
+                  acc))))))
+
+  ;; Builds Stage 5 (24 Decomposed Panel Layers + Panel-4 Surgical Single-Layer Inpaint + Receipts) ops.
+  (def- stage5-render-and-inpaint-ops () -> (list wal/WalOp)
+    (let* ((l6 (build-panel-4layers 621 6 "cas/sha256/ep01-p6-character.svg"
+                 "<g data-layer='character' data-panel='6'><circle cx='148' cy='124' r='22' fill='#0F766E'/><circle cx='216' cy='120' r='24' fill='#D97706'/></g>"
+                 9580 nil))
+           (l5 (build-panel-4layers 617 5 "cas/sha256/ep01-p5-character.svg"
+                 "<g data-layer='character' data-panel='5'><path d='M190 74 L242 198 L146 198 Z' fill='#D97706'/><circle cx='196' cy='68' r='18' fill='#FDE68A'/></g>"
+                 9550 l6))
+           (l4 (build-panel-4layers 613 4 "cas/sha256/ep01-p4-character-inpaint-v2.svg"
+                 "<g data-layer='character' data-panel='4' data-surgical-inpaint='true'><rect x='112' y='46' width='136' height='142' rx='26' fill='#0F766E'/><ellipse cx='164' cy='98' rx='16' ry='9' fill='#5EEAD4'/><ellipse cx='206' cy='98' rx='16' ry='9' fill='#5EEAD4'/></g>"
+                 9640 l5))
+           (l3 (build-panel-4layers 609 3 "cas/sha256/ep01-p3-character.svg"
+                 "<g data-layer='character' data-panel='3'><rect x='134' y='118' width='96' height='68' rx='12' fill='#0F766E'/></g>"
+                 9520 l4))
+           (l2 (build-panel-4layers 605 2 "cas/sha256/ep01-p2-character.svg"
+                 "<g data-layer='character' data-panel='2'><circle cx='122' cy='96' r='22' fill='#0F766E'/><circle cx='236' cy='92' r='23' fill='#D97706'/></g>"
+                 9540 l3))
+           (l1 (build-panel-4layers 601 1 "cas/sha256/ep01-p1-character.svg"
+                 "<g data-layer='character' data-panel='1'><circle cx='182' cy='132' r='14' fill='#0F766E'/></g>"
+                 9500 l2)))
+      (cons (make-stage-row 5 5 "async_layered_render" "ready" "render-opt-A" "" 3)
+        (cons (make-opt-row 5001 5 "render-opt-A" "Option A" "ucg://cyber-lotus/comic/ep01#layers" "layout-opt-A"
+                "Nano-Banana-3 4-Layer Stack (24 SVG/CAS layers) + Surgical Panel-4 Visor Inpaint (75% chunk reuse)"
+                "{\"panels\":6,\"layers_per_panel\":4,\"inpainted_panel\":4,\"reused_chunks\":3}"
+                9640 "cas/sha256/ep01-p4-character-inpaint-v2.svg")
+          (cons (make-opt-row 5002 5 "render-opt-B" "Option B" "ucg://cyber-lotus/comic/ep01#layers" "layout-opt-A"
+                  "Qwen-Image-Layered Tier-2 Attested GPU Render (soft atmospheric halation)"
+                  "{\"panels\":6,\"layers_per_panel\":4,\"adapter\":\"qwen-image-layered\"}"
+                  9360 "cas/sha256/ep01-render-opt-b.svg")
+            (cons (make-opt-row 5003 5 "render-opt-C" "Option C" "ucg://cyber-lotus/comic/ep01#layers" "layout-opt-A"
+                    "Nano-Banana-3 Heavy Monsoon Rim-Light Pass (high-contrast teal/amber reflections)"
+                    "{\"panels\":6,\"layers_per_panel\":4,\"weather\":\"monsoon-rim\"}"
+                    9520 "cas/sha256/ep01-render-opt-c.svg")
+              (cons (wal/WalPut 8 (dbt/make-dbrow 801
+                                    (vec (dbt/DbText "ep01") (dbt/DbText "surgical_suggestion")
+                                         (dbt/DbText "sug-p4-visor-gaze") (dbt/DbInt 5)
+                                         (dbt/DbText "ucg://cyber-lotus/comic/ep01-p04#char-linh")
+                                         (dbt/DbText "creator-linh-author")
+                                         (dbt/DbText "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+                                         (dbt/DbText "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
+                                         (dbt/DbInt 9640)
+                                         (dbt/DbText "cas/sha256/ep01-p4-character-inpaint-v2.svg"))))
+                    l1)))))))
+
+  ;; Builds a single WalPut row for Table 7 (vector_bubbles_locales).
+  (def- bubble-row ((pk i64) (oid str) (pidx i64) (loc str)
+                    (ord i64) (spk str) (style str) (txt str) (sfx str)) -> wal/WalOp
+    (wal/WalPut 7 (dbt/make-dbrow pk
+                    (vec (dbt/DbText "ep01") (dbt/DbText oid) (dbt/DbInt pidx) (dbt/DbText loc)
+                         (dbt/DbInt ord) (dbt/DbText spk) (dbt/DbText style) (dbt/DbText txt)
+                         (dbt/DbText sfx)
+                         (dbt/DbText "M18 16 H238 A14 14 0 0 1 252 30 V68 A14 14 0 0 1 238 82 H74 L52 102 L58 82 H18 Z")))))
+
+  ;; Builds Stage 6 (24 Editable Vector Speech Bubbles across 6 panels x 4 parallel locales VI/EN/JP/KR).
+  (def- stage6-multilocale-bubble-ops () -> (list wal/WalOp)
+    (list
+      (make-stage-row 6 6 "vector_bubbles_typesetting" "ready" "type-opt-vi" "" 4)
+      (make-opt-row 6001 6 "type-opt-vi" "Option VI (vi-VN)" "ucg://cyber-lotus/comic/ep01#bubbles-vi" "render-opt-A"
+        "Ban tieng Viet goc: 6 bong thoai vector DOM/SVG + SFX dong hoc khong dinh cung vao pixel"
+        "{\"locale\":\"vi-VN\",\"bubbles\":6,\"vector_dom\":true}" 9580 "cas/sha256/ep01-bubbles-vi.json")
+      (make-opt-row 6002 6 "type-opt-en" "Option EN (en-US)" "ucg://cyber-lotus/comic/ep01#bubbles-en" "render-opt-A"
+        "English localization branch: 6 editable SVG speech balloons + kinetic SFX layer"
+        "{\"locale\":\"en-US\",\"bubbles\":6,\"vector_dom\":true}" 9540 "cas/sha256/ep01-bubbles-en.json")
+      (make-opt-row 6003 6 "type-opt-ja" "Option JP (ja-JP)" "ucg://cyber-lotus/comic/ep01#bubbles-ja" "render-opt-A"
+        "Japanese tategaki-ready vector dialogue branch: 6 SVG balloons + katakana SFX"
+        "{\"locale\":\"ja-JP\",\"bubbles\":6,\"vector_dom\":true}" 9510 "cas/sha256/ep01-bubbles-ja.json")
+      (make-opt-row 6004 6 "type-opt-ko" "Option KR (ko-KR)" "ucg://cyber-lotus/comic/ep01#bubbles-ko" "render-opt-A"
+        "Korean Webtoon vertical scroll dialogue branch: 6 SVG balloons + hangul SFX"
+        "{\"locale\":\"ko-KR\",\"bubbles\":6,\"vector_dom\":true}" 9520 "cas/sha256/ep01-bubbles-ko.json")
+      (bubble-row 701 "type-opt-vi" 1 "vi-VN" 1 "narrator" "caption" "Khu 9 -- Thap Neo Quy Dao, 02:14 sang." "RAO RAO")
+      (bubble-row 702 "type-opt-vi" 2 "vi-VN" 2 "char-linh" "ellipse" "Tram Relay-09 da ngung cap nguon 7 nam... sao song mang van phat?" "TIT... TIT...")
+      (bubble-row 703 "type-opt-vi" 3 "vi-VN" 3 "char-linh" "tech" "Khoa pha Morse L3: Toa do thang may quy dao dang mo khoa!" "REEE--KHOA TIN HIEU")
+      (bubble-row 704 "type-opt-vi" 4 "vi-VN" 4 "char-linh" "thought" "Khong the nao... ma dinh danh nay la khoa ky so cua chinh minh!" "THINH THICH")
+      (bubble-row 705 "type-opt-vi" 5 "vi-VN" 5 "char-kael" "shout" "Linh! Doi quet thu hoi dang leo len mai Thap 9 -- rut ngay!" "VUUUT--BOP")
+      (bubble-row 706 "type-opt-vi" 6 "vi-VN" 6 "char-linh" "shout" "Khong kip dau Kael -- cap truc quy dao vua kich hoat roi!" "AAAAM--KICH HOAT")
+      (bubble-row 707 "type-opt-en" 1 "en-US" 1 "narrator" "caption" "Sector 9 -- Orbital Tether Tower, 02:14 AM." "SHHHHH-RAIN")
+      (bubble-row 708 "type-opt-en" 2 "en-US" 2 "char-linh" "ellipse" "Relay-09 went dark seven years ago... why is its carrier wave live?" "BEEP... BEEP...")
+      (bubble-row 709 "type-opt-en" 3 "en-US" 3 "char-linh" "tech" "L3 Morse phase-lock confirmed: the orbital elevator latch is cycling!" "KZZZT--LOCK")
+      (bubble-row 710 "type-opt-en" 4 "en-US" 4 "char-linh" "thought" "Impossible... that handshake signature belongs to my own passkey!" "THUMP-THUMP")
+      (bubble-row 711 "type-opt-en" 5 "en-US" 5 "char-kael" "shout" "Linh! Sweepers just breached Roof Deck 9 -- pack the rig, now!" "WHOOSH--CRACK")
+      (bubble-row 712 "type-opt-en" 6 "en-US" 6 "char-linh" "shout" "Too late, Kael -- the orbital tether core just ignited above us!" "BOOOOM--IGNITE")
+      (bubble-row 713 "type-opt-ja" 1 "ja-JP" 1 "narrator" "caption" "第9区・軌道エレベーター基部 午前02:14。" "ザーザー")
+      (bubble-row 714 "type-opt-ja" 2 "ja-JP" 2 "char-linh" "ellipse" "中継局09は7年前に停止したはず…なぜ搬送波が生きているの？" "ピッ…ピッ…")
+      (bubble-row 715 "type-opt-ja" 3 "ja-JP" 3 "char-linh" "tech" "L3モールス位相ロック完了――軌道ゲートが解錠されていく！" "ザザッ・ロック")
+      (bubble-row 716 "type-opt-ja" 4 "ja-JP" 4 "char-linh" "thought" "嘘でしょう…この署名鍵、私自身のパスキーと一致している！" "ドクン")
+      (bubble-row 717 "type-opt-ja" 5 "ja-JP" 5 "char-kael" "shout" "リン！回収部隊が第9屋上に突入した、今すぐ撤収だ！" "シュバッ")
+      (bubble-row 718 "type-opt-ja" 6 "ja-JP" 6 "char-linh" "shout" "間に合わないカエル――頭上の軌道テザーが点火した！" "ゴゴゴォン")
+      (bubble-row 719 "type-opt-ko" 1 "ko-KR" 1 "narrator" "caption" "제9구역 궤도 엘리베이터 타워, 새벽 02:14." "쏴아아아")
+      (bubble-row 720 "type-opt-ko" 2 "ko-KR" 2 "char-linh" "ellipse" "릴레이-09는 7년 전에 멈췄는데... 왜 반송파가 살아 있지?" "삐익... 삐익...")
+      (bubble-row 721 "type-opt-ko" 3 "ko-KR" 3 "char-linh" "tech" "L3 모스 위상 잠금 확인 -- 궤도 해치가 열리고 있어!" "지지직--잠금")
+      (bubble-row 722 "type-opt-ko" 4 "ko-KR" 4 "char-linh" "thought" "말도 안 돼... 이 서명 해시는 내 패스키와 똑같아!" "두근")
+      (bubble-row 723 "type-opt-ko" 5 "ko-KR" 5 "char-kael" "shout" "린! 수색대가 9번 옥상까지 올라왔어, 당장 빠져나가자!" "휘이익--탕")
+      (bubble-row 724 "type-opt-ko" 6 "ko-KR" 6 "char-linh" "shout" "늦었어 카엘 -- 머리 위 궤도 테더 코어가 점화됐어!" "쿠구구궁")))
+
+  ;; Builds Stage 7 (Continuity QC Scorecard, calc_receipt_v2 Royalty Split & Multi-Format Release) ops.
+  (def- stage7-qc-and-release-ops () -> (list wal/WalOp)
+    (let ((sha-m "1111111111111111111111111111111111111111111111111111111111111111")
+          (sha-o "2222222222222222222222222222222222222222222222222222222222222222"))
+      (list
+        (make-stage-row 7 7 "continuity_qc_publish" "ready" "export-opt-A" "" 5)
+        (make-opt-row 7001 7 "export-opt-A" "Option A" "ucg://cyber-lotus/comic/ep01#release" "type-opt-vi"
+          "Omni-Channel Bundle: Webtoon 9:16 Vertical Strip + Layered SVG + CBZ Archive (OODA 95.00%)"
+          "{\"formats\":[\"webtoon_scroll\",\"layered_svg\",\"cbz\"],\"ooda_bps\":9500}"
+          9590 "cas/sha256/ep01-release-bundle.json")
+        (make-opt-row 7002 7 "export-opt-B" "Option B" "ucg://cyber-lotus/comic/ep01#release" "type-opt-vi"
+          "Print Graphic Novel Edition: 300 DPI PDF/X-4 Trim with bleed & vector typography"
+          "{\"formats\":[\"print_pdf\"],\"dpi\":300,\"ooda_bps\":9480}"
+          9480 "cas/sha256/ep01-print-pdf.json")
+        (make-opt-row 7003 7 "export-opt-C" "Option C" "ucg://cyber-lotus/comic/ep01#release" "type-opt-vi"
+          "9:16 Motion Teaser Timeline: OpenTimelineIO + Veo/Kling parallax camera keyframes"
+          "{\"formats\":[\"otio_9x16_teaser\"],\"duration_sec\":18,\"ooda_bps\":9430}"
+          9430 "cas/sha256/ep01-otio-teaser.json")
+        (wal/WalPut 8 (dbt/make-dbrow 802
+                        (vec (dbt/DbText "ep01") (dbt/DbText "continuity_qc")
+                             (dbt/DbText "qc-ep01-ooda-pass") (dbt/DbInt 7)
+                             (dbt/DbText "ucg://cyber-lotus/comic/ep01#qc")
+                             (dbt/DbText "agent-continuity-auditor")
+                             (dbt/DbText sha-m) (dbt/DbText sha-o)
+                             (dbt/DbInt 9500)
+                             (dbt/DbText "aliendb/cyber-lotus/ep01/gen-2/base.adbw"))))
+        (wal/WalPut 8 (dbt/make-dbrow 803
+                        (vec (dbt/DbText "ep01") (dbt/DbText "calc_receipt_v2")
+                             (dbt/DbText "rcpt-author-50u") (dbt/DbInt 1)
+                             (dbt/DbText "ucg://cyber-lotus/comic/ep01#bible")
+                             (dbt/DbText "creator-linh-author")
+                             (dbt/DbText sha-m) (dbt/DbText sha-o)
+                             (dbt/DbInt 5000)
+                             (dbt/DbText "cas/sha256/turnaround-linh-v1.svg"))))
+        (wal/WalPut 8 (dbt/make-dbrow 804
+                        (vec (dbt/DbText "ep01") (dbt/DbText "calc_receipt_v2")
+                             (dbt/DbText "rcpt-mlx-coproc-30u") (dbt/DbInt 5)
+                             (dbt/DbText "ucg://cyber-lotus/comic/ep01#layers")
+                             (dbt/DbText "coproc-mlx-node-01")
+                             (dbt/DbText sha-m) (dbt/DbText sha-o)
+                             (dbt/DbInt 3000)
+                             (dbt/DbText "cas/sha256/ep01-p4-character-inpaint-v2.svg"))))
+        (wal/WalPut 8 (dbt/make-dbrow 805
+                        (vec (dbt/DbText "ep01") (dbt/DbText "calc_receipt_v2")
+                             (dbt/DbText "rcpt-l10n-typeset-20u") (dbt/DbInt 6)
+                             (dbt/DbText "ucg://cyber-lotus/comic/ep01#bubbles-vi")
+                             (dbt/DbText "typesetter-l10n-swarm")
+                             (dbt/DbText sha-m) (dbt/DbText sha-o)
+                             (dbt/DbInt 2000)
+                             (dbt/DbText "cas/sha256/ep01-bubbles-vi.json"))))
+        (wal/WalPut 8 (dbt/make-dbrow 806
+                        (vec (dbt/DbText "ep01") (dbt/DbText "published_release")
+                             (dbt/DbText "rel-cyber-lotus-ep01-v1") (dbt/DbInt 7)
+                             (dbt/DbText "ucg://cyber-lotus/comic/ep01#release")
+                             (dbt/DbText "owner-linh-studio")
+                             (dbt/DbText sha-m) (dbt/DbText sha-o)
+                             (dbt/DbInt 9500)
+                             (dbt/DbText "cas/sha256/ep01-release-bundle.json")))))))
+
+  ;; Builds the 6-row delta applied on O(1) db.branch fork when switching Step 2 from arc-opt-A to arc-opt-B.
+  (def- stage-fork-arc-b-ops () -> (list wal/WalOp)
+    (list
+      (make-stage-row 2 2 "story_arc_outline" "ready" "arc-opt-B" "" 6)
+      (make-stage-row 3 3 "scene_panel_script" "upstream_changed" "script-opt-A" "arc-opt-A" 6)
+      (make-stage-row 4 4 "storyboard_layout" "upstream_changed" "layout-opt-A" "arc-opt-A" 6)
+      (make-stage-row 5 5 "async_layered_render" "upstream_changed" "render-opt-A" "arc-opt-A" 6)
+      (make-stage-row 6 6 "vector_bubbles_typesetting" "upstream_changed" "type-opt-vi" "arc-opt-A" 6)
+      (make-stage-row 7 7 "continuity_qc_publish" "upstream_changed" "export-opt-A" "arc-opt-A" 6)))
+
+  ;; Populates all 7 stages of ComicStudioOrchestrator with selectable multi-option branches via narrow facade.
+  (def- seed-all-orchestrator-stages ((o0 pipe/ComicStudioOrchestrator))
+    -> (res/Result pipe/ComicStudioOrchestrator str)
+    (match (pipe/seed-orchestrator-stage-pair o0 1 "bible-opt-A" "bible-opt-B" "ucg://cyber-lotus/comic/ep01#bible" "root")
+      ((res/Err e) (res/Err e))
+      ((res/Ok o1)
+       (match (pipe/seed-orchestrator-stage-pair o1 2 "arc-opt-A" "arc-opt-B" "ucg://cyber-lotus/comic/ep01#arc" "bible-opt-A")
+         ((res/Err e) (res/Err e))
+         ((res/Ok o2)
+          (match (pipe/seed-orchestrator-stage-pair o2 3 "script-opt-A" "script-opt-B" "ucg://cyber-lotus/comic/ep01#script" "arc-opt-A")
+            ((res/Err e) (res/Err e))
+            ((res/Ok o3)
+             (match (pipe/seed-orchestrator-stage-pair o3 4 "layout-opt-A" "layout-opt-B" "ucg://cyber-lotus/comic/ep01#layout" "script-opt-A")
+               ((res/Err e) (res/Err e))
+               ((res/Ok o4)
+                (match (pipe/seed-orchestrator-stage-pair o4 5 "render-opt-A" "render-opt-B" "ucg://cyber-lotus/comic/ep01#layers" "layout-opt-A")
+                  ((res/Err e) (res/Err e))
+                  ((res/Ok o5)
+                   (match (pipe/seed-orchestrator-stage-pair o5 6 "type-opt-vi" "type-opt-en" "ucg://cyber-lotus/comic/ep01#bubbles-vi" "render-opt-A")
+                     ((res/Err e) (res/Err e))
+                     ((res/Ok o6)
+                      (pipe/seed-orchestrator-stage-pair o6 7 "export-opt-A" "export-opt-B" "ucg://cyber-lotus/comic/ep01#release" "type-opt-vi"))))))))))))))
+
+  ;; Stages FastCDC Content-Addressed SVG/JSON assets for Cloudflare R2 cas/sha256/*.
+  (def- stage-cas-svg-assets ((st0 r2db/AlienDbR2State)) -> (res/Result r2db/AlienDbR2State str)
+    (match (r2db/put-r2-cas-object st0 "ucg://cyber-lotus/comic/bible#char-linh"
+             "cas/sha256/turnaround-linh-v1.svg" "image/svg+xml"
+             "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 180'><rect width='320' height='180' fill='#0B1320'/><circle cx='96' cy='68' r='30' fill='#0F766E'/><rect x='66' y='104' width='60' height='58' rx='12' fill='#115E59'/><text x='170' y='78' fill='#CCFBF1' font-size='15'>Linh Tran (#0F766E)</text></svg>")
+      ((res/Err e) (res/Err e))
+      ((res/Ok st1)
+       (match (r2db/put-r2-cas-object st1 "ucg://cyber-lotus/comic/bible#char-kael"
+                "cas/sha256/turnaround-kael-v1.svg" "image/svg+xml"
+                "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 180'><rect width='320' height='180' fill='#0B1320'/><circle cx='96' cy='68' r='30' fill='#D97706'/><rect x='64' y='104' width='64' height='58' rx='12' fill='#B45309'/><text x='170' y='78' fill='#FEF3C7' font-size='15'>Kael Vance (#D97706)</text></svg>")
+         ((res/Err e) (res/Err e))
+         ((res/Ok st2)
+          (match (r2db/put-r2-cas-object st2 "ucg://cyber-lotus/comic/ep01-p04#char-linh"
+                   "cas/sha256/ep01-p4-character-inpaint-v2.svg" "image/svg+xml"
+                   "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 220'><rect width='360' height='220' fill='#0B1320'/><rect x='112' y='46' width='136' height='142' rx='26' fill='#0F766E'/><ellipse cx='164' cy='98' rx='16' ry='9' fill='#5EEAD4'/><ellipse cx='206' cy='98' rx='16' ry='9' fill='#5EEAD4'/></svg>")
+            ((res/Err e) (res/Err e))
+            ((res/Ok st3)
+             (r2db/put-r2-cas-object st3 "ucg://cyber-lotus/comic/ep01#release"
+               "cas/sha256/ep01-release-bundle.json" "application/json"
+               "{\"series\":\"cyber-lotus\",\"episode\":\"ep01\",\"panels\":6,\"locales\":[\"vi-VN\",\"en-US\",\"ja-JP\",\"ko-KR\"],\"formats\":[\"webtoon_scroll\",\"layered_svg\",\"cbz\",\"print_pdf\",\"otio_9x16_teaser\"]}"))))))))
+
+  ;; Drives ComicStudioOrchestrator across intent admission, surgical inpaint, release gate, and O(1) switch.
+  (def- run-orchestrator-flow ()
+    -> (res/Result (tuple pipe/ComicStudioOrchestrator pipe/ComicStudioOrchestrator i64 i64 i64) str)
+    (match (pipe/new-comic-orchestrator "cyber-lotus" "ep01" 6000 t)
+      ((res/Err e0) (res/Err e0))
+      ((res/Ok o0)
+       (let ((p1 (pipe/make-intentpacket "intent-ep01-s1" 1 "ucg://cyber-lotus/comic/ep01#bible" "World & 2 Character Sheets" 200))
+             (p5 (pipe/make-intentpacket "intent-ep01-s5" 5 "ucg://cyber-lotus/comic/ep01#layers" "6 panels x 4 SVG layers" 800))
+             (sug (pipe/make-surgicalsuggestionrequest "p4-visor-gaze" "ucg://cyber-lotus/comic/ep01-p04#char-linh"
+                    5 "Inpaint Panel 4 character layer only; reuse background/prop/fx chunks" 350)))
+         (match (pipe/submit-stage-intent o0 "creator-linh-author" "aikit" "creator" p1)
+           ((res/Err e1) (res/Err e1))
+           ((res/Ok r1)
+            (match (pipe/submit-stage-intent (car r1) "creator-linh-author" "aikit" "creator" p5)
+              ((res/Err e2) (res/Err e2))
+              ((res/Ok r2)
+               (match (pipe/submit-surgical-suggestion (car r2) "creator-linh-author" "aikit" "creator" sug)
+                 ((res/Err e3) (res/Err e3))
+                 ((res/Ok r3)
+                  (let ((rem-cycles (pipe/asyncstagelease-remaining-cycles (cdr r3))))
+                    (match (seed-all-orchestrator-stages (car r3))
+                      ((res/Err e4) (res/Err e4))
+                      ((res/Ok o-ready)
+                       (match (pipe/publish-verified-release o-ready "owner-linh-studio" "aikit" "owner"
+                                "rel-cyber-lotus-ep01-v1" "merkle-cyber-lotus-ep01-gen2"
+                                9580 9420 9500 9460)
+                         ((res/Err e5) (res/Err e5))
+                         ((res/Ok pub)
+                          (let ((o-pub (car pub))
+                                (ooda (cdr pub)))
+                            (match (pipe/switch-branch-option o-pub "creator-linh-author" "aikit" "creator" 2 "arc-opt-B")
+                              ((res/Err e6) (res/Err e6))
+                              ((res/Ok sw)
+                               (res/Ok (vec o-pub (car sw) (pvec-len (cdr sw)) ooda rem-cycles))))))))))))))))))))
+
+  ;; Executes the complete 7-step Cyber-Lotus Episode 01 case study on AlienDB and seals all R2 objects.
+  (def run-cyber-lotus-case-study () -> (res/Result CaseStudyExecution str)
+    (match (run-orchestrator-flow)
+      ((res/Err e0) (res/Err e0))
+      ((res/Ok flow)
+       (match (r2db/init-episode-aliendb "aliendb-cyber-lotus-ep01" "cyber-lotus" "ep01" 1735344000)
+         ((res/Err e1) (res/Err e1))
+         ((res/Ok db0)
+          (match (r2db/commit-stage-wal-batch db0 (stage1-and-2-ops) 1735344010)
+            ((res/Err e2) (res/Err e2))
+            ((res/Ok db1)
+             (match (r2db/commit-stage-wal-batch db1 (stage3-and-4-ops) 1735344020)
+               ((res/Err e3) (res/Err e3))
+               ((res/Ok db2)
+                (match (r2db/commit-stage-wal-batch db2 (stage5-render-and-inpaint-ops) 1735344030)
+                  ((res/Err e4) (res/Err e4))
+                  ((res/Ok db3)
+                   (match (r2db/commit-stage-wal-batch db3 (stage6-multilocale-bubble-ops) 1735344040)
+                     ((res/Err e5) (res/Err e5))
+                     ((res/Ok db4)
+                      (match (r2db/commit-stage-wal-batch db4 (stage7-qc-and-release-ops) 1735344050)
+                        ((res/Err e6) (res/Err e6))
+                        ((res/Ok db5)
+                         (match (stage-cas-svg-assets db5)
+                           ((res/Err e7) (res/Err e7))
+                           ((res/Ok db6)
+                            (match (r2db/fork-option-branch-on-db db6 "fork/arc-opt-B-future-echo"
+                                     (stage-fork-arc-b-ops) 1735344060)
+                              ((res/Err e8) (res/Err e8))
+                              ((res/Ok db7)
+                               (match (r2db/seal-r2-checkpoint-and-objects db7)
+                                 ((res/Err e9) (res/Err e9))
+                                 ((res/Ok sealed-pair)
+                                  (let* ((sealed-db (car sealed-pair))
+                                         (r2-objs (cdr sealed-pair))
+                                         (gen1-raw (cat (r2db/aliendbr2state-gen1-base-adbw sealed-db)
+                                                        (r2db/aliendbr2state-gen1-wal-adbw sealed-db)))
+                                         (gen2-raw (r2db/aliendbr2state-gen2-ckpt-adbw sealed-db)))
+                                    (match (r2db/replay-verify-r2-bundle "aliendb-cyber-lotus-ep01" gen1-raw gen2-raw)
+                                      ((res/Err e10) (res/Err e10))
+                                      ((res/Ok rec-snap)
+                                       (res/Ok (make-casestudyexecution
+                                                 (at flow 0) (at flow 1) (at flow 2)
+                                                 sealed-db rec-snap r2-objs
+                                                 (at flow 3) (at flow 4)))))))))))))))))))))))))))
+
+  ;; Serializes a deterministic JSON telemetry & AlienDB-R2 storage report for WebAssembly and Worker endpoints.
+  (def case-study-summary-json ((exec CaseStudyExecution)) -> str
+    (cat "{\"case_study\":\"Cyber-Lotus Ep.01: Signal Above Sector 9\","
+         "\"engine\":\"Pure-Alien + AlienDB ADBW v3 on Cloudflare R2\","
+         "\"weighted_ooda_bps\":" (number-to-string (casestudyexecution-weighted-ooda-bps exec)) ","
+         "\"remaining_cycles\":" (number-to-string (casestudyexecution-remaining-cycles exec)) ","
+         "\"switch_impacted_steps\":" (number-to-string (casestudyexecution-impacted-downstream-count exec)) ","
+         (r2db/format-aliendb-r2-json (casestudyexecution-db-state exec)
+                                      (casestudyexecution-recovered-snap exec)
+                                      (casestudyexecution-r2-objects exec))
+         "}")))

@@ -1,60 +1,54 @@
-# AIKit-WORLD SI — Pure-Alien (`.aln`) Sovereign UCG & Async Multi-Option Comic Studio
+# AIKit-WORLD SI — 100% Pure-Alien (`.aln`) 7-Step Comic Studio on AlienDB + Cloudflare R2
 
 [![Architecture Drift & Governance Gate](https://github.com/AIKitLLC/aikit-world-si/actions/workflows/arch-drift.yml/badge.svg)](https://github.com/AIKitLLC/aikit-world-si/actions/workflows/arch-drift.yml)
 [![GitHub Pages Architecture Portal](https://github.com/AIKitLLC/aikit-world-si/actions/workflows/pages.yml/badge.svg)](https://aikitllc.github.io/aikit-world-si/)
-[![Language: Pure Alien .aln](https://img.shields.io/badge/Language-Pure_Alien_(.aln)-14b8a6)](https://github.com/alienlang/alien)
-[![ARCADE Balanced Score](https://img.shields.io/badge/ARCADE_Balanced_Score-0.8796_PASS-0d9488)](https://aikitllc.github.io/aikit-world-si/arcade/arcade-report.html)
+[![Language: Pure Alien .aln](https://img.shields.io/badge/Language-100%25_Pure_Alien_(.aln)-14b8a6)](https://github.com/alienlang/alien)
+[![Storage: AlienDB ADBW v3 on R2](https://img.shields.io/badge/Storage-AlienDB_ADBW_v3_on_R2-0f766e)](src/world/aliendb_r2_store.aln)
+[![ARCADE Balanced Score](https://img.shields.io/badge/ARCADE_Balanced_Score-0.8592_PASS-0d9488)](https://aikitllc.github.io/aikit-world-si/arcade/arcade-report.html)
 [![MCP 2026-07-28 Stateless](https://img.shields.io/badge/MCP-2026--07--28_Stateless-0f766e)](https://aikitllc.github.io/aikit-world-si/.well-known/mcp/server-card.json)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
 > **Agent-First Onboarding:** Point Claude Code, Antigravity, Codex, or Cursor at **[`https://aikitllc.github.io/aikit-world-si/onboard.md`](https://aikitllc.github.io/aikit-world-si/onboard.md)** or **[`/llms.txt`](https://aikitllc.github.io/aikit-world-si/llms.txt)**.
-> **Interactive Multi-Level Architecture Portal (Live Alien WASM):** **[`https://aikitllc.github.io/aikit-world-si/`](https://aikitllc.github.io/aikit-world-si/)**
+> **Live 7-Step Comic Case Study & AlienDB-on-R2 Studio:** **[`https://aikitllc.github.io/aikit-world-si/`](https://aikitllc.github.io/aikit-world-si/)**
 
-`AIKit-WORLD SI` (*The Agentic World Studio*) is an Architecture-First sovereign multi-domain content factory written in **100% Pure Alien (`.aln`, `--caps none --strict-types`)** and compiled to native binaries plus a **`2,840 B` zero-import `wasm32-web` WebAssembly kernel** (`site/aikit-world-si.wasm`). Unified on the **Universal Content Graph (`ucg://<project>/<domain>/<node>#<anchor>`)**, its Early Operational Target is a **7-Stage Async Multi-Option Comic & Webtoon Studio** engineered with static effect-free Functional Core boundaries, `O(1)` non-destructive `A/B/C` option switching, 6-Worker hot/cold bundle isolation, and deterministic **ARCADE** conformance from commit zero.
+`AIKit-WORLD SI` (*The Agentic World Studio*) is a sovereign multi-domain content factory written in **100% Pure Alien (`.aln`, `--caps none --strict-types`)**, utilizing the official **AlienDB** storage engine (`db.types`, `db.store`, `db.branch`, `db.embed_wasm_wal`) persisted directly onto **Cloudflare R2** (`ADBW` v3 Castagnoli CRC32C-sealed checkpoints, consecutive-LSN WAL frames, and FastCDC `cas/sha256/*` media chunks). Everything compiles to native binaries AND an **`81.2 KiB` gzipped (`209,926 B` raw) zero-import `wasm32` WebAssembly kernel** (`site/aikit-world-si.wasm`) running identically inside Cloudflare Workers (`cloud/entry.mjs`) and the browser Studio.
 
 ---
 
-## Architecture Highlights
+## Flagship End-to-End Case Study: *Cyber-Lotus Ep.01: Signal Above Sector 9*
 
-- **100% Pure-Alien Static Capability Isolation (`--caps none --strict-types`):** All 8 modules in `src/world/*.aln` enforce compile-time purity (`0` ambient `!io`/`!fs`/`!net`/`!ffi` effects), pass `alien-fmt --check`, include `(requires ...)` / `(ensures ...)` formal contracts ready for `alien-lean` Lean 4 proof extraction, and power a `2,840 B` zero-import browser `.wasm` kernel.
-- **5-Tier Sovereign Stack (`L0`–`L4`):** Passkey/WebAuthn & Reverse-Gas Cycles (`L0`), Stateless Dual-Era MCP `2026-07-28` & Durable `IntentPacket`s (`L1`), 7-Domain UCG + Git-Everywhere + FastCDC R2 CAS (`L2`), 3-Tier `Metal/AMX/CUDA -> TEE -> Cloud` Coprocessor Fleet with 10% deterministic spot-checks (`L3`), and OODA Continuity Evals + `calc_receipt_v2` / `Ed25519` Anti-Farming Royalty Ledger (`L4`).
-- **7-Stage Async Multi-Option Comic Studio (`O(1)` Non-Destructive Branching):**
-  1. `WorldCharacterBible` (Creator-owned `#RRGGBB` + turnaround IP core; AI models are swappable render adapters)
-  2. `StoryArcOutline` (Multi-option plot beats & cliffhangers)
-  3. `ScenePanelScript` (Camera, lens, action, dialogue, inner monologue, SFX tags)
-  4. `StoryboardLayout` (Webtoon 9:16 vertical strip & manga page wireframes)
-  5. `AsyncPanelRender` (Parallel queue synthesis + 4-layer Background/Character/Prop/FX separation for local surgical inpaint)
-  6. `SpeechBubblesTypesetting` (Editable DOM/SVG vector speech bubbles + parallel `VI/EN/JP/KR` locale branches)
-  7. `ContinuityQcPublish` (Continuity QC scorecard + Webtoon / Print PDF / CBZ / Layered SVG / 9:16 OTIO Video Teaser packaging)
-- **Measured Commit-0 ARCADE Scorecard (`arcade-agent v0.7.0` on Pure Alien `.aln`):**
-  - `BalancedArchitectureScore`: **`0.8796`** (target `>= 0.8500`)
-  - `PrincipleAlignmentScore`: **`0.9175`** · `SmellDiscipline`: **`1.0000`**
-  - `RCI`: **`0.8186`** · `TurboMQ`: **`6.5273`** (`BasicMQ = 0.8159`) · `TwoWayPairRatio`: **`0.0000`**
-  - `0` dependency cycles · `0` link overload · `0` concern overload · `100%` spec coverage (`116` entities across 8 `.aln` modules)
+Implemented end-to-end in Pure Alien (`src/world/comic_case_study.aln` + `src/world/aliendb_r2_store.aln`), executing all **7 standardized production steps** and persisting **87 relational MVCC rows across 8 AlienDB tables** + **8 R2 objects**:
+
+1. **Step 1 — World & Character Bible (`series_catalog` + `character_world_bible`):** 2 model-agnostic Character Sheets (`Linh Tran` `#0F766E`, `Kael Vance` `#D97706`) with turnaround SVG sheets stored in R2 `cas/sha256/*` and 3 selectable style branches (`bible-opt-A/B/C`).
+2. **Step 2 — Story Arc, Tension Curve & Cliffhanger (`episodes` + `option_candidates`):** 3-act beat sheet (`[35, 52, 68, 84, 91, 97]`) across `arc-opt-A` (*Silent Orbital Breach*), `arc-opt-B` (*Dual-Timeline Memory Leak*), and `arc-opt-C` (*Rooftop Drone Pursuit*), plus `O(1)` `db.branch/branch-fork` (`fork/arc-opt-B-future-echo`) computing an exact `6`-row `branch-diff`.
+3. **Step 3 — Granular 6-Panel Scene & Camera Script:** Exact focal lengths (`24mm`, `35mm`, `85mm`, `50mm`, `28mm`, `18mm`), angles, blocking, dialogue, inner monologue, and kinetic SFX cues across `script-opt-A/B/C`.
+4. **Step 4 — Dual Manga Page (`1200x1800`) & `9:16` Webtoon Vertical Strip (`800x4800`) Layout:** Gutter geometry and speech-bubble safe zones across `layout-opt-A/B/C`.
+5. **Step 5 — Async `6 x 4` Multi-Layer Panel Synthesis & Surgical Single-Layer Inpaint (`panel_layers`):** `24` decomposed SVG/CAS layers (`background`, `character`, `prop`, `fx`) + surgical single-layer inpaint on Panel 4 (`ucg://cyber-lotus/comic/ep01-p04#char-linh`) reusing `3/4` (`75%`) untouched sibling FastCDC chunks.
+6. **Step 6 — Editable Vector Speech Bubbles & 4-Locale (`vi-VN`, `en-US`, `ja-JP`, `ko-KR`) Typesetting (`vector_bubbles_locales`):** `24` reading-order-sorted localized vector balloons + kinetic SFX never baked into Stage-5 pixels.
+7. **Step 7 — Continuity QC, Royalty Split & R2 `ADBW` v3 Compaction (`leases_suggestions_receipts`):** `9500 bps` weighted OODA pass (`>= 8400 bps` floor), conserved `5000 / 3000 / 2000 bps` `calc_receipt_v2` royalty split, 5 export formats (`webtoon_scroll`, `layered_svg`, `cbz`, `print_pdf`, `otio_9x16_teaser`), and dual cold-start `wasm-wal-replay` verification over `gen-1/wal.adbw` and `gen-2/base.adbw`.
 
 ---
 
 ## Repository Map
 
-- [`architecture.spec.json`](architecture.spec.json) — Machine-enforced 8-module Pure-Alien layered/hexagonal dependency rules and budgets.
-- [`src/world/`](src/world/) — 8 `--caps none --strict-types` Alien modules (`ucg_ip_graph.aln`, `governance_gates.aln`, `dag_state_core.aln`, `attribution_evals.aln`, `comic_pipeline.aln`, `media_render_workers.aln`, `typesetting_export_worker.aln`, `hot_api_mcp_plane.aln`).
-- [`tests/world_test.aln`](tests/world_test.aln) — Zero-orphan Pure-Alien native contract & unit test runner (`24/24` checks).
-- [`wasm/world_wasm.aln`](wasm/world_wasm.aln) — Zero-import `wasm32-web` C-ABI kernel compiled to `site/aikit-world-si.wasm` (`2,840 B`).
-- [`docs/research/notebook-digest.md`](docs/research/notebook-digest.md) — Sanitized synthesis of the 8 `AIKit-WORLD SI` NotebookLM sources.
-- [`docs/ARCHITECTURE-DESIGN.md`](docs/ARCHITECTURE-DESIGN.md) — Master Multi-Level design document & Big-O complexity budgets.
-- [`docs/COMIC-STUDIO-SPEC.md`](docs/COMIC-STUDIO-SPEC.md) — 7-stage data schema, `O(1)` option-switching state machine, and SSE job contracts.
-- [`contracts/openapi.yaml`](contracts/openapi.yaml) — OpenAPI `3.1.0` control plane annotated for `@aikitstudio/agul-react` and `A2UI v0.8`.
-- [`site/`](site/) — Zero-build Vanilla HTML/CSS/JS Multi-Level Explorer running `aikit-world-si.wasm`, `/llms.txt`, `/onboard.md`, `/.well-known/mcp/server-card.json`, and embedded ARCADE reports.
-- [`AGENTS.md`](AGENTS.md) & [`.redteam/policy.json`](.redteam/policy.json) — Worktree swarm rules, multi-tier gates, and deterministic PR evidence policy.
+- [`architecture.spec.json`](architecture.spec.json) — Machine-enforced 10-module Pure-Alien layered dependency rules (`BalancedArchitectureScore = 0.8592`, `0` cycles, `0` smells, `100%` coverage across `154` Alien entities).
+- [`src/world/`](src/world/) — 10 `--caps none --strict-types` Alien modules (`aliendb_r2_store.aln`, `comic_case_study.aln`, `ucg_ip_graph.aln`, `governance_gates.aln`, `dag_state_core.aln`, `attribution_evals.aln`, `comic_pipeline.aln`, `media_render_workers.aln`, `typesetting_export_worker.aln`, `hot_api_mcp_plane.aln`).
+- [`wasm/world_wasm.aln`](wasm/world_wasm.aln) — Zero-import `wasm32` C-ABI kernel (`site/aikit-world-si.wasm`, `81.2 KiB` gzipped) exporting full AlienDB `ADBW` v3 generation, R2 object extraction, and cold-start CRC32C replay verification.
+- [`cloud/`](cloud/) — Cloudflare Worker (`cloud/entry.mjs`, `cloud/aliendb_r2_runtime.mjs`, `cloud/wrangler.jsonc`) binding `env.ALIENDB_R2` and per-episode SQLite Durable Object `EpisodeAlienDbCoordinator`.
+- [`tests/world_test.aln`](tests/world_test.aln) & [`tests/cloudflare_r2_worker_test.mjs`](tests/cloudflare_r2_worker_test.mjs) — Zero-orphan native Alien suite (`29/29` checks) + end-to-end Cloudflare R2 cold-start `ADBW` replay & 1-bit tamper HTTP `422` integration test.
+- [`site/`](site/) — Interactive Vanilla HTML/CSS/JS 6-Panel Multi-Layer Comic Reader & Live AlienDB-on-R2 Binary Inspector.
 
 ---
 
-## Quick Verification
+## Quick Verification & Cloudflare Deploy
 
 ```bash
-make test-fast        # alien-fmt --check + --caps none --strict-types + native 24-test suite + 0-import WASM check
-make check-arch       # Enforce architecture.spec.json & BalancedArchitectureScore >= 0.85 on .aln
-make check-contracts  # Verify OpenAPI 3.1 / AGUL / MCP 2026-07-28 / 0-import WASM / Redteam & LOC caps
+make test-fast        # alien-fmt --check + --caps none --strict-types + 29-test native Alien suite + R2 Worker replay test
+make check-arch       # Enforce architecture.spec.json & BalancedArchitectureScore >= 0.85 on all 10 .aln modules
+make check-contracts  # Verify 0-import AlienDB WASM + Wrangler R2/DO config + OpenAPI 3.1 / AGUL / MCP 2026-07-28
 make check-docs       # Verify llms.txt, onboard.md, server-card.json & Pages bundle sync
-make check            # Run all four verification gates
+make check            # Run all verification gates
+
+# Deploy Pure-Alien WASM + AlienDB-on-R2 Worker to Cloudflare:
+cd cloud && npx wrangler r2 bucket create aikit-world-si-aliendb && npx wrangler deploy
 ```

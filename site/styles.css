@@ -158,7 +158,6 @@ pre,
   color: var(--amber);
 }
 
-. pill-red,
 .pill-red {
   border-color: var(--red);
   background: var(--red-soft);
@@ -549,6 +548,57 @@ pre,
   border-bottom: 1px dashed var(--border);
 }
 
+/* 6-Panel Case Study Reader (Webtoon Vertical Strip vs Manga Z-Page Grid) */
+.comic-reader-grid {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.comic-reader-grid.mode-page {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.comic-reader-grid.mode-webtoon {
+  grid-template-columns: minmax(0, 460px);
+  justify-content: center;
+  gap: 1.15rem;
+}
+
+.panel-frame {
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 0.55rem;
+}
+
+.panel-frame.surgical-highlight {
+  border-color: var(--amber);
+  box-shadow: 0 0 0 1px var(--amber-soft);
+}
+
+.panel-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.73rem;
+  color: var(--text-muted);
+  margin-bottom: 0.35rem;
+}
+
+.hex-dump {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.65rem;
+  font-size: 0.73rem;
+  line-height: 1.45;
+  overflow-x: auto;
+  white-space: pre;
+  color: var(--accent);
+}
+
 /* Level 3: Graph & Scorecard */
 .graph-wrap {
   background: var(--bg-subtle);
@@ -642,7 +692,8 @@ table.arch-table th {
   .grid-2,
   .grid-3,
   .grid-4,
-  .phase-strip {
+  .phase-strip,
+  .comic-reader-grid.mode-page {
     grid-template-columns: 1fr;
   }
 }
