@@ -1,0 +1,21 @@
+# AIKit-WORLD SI (The Agentic World Studio — Pure-Alien `.aln` Edition)
+
+> Sovereign **100% Pure-Alien (`.aln`, `--caps none --strict-types`) & Zero-Import WebAssembly (`wasm32-web`)** multi-domain content factory unified on the Universal Content Graph (`ucg://<project>/<domain>/<node>#<anchor>`), featuring an Architecture-First Early Operational Target: the **7-Stage Async Multi-Option Comic & Webtoon Studio** (`O(1)` non-destructive `A/B/C` branch switching, Bazel-style `upstream_changed` dirty propagation, 6-Worker hot/cold bundle isolation, Stateless MCP `2026-07-28`, OpenAPI 3.1 -> AGUL/A2UI v0.8, and deterministic ARCADE `BalancedArchitectureScore = 0.8796`).
+
+## Canonical Entry Points
+
+- [Agent-First Onboarding Router](https://aikitllc.github.io/aikit-world-si/onboard.md): Task-based routing for AI coding agents and human contributors (`src/world/*.aln` worktree ownership, `--caps none --strict-types`, ARCADE guard commands, verification gates).
+- [Interactive Multi-Level Architecture Explorer](https://aikitllc.github.io/aikit-world-si/): Visual drill-down hydrated live by the `2,840 B` 0-import `aikit-world-si.wasm` Alien kernel across Level 0 (North Star & 4-Phase Roadmap), Level 1 (7-Stage Async Multi-Option Comic Simulator), Level 2 (Multi-Plane Worker Split), Level 3 (Live ARCADE Scorecard & OpenAPI/AGUL Surface Map), and Level 4 (Agentic Swarm & Redteam Governance).
+- [Stateless MCP 2026-07-28 Server Card](https://aikitllc.github.io/aikit-world-si/.well-known/mcp/server-card.json): `stateless: true`, `sessionManagement: "none"`, dual-era negotiation (`-32022` on unknown versions).
+- [Zero-Import Alien WebAssembly Kernel (`aikit-world-si.wasm`)](https://aikitllc.github.io/aikit-world-si/aikit-world-si.wasm): `2,840 B`, `0` host imports, compiled directly from `wasm/world_wasm.aln`.
+
+## Machine-Verified Contracts & Scorecards
+
+- [Architecture Boundary Contract (`architecture.spec.json`)](https://aikitllc.github.io/aikit-world-si/contracts/architecture.spec.json): 8 Pure-Alien modules (`src/world/*.aln`) across 5 layers (`presentation`, `infrastructure`, `application`, `domain`, `foundation`); `0` cycles, `0` smells, `100%` coverage.
+- [OpenAPI 3.1 Control Plane (`openapi.yaml`)](https://aikitllc.github.io/aikit-world-si/contracts/openapi.yaml): Async 7-stage comic production endpoints annotated with `x-agul-surface` and `x-a2ui-version: "0.8"`.
+- [Live ARCADE Scorecard JSON](https://aikitllc.github.io/aikit-world-si/arcade/scorecard.json): `BalancedArchitectureScore: 0.8796`, `RCI: 0.8186`, `TurboMQ: 6.5273`, `PrincipleAlignmentScore: 0.9175`, `SmellDiscipline: 1.0000`.
+- [Full ARCADE HTML Report](https://aikitllc.github.io/aikit-world-si/arcade/arcade-report.html): Interactive dependency matrix and entity inventory exported by `arcade-agent v0.7.0`.
+
+## Repository & Governance Documentation
+
+- [GitHub Repository (`AIKitLLC/aikit-world-si`)](https://github.com/AIKitLLC/aikit-world-si): Canonical Pure-Alien workspace, `AGENTS.md`, `.redteam/policy.json`, and Wave 0-5 issue roadmap.

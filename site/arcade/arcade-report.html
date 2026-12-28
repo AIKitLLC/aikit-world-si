@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>arcade-agent: AIKitLLC/aikit-world-si (0.1.0-alien)</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.6; color: #1a1a2e; background: #f8f9fa;
+            max-width: 1200px; margin: 0 auto; padding: 2rem; padding-top: 4rem;
+        }
+        nav {
+            position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+            background: #1e293b; padding: 0.6rem 2rem;
+            display: flex; align-items: center; gap: 1.5rem;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        }
+        nav .nav-title {
+            font-weight: 700; color: #f8fafc; font-size: 0.85rem;
+            white-space: nowrap; margin-right: 0.5rem;
+        }
+        nav a {
+            color: #94a3b8; text-decoration: none; font-size: 0.8rem;
+            padding: 0.3rem 0.7rem; border-radius: 4px; transition: all 0.15s;
+            white-space: nowrap;
+        }
+        nav a:hover { color: #f8fafc; background: #334155; }
+        h1 { font-size: 1.8rem; margin-bottom: 0.25rem; }
+        h2 { font-size: 1.3rem; margin: 2rem 0 1rem; border-bottom: 2px solid #e0e0e0; padding-bottom: 0.5rem; scroll-margin-top: 3.5rem; }
+        h3 { font-size: 1.1rem; margin: 1rem 0 0.5rem; }
+        .subtitle { color: #666; margin-bottom: 2rem; }
+        .stats {
+            display: flex; gap: 1.5rem; margin-bottom: 2rem; flex-wrap: wrap;
+        }
+        .stat-card {
+            background: white; border-radius: 8px; padding: 1rem 1.5rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1); min-width: 140px;
+        }
+        .stat-card .number { font-size: 1.8rem; font-weight: 700; color: #2563eb; }
+        .stat-card .label { font-size: 0.85rem; color: #666; }
+        .card {
+            background: white; border-radius: 8px; padding: 1.5rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 1rem;
+        }
+        .mermaid { text-align: center; margin: 1rem 0; }
+        table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+        th, td { text-align: left; padding: 0.75rem; border-bottom: 1px solid #e0e0e0; }
+        th { background: #f1f5f9; font-weight: 600; font-size: 0.85rem; text-transform: uppercase; }
+        td { font-size: 0.9rem; }
+        .entity-list { font-family: monospace; font-size: 0.8rem; color: #555; max-width: 500px; }
+        .smell {
+            border-left: 4px solid #ccc; padding: 1rem 1.5rem; margin-bottom: 1rem;
+            background: white; border-radius: 0 8px 8px 0;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .smell.high { border-left-color: #ef4444; }
+        .smell.medium { border-left-color: #f59e0b; }
+        .smell.low { border-left-color: #3b82f6; }
+        .smell-header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; }
+        .badge {
+            font-size: 0.7rem; font-weight: 600; padding: 0.2rem 0.6rem;
+            border-radius: 99px; text-transform: uppercase;
+        }
+        .badge.high { background: #fef2f2; color: #dc2626; }
+        .badge.medium { background: #fffbeb; color: #d97706; }
+        .badge.low { background: #eff6ff; color: #2563eb; }
+        .smell-detail { margin: 0.5rem 0; font-size: 0.9rem; }
+        .smell-detail strong { display: inline-block; width: 100px; color: #555; }
+        .rationale { background: #f8fafc; padding: 1rem; border-radius: 6px; font-style: italic; color: #555; }
+        .metric-card {
+            display: inline-block; background: white; border-radius: 8px; padding: 1rem 1.5rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin: 0.5rem; min-width: 160px;
+        }
+        .metric-card .value { font-size: 1.4rem; font-weight: 700; color: #059669; }
+        .metric-card .name { font-size: 0.8rem; color: #666; }
+        .concern-tag {
+            display: inline-block; background: #e0e7ff; color: #3730a3;
+            font-size: 0.75rem; padding: 0.2rem 0.6rem; border-radius: 99px;
+            margin: 0.15rem; font-weight: 500;
+        }
+        footer { margin-top: 3rem; text-align: center; color: #999; font-size: 0.8rem; }
+    </style>
+</head>
+<body>
+    <nav>
+        <span class="nav-title">arcade-agent</span>
+        <a href="#overview">Overview</a>
+        <a href="#metrics">Metrics</a>
+        <a href="#diagram">Diagram</a>
+        <a href="#components">Components</a>
+        <a href="#smells">Smells (0)</a>
+        <a href="#dependencies">Dependencies</a>
+    </nav>
+
+    <h1 id="overview">Architecture Report</h1>
+    <p class="subtitle">AIKitLLC/aikit-world-si &mdash; version 0.1.0-alien &mdash; recovered with pkg</p>
+
+    <div class="stats">
+        <div class="stat-card">
+            <div class="number">116</div>
+            <div class="label">Entities</div>
+        </div>
+        <div class="stat-card">
+            <div class="number">204</div>
+            <div class="label">Dependencies</div>
+        </div>
+        <div class="stat-card">
+            <div class="number">8</div>
+            <div class="label">Components</div>
+        </div>
+        <div class="stat-card">
+            <div class="number">0</div>
+            <div class="label">Smells</div>
+        </div>
+    </div>
+
+        
+
+    
+    <h2 id="metrics">Quality Metrics</h2>
+    
+    <h3>Core ARCADE Metrics</h3>
+    <div>
+    
+        <div class="metric-card">
+            <div class="value">0.819</div>
+            <div class="name">RCI</div>
+        </div>
+    
+        <div class="metric-card">
+            <div class="value">6.527</div>
+            <div class="name">TurboMQ</div>
+        </div>
+    
+        <div class="metric-card">
+            <div class="value">0.816</div>
+            <div class="name">BasicMQ</div>
+        </div>
+    
+        <div class="metric-card">
+            <div class="value">0.108</div>
+            <div class="name">IntraConnectivity</div>
+        </div>
+    
+        <div class="metric-card">
+            <div class="value">0.019</div>
+            <div class="name">InterConnectivity</div>
+        </div>
+    
+        <div class="metric-card">
+            <div class="value">0.000</div>
+            <div class="name">TwoWayPairRatio</div>
+        </div>
+    
+    </div>
+    
+    <h3>Balanced / Principle-aligned Scores</h3>
+    <div>
+    
+        <div class="metric-card">
+            <div class="value">0.990</div>
+            <div class="name">DependencyHealth</div>
+        </div>
+    
+        <div class="metric-card">
+            <div class="value">0.871</div>
+            <div class="name">ComponentBalance</div>
+        </div>
+    
+        <div class="metric-card">
+            <div class="value">0.571</div>
+            <div class="name">HubBalance</div>
+        </div>
+    
+        <div class="metric-card">
+            <div class="value">0.946</div>
+            <div class="name">BoundaryClarity</div>
+        </div>
+    
+        <div class="metric-card">
+            <div class="value">0.750</div>
+            <div class="name">DependencyDistribution</div>
+        </div>
+    
+        <div class="metric-card">
+            <div class="value">1.000</div>
+            <div class="name">SmellDiscipline</div>
+        </div>
+    
+        <div class="metric-card">
+            <div class="value">0.917</div>
+            <div class="name">PrincipleAlignmentScore</div>
+        </div>
+    
+        <div class="metric-card">
+            <div class="value">0.880</div>
+            <div class="name">BalancedArchitectureScore</div>
+        </div>
+    
+    </div>
+    
+    
+
+    <h2 id="diagram">Architecture Diagram</h2>
+    <div class="card">
+        <button type="button" id="copy-mermaid">Copy Mermaid</button>
+        <textarea id="mermaid-source" aria-label="Mermaid source" readonly
+            hidden>graph TD
+    AttributionEvals[&#34;AttributionEvals\n(17 entities)&#34;]
+    ComicPipeline[&#34;ComicPipeline\n(13 entities)&#34;]
+    DagStateCore[&#34;DagStateCore\n(18 entities)&#34;]
+    GovernanceGates[&#34;GovernanceGates\n(13 entities)&#34;]
+    HotApiMcpPlane[&#34;HotApiMcpPlane\n(19 entities)&#34;]
+    MediaRenderWorkers[&#34;MediaRenderWorkers\n(11 entities)&#34;]
+    TypesettingExportWorker[&#34;TypesettingExportWorker\n(9 entities)&#34;]
+    UcgIpGraph[&#34;UcgIpGraph\n(16 entities)&#34;]
+    AttributionEvals --&gt; UcgIpGraph
+    ComicPipeline --&gt; AttributionEvals
+    ComicPipeline --&gt; DagStateCore
+    ComicPipeline --&gt; GovernanceGates
+    DagStateCore --&gt; UcgIpGraph
+    HotApiMcpPlane --&gt; ComicPipeline
+    MediaRenderWorkers --&gt; AttributionEvals
+    MediaRenderWorkers --&gt; DagStateCore
+    TypesettingExportWorker --&gt; DagStateCore
+    TypesettingExportWorker --&gt; UcgIpGraph</textarea>
+        <script>
+            const copyButton = document.getElementById('copy-mermaid');
+            const source = document.getElementById('mermaid-source');
+            copyButton.addEventListener('click', async () => {
+                try {
+                    await navigator.clipboard.writeText(source.value);
+                    copyButton.textContent = 'Copied!';
+                    setTimeout(() => { copyButton.textContent = 'Copy Mermaid'; }, 1500);
+                } catch {
+                    source.hidden = false;
+                    source.focus();
+                    source.select();
+                    copyButton.textContent = 'Select Mermaid source';
+                }
+            });
+        </script>
+        <pre class="mermaid">
+graph TD
+    AttributionEvals[&#34;AttributionEvals\n(17 entities)&#34;]
+    ComicPipeline[&#34;ComicPipeline\n(13 entities)&#34;]
+    DagStateCore[&#34;DagStateCore\n(18 entities)&#34;]
+    GovernanceGates[&#34;GovernanceGates\n(13 entities)&#34;]
+    HotApiMcpPlane[&#34;HotApiMcpPlane\n(19 entities)&#34;]
+    MediaRenderWorkers[&#34;MediaRenderWorkers\n(11 entities)&#34;]
+    TypesettingExportWorker[&#34;TypesettingExportWorker\n(9 entities)&#34;]
+    UcgIpGraph[&#34;UcgIpGraph\n(16 entities)&#34;]
+    AttributionEvals --&gt; UcgIpGraph
+    ComicPipeline --&gt; AttributionEvals
+    ComicPipeline --&gt; DagStateCore
+    ComicPipeline --&gt; GovernanceGates
+    DagStateCore --&gt; UcgIpGraph
+    HotApiMcpPlane --&gt; ComicPipeline
+    MediaRenderWorkers --&gt; AttributionEvals
+    MediaRenderWorkers --&gt; DagStateCore
+    TypesettingExportWorker --&gt; DagStateCore
+    TypesettingExportWorker --&gt; UcgIpGraph
+        </pre>
+    </div>
+
+    
+    <div class="rationale">Package-based grouping (depth=1 after common prefix 'world').</div>
+    
+
+    <h2 id="components">Components</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Component</th>
+                <th>Responsibility</th>
+                <th>#</th>
+                
+                <th>Entities</th>
+            </tr>
+        </thead>
+        <tbody>
+        
+            <tr>
+                <td><strong>AttributionEvals</strong></td>
+                <td>Entities in attribution_evals</td>
+                <td>17</td>
+                
+                <td class="entity-list">world.attribution_evals.AlgorithmDigest, world.attribution_evals.AntiFarmingLedger, world.attribution_evals.CalcReceiptV2, world.attribution_evals.ContinuityScorecard, world.attribution_evals.OodaEvalGate, world.attribution_evals.PublishedReleaseRecord, world.attribution_evals.actor-royalty-share-bps, world.attribution_evals.all-hex-loop, ... (+9 more)</td>
+            </tr>
+        
+            <tr>
+                <td><strong>ComicPipeline</strong></td>
+                <td>Entities in comic_pipeline</td>
+                <td>13</td>
+                
+                <td class="entity-list">world.comic_pipeline.AsyncStageLease, world.comic_pipeline.ComicStudioOrchestrator, world.comic_pipeline.IntentPacket, world.comic_pipeline.PipelineAuditEntry, world.comic_pipeline.SurgicalSuggestionRequest, world.comic_pipeline.append-audit, world.comic_pipeline.new-comic-orchestrator, world.comic_pipeline.orchestrator-audit-count, ... (+5 more)</td>
+            </tr>
+        
+            <tr>
+                <td><strong>DagStateCore</strong></td>
+                <td>Entities in dag_state_core</td>
+                <td>18</td>
+                
+                <td class="entity-list">world.dag_state_core.EpisodeOptionDag, world.dag_state_core.OptionCandidate, world.dag_state_core.StageNode, world.dag_state_core.SwitchOutcome, world.dag_state_core.all-stages-ready-p, world.dag_state_core.attach-stage-option, world.dag_state_core.build-option-candidate, world.dag_state_core.enqueue-step-job, ... (+10 more)</td>
+            </tr>
+        
+            <tr>
+                <td><strong>GovernanceGates</strong></td>
+                <td>Entities in governance_gates</td>
+                <td>13</td>
+                
+                <td class="entity-list">world.governance_gates.GovernanceGatekeeper, world.governance_gates.HardGatePolicy, world.governance_gates.PasskeyPrincipal, world.governance_gates.ReverseGasBudget, world.governance_gates.authorize-draft-with-cycles, world.governance_gates.authorize-plugin-sandbox, world.governance_gates.authorize-public-release, world.governance_gates.debit-budget, ... (+5 more)</td>
+            </tr>
+        
+            <tr>
+                <td><strong>HotApiMcpPlane</strong></td>
+                <td>Entities in hot_api_mcp_plane</td>
+                <td>19</td>
+                
+                <td class="entity-list">world.hot_api_mcp_plane.A2UiSurfaceDescriptor, world.hot_api_mcp_plane.HotMcpGateway, world.hot_api_mcp_plane.McpGatewayResponse, world.hot_api_mcp_plane.McpProtocolError, world.hot_api_mcp_plane.McpServerCard, world.hot_api_mcp_plane.McpStatelessRequest, world.hot_api_mcp_plane.McpToolEntry, world.hot_api_mcp_plane.canonical-server-card, ... (+11 more)</td>
+            </tr>
+        
+            <tr>
+                <td><strong>MediaRenderWorkers</strong></td>
+                <td>Entities in media_render_workers</td>
+                <td>11</td>
+                
+                <td class="entity-list">world.media_render_workers.FinalizedPanelRender, world.media_render_workers.FleetAvailabilitySnapshot, world.media_render_workers.LayeredPanelAsset, world.media_render_workers.MediaRenderWorkerPool, world.media_render_workers.PanelLayerEntry, world.media_render_workers.default-media-worker-pool, world.media_render_workers.finalize-layered-panel-option, world.media_render_workers.select-compute-tier, ... (+3 more)</td>
+            </tr>
+        
+            <tr>
+                <td><strong>TypesettingExportWorker</strong></td>
+                <td>Entities in typesetting_export_worker</td>
+                <td>9</td>
+                
+                <td class="entity-list">world.typesetting_export_worker.PackagedExportArtifact, world.typesetting_export_worker.VectorSpeechBubble, world.typesetting_export_worker.compile-locale-typesetting, world.typesetting_export_worker.export-format-mime, world.typesetting_export_worker.insert-bubble-sorted, world.typesetting_export_worker.package-distribution-bundle, world.typesetting_export_worker.sort-bubbles-loop, world.typesetting_export_worker.valid-bubble-p, ... (+1 more)</td>
+            </tr>
+        
+            <tr>
+                <td><strong>UcgIpGraph</strong></td>
+                <td>Entities in ucg_ip_graph</td>
+                <td>16</td>
+                
+                <td class="entity-list">world.ucg_ip_graph.CasChunkRef, world.ucg_ip_graph.CharacterBibleEntry, world.ucg_ip_graph.FastCdcManifest, world.ucg_ip_graph.UcgUri, world.ucg_ip_graph.build-cas-chunk, world.ucg_ip_graph.build-character-bible, world.ucg_ip_graph.build-fastcdc-manifest, world.ucg_ip_graph.canonical-ucg-string, ... (+8 more)</td>
+            </tr>
+        
+        </tbody>
+    </table>
+
+    <h2 id="smells">Architectural Smells (0)</h2>
+    
+    <div class="card">
+        <p>No architectural smells detected. The architecture appears well-structured.</p>
+    </div>
+    
+
+    <h2 id="dependencies">Dependency Summary</h2>
+    <div class="card">
+        <table>
+            <thead><tr><th>Package</th><th>Entities</th></tr></thead>
+            <tbody>
+            
+                <tr>
+                    <td><code>world.hot_api_mcp_plane</code></td>
+                    <td>19</td>
+                </tr>
+            
+                <tr>
+                    <td><code>world.dag_state_core</code></td>
+                    <td>18</td>
+                </tr>
+            
+                <tr>
+                    <td><code>world.attribution_evals</code></td>
+                    <td>17</td>
+                </tr>
+            
+                <tr>
+                    <td><code>world.ucg_ip_graph</code></td>
+                    <td>16</td>
+                </tr>
+            
+                <tr>
+                    <td><code>world.comic_pipeline</code></td>
+                    <td>13</td>
+                </tr>
+            
+                <tr>
+                    <td><code>world.governance_gates</code></td>
+                    <td>13</td>
+                </tr>
+            
+                <tr>
+                    <td><code>world.media_render_workers</code></td>
+                    <td>11</td>
+                </tr>
+            
+                <tr>
+                    <td><code>world.typesetting_export_worker</code></td>
+                    <td>9</td>
+                </tr>
+            
+            </tbody>
+        </table>
+    </div>
+
+    <footer>
+        Generated by arcade-agent &mdash; software architecture analysis toolkit
+    </footer>
+
+    <script>mermaid.initialize({ startOnLoad: true, theme: 'neutral', securityLevel: 'loose' });</script>
+</body>
+</html>

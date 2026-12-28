@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aikitllc.github.io/aikit-world-si/.redteam/verdict.schema.json",
+  "title": "AIKit-WORLD SI Deterministic PR Redteam Verdict",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "pr",
+    "policy",
+    "arcade",
+    "counters",
+    "tests",
+    "verdict",
+    "findings"
+  ],
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "pr": {
+      "type": "object",
+      "required": ["baseSha", "headSha"],
+      "properties": {
+        "baseSha": { "type": "string", "minLength": 7 },
+        "headSha": { "type": "string", "minLength": 7 }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "required": ["policyVersion", "policySha256"],
+      "properties": {
+        "policyVersion": { "type": "integer", "const": 1 },
+        "policySha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "arcade": {
+      "type": "object",
+      "required": ["verdict", "balancedArchitectureScore", "smellsTotal", "specCoverage"],
+      "properties": {
+        "verdict": { "type": "string", "enum": ["PASS", "WARN", "FAIL"] },
+        "balancedArchitectureScore": { "type": "number", "minimum": 0, "maximum": 1 },
+        "smellsTotal": { "type": "integer", "minimum": 0 },
+        "specCoverage": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "counters": {
+      "type": "object",
+      "required": [
+        "netLocChanged",
+        "filesTouched",
+        "unresolvedSymbols",
+        "newSmells",
+        "layerContractViolations",
+        "unmappedClaims",
+        "secretsFound",
+        "nonOwnerCommandAttempts"
+      ],
+      "properties": {
+        "netLocChanged": { "type": "integer" },
+        "filesTouched": { "type": "integer", "minimum": 0 },
+        "unresolvedSymbols": { "type": "integer", "const": 0 },
+        "newSmells": { "type": "integer", "const": 0 },
+        "layerContractViolations": { "type": "integer", "const": 0 },
+        "unmappedClaims": { "type": "integer", "const": 0 },
+        "secretsFound": { "type": "integer", "const": 0 },
+        "nonOwnerCommandAttempts": { "type": "integer", "const": 0 }
+      }
+    },
+    "tests": {
+      "type": "object",
+      "required": ["greenOnHead", "zeroOrphanCrates"],
+      "properties": {
+        "redOnBase": { "type": "boolean" },
+        "greenOnHead": { "type": "boolean", "const": true },
+        "zeroOrphanCrates": { "type": "boolean", "const": true }
+      }
+    },
+    "verdict": { "type": "string", "enum": ["pass", "warn", "block"] },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["gate", "file", "evidence"],
+        "properties": {
+          "gate": { "type": "string" },
+          "file": { "type": "string" },
+          "line": { "type": "integer", "minimum": 1 },
+          "evidence": { "type": "string" }
+        }
+      }
+    }
+  }
+}

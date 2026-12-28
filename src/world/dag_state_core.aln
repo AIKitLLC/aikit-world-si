@@ -1,0 +1,239 @@
+;;; src/world/dag_state_core.aln -- Pure 7-Stage Multi-Option Episode DAG State Machine:
+;;; O(1) non-destructive A/B/C branch switching, incremental upstream_changed propagation,
+;;; and idempotent async queue admission. Strictly --caps none --strict-types.
+
+(module world.dag_state_core
+  (export OptionCandidate make-optioncandidate
+          optioncandidate-option-id optioncandidate-anchor-uri
+          optioncandidate-parent-lineage optioncandidate-summary
+          optioncandidate-quality-bps optioncandidate-by-agent optioncandidate-cas-cid
+          StageNode make-stagenode
+          stagenode-step stagenode-status stagenode-selected-id
+          stagenode-upstream-snapshot stagenode-options
+          EpisodeOptionDag make-episodeoptiondag
+          episodeoptiondag-series-id episodeoptiondag-episode-id
+          episodeoptiondag-stages episodeoptiondag-seen-keys
+          SwitchOutcome make-switchoutcome
+          switchoutcome-dag switchoutcome-impacted-steps
+          build-option-candidate new-episode-dag stage-at
+          enqueue-step-job attach-stage-option select-step-option
+          reconcile-downstream-stage all-stages-ready-p)
+
+  (import result :as res)
+  (import world.ucg_ip_graph :as ucg)
+
+  ;; Immutable option branch (A, B, C, ...) attached to one of the 7 Comic Studio stages.
+  (struct OptionCandidate
+    (option-id str)
+    (anchor-uri ucg/UcgUri)
+    (parent-lineage str)
+    (summary str)
+    (quality-bps i64)
+    (by-agent bool)
+    (cas-cid str))
+
+  ;; Per-stage container holding all non-destructive options plus an O(1) selected_option_id pointer.
+  (struct StageNode
+    (step i64)
+    (status str)
+    (selected-id str)
+    (upstream-snapshot str)
+    (options (pvec OptionCandidate)))
+
+  ;; Pure deterministic Episode DAG spanning standardized Comic Studio steps 1..7.
+  (struct EpisodeOptionDag
+    (series-id str)
+    (episode-id str)
+    (stages (pvec StageNode))
+    (seen-keys (pvec str)))
+
+  ;; Return value pairing the updated EpisodeOptionDag with downstream steps marked upstream_changed.
+  (struct SwitchOutcome
+    (dag EpisodeOptionDag)
+    (impacted-steps (pvec i64)))
+
+  ;; Validates and constructs an OptionCandidate anchored to a canonical ucg:// URI.
+  (def build-option-candidate ((option-id str) (raw-uri str) (parent-lineage str)
+                               (summary str) (quality-bps i64) (by-agent bool) (cas-cid str))
+    -> (res/Result OptionCandidate str)
+    (if (or (fx= (len option-id) 0) (fx= (len parent-lineage) 0))
+      (res/Err "OptionCandidate requires non-empty option-id and parent-lineage")
+      (match (ucg/parse-ucg-uri raw-uri)
+        ((res/Err e) (res/Err e))
+        ((res/Ok u)
+         (res/Ok (make-optioncandidate option-id u parent-lineage summary quality-bps by-agent cas-cid))))))
+
+  ;; Builds initial 7 pending StageNodes (steps 1..7).
+  (def- init-stages-loop ((step i64) (acc (pvec StageNode))) -> (pvec StageNode)
+    (if (fx> step 7)
+      acc
+      (init-stages-loop (fx+ step 1)
+                        (pvec-push acc (make-stagenode step "pending" "" "" (pvec-empty))))))
+
+  ;; Creates an empty 7-stage EpisodeOptionDag for a comic episode.
+  (def new-episode-dag ((series-id str) (episode-id str)) -> (res/Result EpisodeOptionDag str)
+    (if (or (fx= (len series-id) 0) (fx= (len episode-id) 0))
+      (res/Err "series-id and episode-id must be non-empty")
+      (res/Ok (make-episodeoptiondag series-id episode-id
+                                     (init-stages-loop 1 (pvec-empty))
+                                     (pvec-empty)))))
+
+  ;; Fetches StageNode for step 1..7 in O(1).
+  (def stage-at ((dag EpisodeOptionDag) (step i64)) -> StageNode
+    (pvec-ref (episodeoptiondag-stages dag) (fx- step 1)))
+
+  ;; Checks whether an idempotency key or option ID exists in a string vector.
+  (def- has-str-loop ((xs (pvec str)) (needle str) (idx i64) (n i64)) -> bool
+    (cond
+      ((fx>= idx n) nil)
+      ((equal (pvec-ref xs idx) needle) t)
+      (t (has-str-loop xs needle (fx+ idx 1) n))))
+
+  ;; Checks whether an OptionCandidate ID exists inside a StageNode's options vector.
+  (def- has-opt-loop ((opts (pvec OptionCandidate)) (opt-id str) (idx i64) (n i64)) -> bool
+    (cond
+      ((fx>= idx n) nil)
+      ((equal (optioncandidate-option-id (pvec-ref opts idx)) opt-id) t)
+      (t (has-opt-loop opts opt-id (fx+ idx 1) n))))
+
+  ;; Pure functional stage replacement at 0-based index target-idx across the 7-stage vector.
+  (def- replace-stage-loop ((stages (pvec StageNode)) (target-idx i64) (replacement StageNode)
+                            (idx i64) (acc (pvec StageNode))) -> (pvec StageNode)
+    (if (fx>= idx 7)
+      acc
+      (let ((item (if (fx= idx target-idx) replacement (pvec-ref stages idx))))
+        (replace-stage-loop stages target-idx replacement (fx+ idx 1) (pvec-push acc item)))))
+
+  ;; Admits an async stage job idempotently, rejecting duplicate idempotency keys.
+  (def enqueue-step-job ((dag EpisodeOptionDag) (step i64) (idem-key str))
+    -> (res/Result EpisodeOptionDag str)
+    (let ((keys (episodeoptiondag-seen-keys dag)))
+      (cond
+        ((or (fx< step 1) (fx> step 7)) (res/Err "Stage step must be between 1 and 7"))
+        ((fx= (len idem-key) 0) (res/Err "Idempotency-Key must be non-empty"))
+        ((has-str-loop keys idem-key 0 (pvec-len keys))
+         (res/Err "Duplicate async job Idempotency-Key rejected"))
+        (t
+         (let* ((cur (stage-at dag step))
+                (upd (make-stagenode step "queued"
+                                     (stagenode-selected-id cur)
+                                     (stagenode-upstream-snapshot cur)
+                                     (stagenode-options cur)))
+                (next-stages (replace-stage-loop (episodeoptiondag-stages dag)
+                                                 (fx- step 1) upd 0 (pvec-empty))))
+           (res/Ok (make-episodeoptiondag (episodeoptiondag-series-id dag)
+                                          (episodeoptiondag-episode-id dag)
+                                          next-stages
+                                          (pvec-push keys idem-key))))))))
+
+  ;; Appends a newly rendered/authored OptionCandidate without ever overwriting sibling branches.
+  (def attach-stage-option ((dag EpisodeOptionDag) (step i64)
+                            (cand OptionCandidate) (auto-select bool))
+    -> (res/Result EpisodeOptionDag str)
+    (if (or (fx< step 1) (fx> step 7))
+      (res/Err "Stage step must be between 1 and 7")
+      (let* ((cur (stage-at dag step))
+             (opts (stagenode-options cur))
+             (oid (optioncandidate-option-id cand)))
+        (if (has-opt-loop opts oid 0 (pvec-len opts))
+          (res/Err "Duplicate option-id on StageNode")
+          (let* ((sel (if (or auto-select (fx= (len (stagenode-selected-id cur)) 0))
+                        oid
+                        (stagenode-selected-id cur)))
+                 (upd (make-stagenode step "ready" sel (stagenode-upstream-snapshot cur)
+                                      (pvec-push opts cand)))
+                 (next-stages (replace-stage-loop (episodeoptiondag-stages dag)
+                                                  (fx- step 1) upd 0 (pvec-empty))))
+            (res/Ok (make-episodeoptiondag (episodeoptiondag-series-id dag)
+                                           (episodeoptiondag-episode-id dag)
+                                           next-stages
+                                           (episodeoptiondag-seen-keys dag))))))))
+
+  ;; Marks downstream stages (> changed-step) that already hold a selection as upstream_changed.
+  (def- propagate-stale-loop ((stages (pvec StageNode)) (changed-idx i64) (updated-self StageNode)
+                              (prev-sel str) (idx i64)
+                              (acc-stages (pvec StageNode)) (acc-imp (pvec i64))) -> (pair (pvec StageNode) (pvec i64))
+    (cond
+      ((fx>= idx 7) (cons acc-stages acc-imp))
+      ((fx< idx changed-idx)
+       (propagate-stale-loop stages changed-idx updated-self prev-sel (fx+ idx 1)
+                             (pvec-push acc-stages (pvec-ref stages idx)) acc-imp))
+      ((fx= idx changed-idx)
+       (propagate-stale-loop stages changed-idx updated-self prev-sel (fx+ idx 1)
+                             (pvec-push acc-stages updated-self) acc-imp))
+      (t
+       (let ((down (pvec-ref stages idx)))
+         (if (fx= (len (stagenode-selected-id down)) 0)
+           (propagate-stale-loop stages changed-idx updated-self prev-sel (fx+ idx 1)
+                                 (pvec-push acc-stages down) acc-imp)
+           (let* ((snap (if (fx= (len (stagenode-upstream-snapshot down)) 0)
+                          prev-sel
+                          (stagenode-upstream-snapshot down)))
+                  (marked (make-stagenode (stagenode-step down) "upstream_changed"
+                                          (stagenode-selected-id down) snap
+                                          (stagenode-options down))))
+             (propagate-stale-loop stages changed-idx updated-self prev-sel (fx+ idx 1)
+                                   (pvec-push acc-stages marked)
+                                   (pvec-push acc-imp (stagenode-step down)))))))))
+
+  ;; O(1) non-destructive active option switch preserving all sibling branches and propagating stale flags.
+  (def select-step-option ((dag EpisodeOptionDag) (step i64) (option-id str))
+    -> (res/Result SwitchOutcome str)
+    (if (or (fx< step 1) (fx> step 7))
+      (res/Err "Stage step must be between 1 and 7")
+      (let* ((cur (stage-at dag step))
+             (opts (stagenode-options cur))
+             (prev (stagenode-selected-id cur)))
+        (cond
+          ((not (has-opt-loop opts option-id 0 (pvec-len opts)))
+           (res/Err "Unknown option-id for stage"))
+          ((equal prev option-id)
+           (res/Ok (make-switchoutcome dag (pvec-empty))))
+          (t
+           (let* ((upd-self (make-stagenode step "ready" option-id (stagenode-upstream-snapshot cur) opts))
+                  (prop (propagate-stale-loop (episodeoptiondag-stages dag)
+                                              (fx- step 1) upd-self prev 0
+                                              (pvec-empty) (pvec-empty)))
+                  (next-dag (make-episodeoptiondag (episodeoptiondag-series-id dag)
+                                                   (episodeoptiondag-episode-id dag)
+                                                   (car prop)
+                                                   (episodeoptiondag-seen-keys dag))))
+             (res/Ok (make-switchoutcome next-dag (cdr prop)))))))))
+
+  ;; Resolves an upstream_changed stage via keep_current, selective_resync, or branch_new_candidate.
+  (def reconcile-downstream-stage ((dag EpisodeOptionDag) (step i64) (action str))
+    -> (res/Result EpisodeOptionDag str)
+    (if (or (fx< step 1) (fx> step 7))
+      (res/Err "Stage step must be between 1 and 7")
+      (let ((cur (stage-at dag step)))
+        (if (fx= (len (stagenode-selected-id cur)) 0)
+          (res/Err "Cannot reconcile stage without an active selection")
+          (let ((next-status (cond
+                               ((equal action "keep_current") "ready")
+                               ((or (equal action "selective_resync") (equal action "branch_new_candidate")) "queued")
+                               (t ""))))
+            (if (fx= (len next-status) 0)
+              (res/Err "Unsupported reconcile action")
+              (let* ((snap (if (equal action "keep_current") "" (stagenode-upstream-snapshot cur)))
+                     (upd (make-stagenode step next-status (stagenode-selected-id cur) snap
+                                          (stagenode-options cur)))
+                     (next-stages (replace-stage-loop (episodeoptiondag-stages dag)
+                                                      (fx- step 1) upd 0 (pvec-empty))))
+                (res/Ok (make-episodeoptiondag (episodeoptiondag-series-id dag)
+                                               (episodeoptiondag-episode-id dag)
+                                               next-stages
+                                               (episodeoptiondag-seen-keys dag))))))))))
+
+  ;; Verifies all 7 stages are in status "ready" with non-empty selected_option_id.
+  (def- ready-loop ((stages (pvec StageNode)) (idx i64)) -> bool
+    (if (fx>= idx 7)
+      t
+      (let ((st (pvec-ref stages idx)))
+        (if (and (equal (stagenode-status st) "ready")
+                 (fx> (len (stagenode-selected-id st)) 0))
+          (ready-loop stages (fx+ idx 1))
+          nil))))
+
+  ;; Returns t iff every stage 1..7 is ready and selected for release promotion.
+  (def all-stages-ready-p ((dag EpisodeOptionDag)) -> bool
+    (ready-loop (episodeoptiondag-stages dag) 0)))

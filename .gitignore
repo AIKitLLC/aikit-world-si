@@ -1,0 +1,7 @@
+/build/
+/.venv/
+/.arcade/
+__pycache__/
+*.pyc
+.DS_Store
+*.swp

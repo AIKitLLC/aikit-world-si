@@ -1,0 +1,595 @@
+openapi: 3.1.0
+info:
+  title: AIKit-WORLD SI — UCG & Async Multi-Option Comic Studio Control Plane
+  version: 0.1.0
+  summary: Stateless MCP 2026-07-28 & OpenAPI 3.1 contract compatible with @aikitstudio/agul-react and A2UI v0.8.
+  description: >
+    Thin hot control plane (`hot-api-mcp-plane`) orchestrating the 7-stage Async Multi-Option
+    Comic & Webtoon Studio over the Universal Content Graph (`ucg://<project>/<domain>/<node>#<anchor>`).
+    Heavy rendering and typesetting jobs always return `202 Accepted` async leases consumed by
+    isolated worker planes (`media-render-workers`, `typesetting-export-worker`).
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+servers:
+  - url: https://api.world.ai-kit.net
+    description: Production Sovereign Pure-Alien Hot API & Stateless MCP v2 Edge Gateway
+  - url: http://localhost:8787
+    description: Local Alien / wasm32 Worker Dev Gateway
+
+x-a2ui-version: "0.8"
+x-mcp-protocol-version: "2026-07-28"
+
+tags:
+  - name: MCPv2
+    description: Stateless Dual-Era MCP 2026-07-28 directory discovery, batch execution, and A2UI rendering.
+  - name: UCG
+    description: Universal Content Graph anchor reads and Suggestion-First surgical patches.
+  - name: ComicStudio
+    description: 7-Stage Async Multi-Option Comic production DAG, O(1) option switching, and L4 release publishing.
+
+paths:
+  /mcp/v2:
+    post:
+      tags: [MCPv2]
+      operationId: dispatchStatelessMcpV2
+      summary: Stateless Dual-Era MCP 2026-07-28 JSON-RPC entrypoint (discover, inspect, execute, render_ui)
+      x-agul-surface: agul.mcp.console
+      x-a2ui-card: mcp-streamable-card
+      parameters:
+        - name: MCP-Protocol-Version
+          in: header
+          required: false
+          schema:
+            type: string
+            default: "2026-07-28"
+            enum: ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26"]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/McpJsonRpcRequest"
+      responses:
+        "200":
+          description: Stateless MCP JSON-RPC result (or -32022 UnsupportedProtocolVersionError)
+          headers:
+            MCP-Protocol-Version:
+              schema:
+                type: string
+                example: "2026-07-28"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/McpJsonRpcResponse"
+
+  /v1/ucg/nodes:
+    get:
+      tags: [UCG]
+      operationId: getUcgAnchorNode
+      summary: Read minimal neighborhood context and FastCDC CAS pointers around a canonical ucg:// anchor
+      x-agul-surface: agul.ucg.consumer
+      x-a2ui-card: consumer-anchor-reader
+      parameters:
+        - name: uri
+          in: query
+          required: true
+          description: Canonical URI (`ucg://<project>/<domain>/<node>#<anchor>`)
+          schema:
+            type: string
+            pattern: "^ucg://[^/#]+/(code|fiction|comic|screenplay|music|video|game)/[^#]+#.+$"
+      responses:
+        "200":
+          description: Resolved UCG anchor node and active lineage metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UcgNodeEnvelope"
+
+  /v1/series/{seriesId}/bible:
+    put:
+      tags: [ComicStudio]
+      operationId: upsertCharacterBible
+      summary: Stage 1 — Upsert creator-owned World & Character Bible entry (adapter-agnostic IP core)
+      x-agul-surface: agul.comic.bible
+      x-a2ui-card: character-bible-form
+      parameters:
+        - $ref: "#/components/parameters/SeriesId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CharacterBibleUpsertRequest"
+      responses:
+        "200":
+          description: Character Bible committed to Git-Everywhere + UCG IP Graph
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StageOptionSummary"
+
+  /v1/episodes/{episodeId}/dag:
+    get:
+      tags: [ComicStudio]
+      operationId: getEpisodeOptionDag
+      summary: Fetch full 7-stage Multi-Option DAG snapshot (`StageNode[1..7]` + `OptionCandidate[]`)
+      x-agul-surface: agul.comic.dag-explorer
+      x-a2ui-card: multi-option-dag-board
+      parameters:
+        - $ref: "#/components/parameters/EpisodeId"
+      responses:
+        "200":
+          description: Current non-destructive 7-stage EpisodeOptionDag state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EpisodeDagSnapshot"
+
+  /v1/episodes/{episodeId}/stages/{step}/jobs:
+    post:
+      tags: [ComicStudio]
+      operationId: enqueueComicStageJob
+      summary: Enqueue an idempotent async stage generation lease (Stages 1..7)
+      x-agul-surface: agul.comic.queue-stream
+      x-agul-stream: sse
+      x-a2ui-card: async-stage-job-card
+      parameters:
+        - $ref: "#/components/parameters/EpisodeId"
+        - $ref: "#/components/parameters/StageStep"
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 6
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnqueueStageJobRequest"
+      responses:
+        "202":
+          description: Async stage IntentPacket accepted and leased to isolated worker queue
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AsyncStageLeaseResponse"
+
+  /v1/episodes/{episodeId}/stages/{step}/select:
+    post:
+      tags: [ComicStudio]
+      operationId: selectStageOptionBranch
+      summary: O(1) non-destructive Multi-Option (A/B/C) switch with incremental upstream_changed propagation
+      x-agul-surface: agul.comic.switcher
+      x-a2ui-card: instant-option-switcher
+      parameters:
+        - $ref: "#/components/parameters/EpisodeId"
+        - $ref: "#/components/parameters/StageStep"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SelectOptionRequest"
+      responses:
+        "200":
+          description: Pointer updated in O(1); sibling branches preserved; downstream impact list returned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SelectOptionResponse"
+
+  /v1/episodes/{episodeId}/stages/{step}/reconcile:
+    post:
+      tags: [ComicStudio]
+      operationId: reconcileStaleStage
+      summary: Resolve an `upstream_changed` stage via KeepCurrent, SelectiveResync, or BranchNewCandidate
+      x-agul-surface: agul.comic.reconcile
+      x-a2ui-card: lineage-reconcile-banner
+      parameters:
+        - $ref: "#/components/parameters/EpisodeId"
+        - $ref: "#/components/parameters/StageStep"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReconcileStageRequest"
+      responses:
+        "200":
+          description: Updated stage lifecycle status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReconcileStageResponse"
+
+  /v1/episodes/{episodeId}/suggestions:
+    post:
+      tags: [UCG]
+      operationId: createAnchorSuggestion
+      summary: Submit a Consumer-View Suggestion-First surgical patch anchored to `ucg://...#anchor`
+      x-agul-surface: agul.ucg.review
+      x-a2ui-card: studio-diff-review-card
+      parameters:
+        - $ref: "#/components/parameters/EpisodeId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SurgicalSuggestionPayload"
+      responses:
+        "202":
+          description: Surgical patch job leased without invalidating unaffected sibling anchors
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AsyncStageLeaseResponse"
+
+  /v1/episodes/{episodeId}/events:
+    get:
+      tags: [ComicStudio]
+      operationId: streamEpisodeJobEvents
+      summary: Server-Sent Events (SSE) stream of async worker progress, spot-checks, and new OptionCandidates
+      x-agul-stream: sse
+      parameters:
+        - $ref: "#/components/parameters/EpisodeId"
+      responses:
+        "200":
+          description: Real-time `text/event-stream` status frames
+          content:
+            text/event-stream:
+              schema:
+                type: string
+
+  /v1/episodes/{episodeId}/releases:
+    post:
+      tags: [ComicStudio]
+      operationId: acceptOptionAndPublish
+      summary: Stage 7 — Verify Continuity & OODA gates, mint Ed25519 release record, and package exports
+      x-agul-surface: agul.comic.qc
+      x-a2ui-card: continuity-qc-scorecard
+      parameters:
+        - $ref: "#/components/parameters/EpisodeId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PublishReleaseRequest"
+      responses:
+        "200":
+          description: Published release verified against L0 Owner + L4 Anti-Farming OODA gates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublishReleaseResponse"
+
+components:
+  parameters:
+    SeriesId:
+      name: seriesId
+      in: path
+      required: true
+      schema:
+        type: string
+    EpisodeId:
+      name: episodeId
+      in: path
+      required: true
+      schema:
+        type: string
+    StageStep:
+      name: step
+      in: path
+      required: true
+      description: Standardized comic production step (`1`..`7`)
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 7
+
+  schemas:
+    McpJsonRpcRequest:
+      type: object
+      required: [jsonrpc, id, method]
+      properties:
+        jsonrpc:
+          type: string
+          const: "2.0"
+        id:
+          type: [string, integer]
+        method:
+          type: string
+          enum: ["server/discover", "tools/list", "tools/call", "ui/render"]
+        params:
+          type: object
+          additionalProperties: true
+
+    McpJsonRpcResponse:
+      type: object
+      required: [jsonrpc, id]
+      properties:
+        jsonrpc:
+          type: string
+          const: "2.0"
+        id:
+          type: [string, integer]
+        result:
+          type: object
+          additionalProperties: true
+        error:
+          type: object
+          properties:
+            code:
+              type: integer
+              example: -32022
+            message:
+              type: string
+
+    UcgNodeEnvelope:
+      type: object
+      required: [uri, domain, gitCommitHex, fastCdcChunks]
+      properties:
+        uri:
+          type: string
+        domain:
+          type: string
+          enum: [code, fiction, comic, screenplay, music, video, game]
+        gitCommitHex:
+          type: string
+        fastCdcChunks:
+          type: array
+          items:
+            $ref: "#/components/schemas/CasChunkPointer"
+
+    CasChunkPointer:
+      type: object
+      required: [offset, length, sha256Hex]
+      properties:
+        offset:
+          type: integer
+          minimum: 0
+        length:
+          type: integer
+          minimum: 1
+        sha256Hex:
+          type: string
+
+    CharacterBibleUpsertRequest:
+      type: object
+      required: [characterId, displayName, paletteHex, outfitTags, voiceToneAnchor]
+      properties:
+        characterId:
+          type: string
+        displayName:
+          type: string
+        paletteHex:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            pattern: "^#[0-9A-Fa-f]{6}$"
+        outfitTags:
+          type: array
+          items:
+            type: string
+        turnaroundCasCids:
+          type: array
+          items:
+            type: string
+        voiceToneAnchor:
+          type: string
+
+    EnqueueStageJobRequest:
+      type: object
+      required: [promptOrInstruction, securityTier, estimatedCycles]
+      properties:
+        promptOrInstruction:
+          type: string
+        parentLineageHash:
+          type: string
+        securityTier:
+          type: string
+          enum: [org_private, tee_attested, public_spot]
+        renderAdapter:
+          type: string
+          enum: [nano-banana-3-layered, qwen-image-layered, veo3-9x16-teaser, kling-motion]
+        localeBranch:
+          type: string
+          enum: [vi-VN, en-US, ja-JP, ko-KR]
+        estimatedCycles:
+          type: integer
+          minimum: 1
+
+    AsyncStageLeaseResponse:
+      type: object
+      required: [leaseId, episodeId, step, status, remainingCycles]
+      properties:
+        leaseId:
+          type: string
+        episodeId:
+          type: string
+        step:
+          type: integer
+        status:
+          type: string
+          const: queued
+        remainingCycles:
+          type: integer
+
+    SelectOptionRequest:
+      type: object
+      required: [optionId]
+      properties:
+        optionId:
+          type: string
+
+    SelectOptionResponse:
+      type: object
+      required: [step, selectedOptionId, preservedOptionCount, upstreamChangedSteps]
+      properties:
+        step:
+          type: integer
+        selectedOptionId:
+          type: string
+        preservedOptionCount:
+          type: integer
+        upstreamChangedSteps:
+          type: array
+          items:
+            type: integer
+
+    ReconcileStageRequest:
+      type: object
+      required: [action]
+      properties:
+        action:
+          type: string
+          enum: [keep_current, selective_resync, branch_new_candidate]
+
+    ReconcileStageResponse:
+      type: object
+      required: [step, status]
+      properties:
+        step:
+          type: integer
+        status:
+          type: string
+          enum: [ready, queued]
+
+    SurgicalSuggestionPayload:
+      type: object
+      required: [anchorUcgUri, step, note, cyclesBudget]
+      properties:
+        anchorUcgUri:
+          type: string
+        step:
+          type: integer
+          minimum: 1
+          maximum: 7
+        note:
+          type: string
+        cyclesBudget:
+          type: integer
+          minimum: 1
+
+    StageOptionSummary:
+      type: object
+      required: [optionId, parentLineageHash, casManifestCid, qualityScoreBps, createdBy]
+      properties:
+        optionId:
+          type: string
+        parentLineageHash:
+          type: string
+        casManifestCid:
+          type: string
+        qualityScoreBps:
+          type: integer
+        createdBy:
+          type: string
+          enum: [human_creator, agent_worker]
+        calcReceiptV2:
+          $ref: "#/components/schemas/CalcReceiptV2"
+
+    CalcReceiptV2:
+      type: object
+      required: [receiptId, contributorId, modelDigest, inputLineageDigest, outputCasDigest, ed25519SignatureHex]
+      properties:
+        receiptId:
+          type: string
+        contributorId:
+          type: string
+        modelDigest:
+          $ref: "#/components/schemas/AlgorithmDigest"
+        inputLineageDigest:
+          $ref: "#/components/schemas/AlgorithmDigest"
+        outputCasDigest:
+          $ref: "#/components/schemas/AlgorithmDigest"
+        ed25519SignatureHex:
+          type: string
+
+    AlgorithmDigest:
+      type: object
+      required: [alg, hex]
+      properties:
+        alg:
+          type: string
+          const: sha256
+        hex:
+          type: string
+          minLength: 64
+          maxLength: 64
+
+    EpisodeDagSnapshot:
+      type: object
+      required: [seriesId, episodeId, stages]
+      properties:
+        seriesId:
+          type: string
+        episodeId:
+          type: string
+        stages:
+          type: array
+          minItems: 7
+          maxItems: 7
+          items:
+            type: object
+            required: [step, stageType, status, options]
+            properties:
+              step:
+                type: integer
+              stageType:
+                type: string
+              status:
+                type: string
+              selectedOptionId:
+                type: [string, "null"]
+              upstreamSnapshotLineage:
+                type: [string, "null"]
+              options:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StageOptionSummary"
+
+    PublishReleaseRequest:
+      type: object
+      required: [releaseId, gitMerkleRootHex, continuityScoresBps, exportFormats]
+      properties:
+        releaseId:
+          type: string
+        gitMerkleRootHex:
+          type: string
+        continuityScoresBps:
+          type: object
+          required: [characterConsistency, outfitSpatialContinuity, dialogueFlow, layoutReadability]
+          properties:
+            characterConsistency:
+              type: integer
+            outfitSpatialContinuity:
+              type: integer
+            dialogueFlow:
+              type: integer
+            layoutReadability:
+              type: integer
+        exportFormats:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [webtoon_scroll, print_pdf, cbz, layered_svg, otio_9x16_teaser]
+
+    PublishReleaseResponse:
+      type: object
+      required: [releaseId, verifiedOodaBps, royaltySharesBps]
+      properties:
+        releaseId:
+          type: string
+        verifiedOodaBps:
+          type: integer
+        royaltySharesBps:
+          type: object
+          additionalProperties:
+            type: integer

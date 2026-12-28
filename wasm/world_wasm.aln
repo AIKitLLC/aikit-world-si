@@ -1,0 +1,54 @@
+;;; src/world_wasm.aln -- Zero-import WebAssembly (wasm32-web) C-ABI kernel for AIKit-WORLD SI.
+;;; Exposes deterministic O(1) 7-stage Multi-Option bitmask switching, downstream stale
+;;; propagation, L4 OODA weighted continuity scoring, and Reverse-Gas Cycles guards
+;;; directly to the GitHub Pages interactive explorer with 0 host imports.
+
+;; Returns the AIKit-WORLD SI WebAssembly ABI version (1).
+(def world-wasm-abi-version () -> i64 1)
+
+;; Computes the downstream stale bitmask (bits 0..6 for steps 1..7) when upstream step (1..7) switches option.
+(def world-wasm-downstream-stale-mask ((changed-step i64) (ready-mask i64)) -> i64
+  (if (or (fx< changed-step 1) (fx>= changed-step 7))
+    0
+    (->> changed-step
+      (fxshl 1)
+      (fx- 128)
+      (fxand ready-mask))))
+
+;; Computes weighted Stage-7 OODA continuity score in basis points (35/25/20/20 weights).
+(def world-wasm-weighted-ooda-bps ((consistency i64) (spatial i64) (dialogue i64) (layout i64)) -> i64
+  (fx/ (fx+ (fx+ (fx* consistency 35) (fx* spatial 25))
+            (fx+ (fx* dialogue 20) (fx* layout 20)))
+       100))
+
+;; Evaluates L4 Anti-Farming publish eligibility (1 = eligible, 0 = blocked).
+(def world-wasm-release-eligible ((consistency i64) (spatial i64) (dialogue i64) (layout i64)
+                                 (owner-approved i64)) -> i64
+  (let ((ooda (world-wasm-weighted-ooda-bps consistency spatial dialogue layout)))
+    (if (and (fx= owner-approved 1) (fx>= consistency 8500) (fx>= ooda 8400))
+      1
+      0)))
+
+;; Evaluates L3 3-Tier compute route (1 = Tier1 MLX/CUDA, 2 = Tier2 TEE, 3 = Tier3 Cloud, -1 = Blocked).
+(def world-wasm-select-compute-tier ((sec-tier i64) (warm-local i64) (tee-pool i64) (cloud-spot i64)) -> i64
+  (cond
+    ((fx= warm-local 1) 1)
+    ((fx= sec-tier 0) -1)
+    ((fx= sec-tier 1) (if (fx= tee-pool 1) 2 -1))
+    ((fx= tee-pool 1) 2)
+    ((fx= cloud-spot 1) 3)
+    (t -1)))
+
+(export-c "world_wasm_abi_version" world-wasm-abi-version () -> i32 :on-error -1)
+(export-c "world_wasm_downstream_stale_mask" world-wasm-downstream-stale-mask
+          ((changed-step i32) (ready-mask i32)) -> i32 :on-error -1)
+(export-c "world_wasm_weighted_ooda_bps" world-wasm-weighted-ooda-bps
+          ((consistency i32) (spatial i32) (dialogue i32) (layout i32)) -> i32 :on-error -1)
+(export-c "world_wasm_release_eligible" world-wasm-release-eligible
+          ((consistency i32) (spatial i32) (dialogue i32) (layout i32) (owner-approved i32))
+          -> i32 :on-error -1)
+(export-c "world_wasm_select_compute_tier" world-wasm-select-compute-tier
+          ((sec-tier i32) (warm-local i32) (tee-pool i32) (cloud-spot i32)) -> i32 :on-error -1)
+
+;; No-op module entrypoint for standalone compilation checks.
+(def main () -> i64 0)

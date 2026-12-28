@@ -1,0 +1,245 @@
+{
+  "intent": "AIKit-WORLD SI & Async Multi-Option Comic Studio in Pure Alien (.aln): Sovereign --caps none --strict-types Functional Core (foundation + domain) strictly isolated from application orchestration, async heavy coprocessor worker modules (infrastructure), and Stateless MCP 2026-07-28 / OpenAPI AGUL gateway (presentation).",
+  "components": [
+    {
+      "name": "hot-api-mcp-plane",
+      "match": "**/world/hot_api_mcp_plane.aln",
+      "layer": "presentation",
+      "keywords": [
+        "mcp",
+        "gateway",
+        "openapi",
+        "agul",
+        "a2ui",
+        "endpoint",
+        "http",
+        "sse",
+        "discover",
+        "server-card"
+      ]
+    },
+    {
+      "name": "media-render-workers",
+      "match": "**/world/media_render_workers.aln",
+      "layer": "infrastructure",
+      "keywords": [
+        "render",
+        "panel",
+        "image",
+        "layer",
+        "inpaint",
+        "upscale",
+        "gpu",
+        "mlx",
+        "tee",
+        "spot-check",
+        "veo",
+        "kling",
+        "nano-banana",
+        "qwen-image"
+      ]
+    },
+    {
+      "name": "typesetting-export-worker",
+      "match": "**/world/typesetting_export_worker.aln",
+      "layer": "infrastructure",
+      "keywords": [
+        "bubble",
+        "speech",
+        "typesetting",
+        "sfx",
+        "translation",
+        "locale",
+        "webtoon",
+        "pdf",
+        "cbz",
+        "svg",
+        "otio",
+        "export"
+      ]
+    },
+    {
+      "name": "comic-pipeline",
+      "match": "**/world/comic_pipeline.aln",
+      "layer": "application",
+      "keywords": [
+        "pipeline",
+        "workflow",
+        "orchestrator",
+        "intent-packet",
+        "suggestion",
+        "patch",
+        "episode",
+        "production"
+      ]
+    },
+    {
+      "name": "dag-state-core",
+      "match": "**/world/dag_state_core.aln",
+      "layer": "domain",
+      "keywords": [
+        "dag",
+        "stage",
+        "option",
+        "branch",
+        "lineage",
+        "stale",
+        "upstream-changed",
+        "idempotency",
+        "switch"
+      ]
+    },
+    {
+      "name": "attribution-evals",
+      "match": "**/world/attribution_evals.aln",
+      "layer": "domain",
+      "keywords": [
+        "attribution",
+        "receipt",
+        "eval",
+        "ooda",
+        "continuity",
+        "royalty",
+        "merkle",
+        "ed25519",
+        "anti-farming"
+      ]
+    },
+    {
+      "name": "ucg-ip-graph",
+      "match": "**/world/ucg_ip_graph.aln",
+      "layer": "foundation",
+      "keywords": [
+        "ucg",
+        "uri",
+        "anchor",
+        "character",
+        "bible",
+        "world",
+        "fastcdc",
+        "cas",
+        "manifest"
+      ]
+    },
+    {
+      "name": "governance-gates",
+      "match": "**/world/governance_gates.aln",
+      "layer": "foundation",
+      "keywords": [
+        "governance",
+        "passkey",
+        "webauthn",
+        "rbac",
+        "cycles",
+        "reverse-gas",
+        "policy",
+        "kill-switch",
+        "hard-gate"
+      ]
+    }
+  ],
+  "layers": [
+    "presentation",
+    "infrastructure",
+    "application",
+    "domain",
+    "foundation"
+  ],
+  "allow": [
+    {
+      "from": "hot-api-mcp-plane",
+      "to": "comic-pipeline"
+    },
+    {
+      "from": "comic-pipeline",
+      "to": "dag-state-core"
+    },
+    {
+      "from": "comic-pipeline",
+      "to": "attribution-evals"
+    },
+    {
+      "from": "comic-pipeline",
+      "to": "governance-gates"
+    },
+    {
+      "from": "media-render-workers",
+      "to": "dag-state-core"
+    },
+    {
+      "from": "media-render-workers",
+      "to": "attribution-evals"
+    },
+    {
+      "from": "typesetting-export-worker",
+      "to": "dag-state-core"
+    },
+    {
+      "from": "typesetting-export-worker",
+      "to": "ucg-ip-graph"
+    },
+    {
+      "from": "dag-state-core",
+      "to": "ucg-ip-graph"
+    },
+    {
+      "from": "attribution-evals",
+      "to": "ucg-ip-graph"
+    }
+  ],
+  "forbid": [
+    {
+      "from": "hot-api-mcp-plane",
+      "to": "media-render-workers",
+      "why": "Hot API/MCP plane must never link heavy GPU/image renderers directly (-1.4 MiB 6-Worker split rule); dispatch via async queue leases."
+    },
+    {
+      "from": "hot-api-mcp-plane",
+      "to": "typesetting-export-worker",
+      "why": "Hot API/MCP plane must remain cold-start slim and decouple vector typesetting/PDF/CBZ packaging via async queue."
+    },
+    {
+      "from": "media-render-workers",
+      "to": "typesetting-export-worker",
+      "why": "Worker planes are independent queue consumers and must not couple laterally."
+    },
+    {
+      "from": "typesetting-export-worker",
+      "to": "media-render-workers",
+      "why": "Worker planes are independent queue consumers and must not couple laterally."
+    },
+    {
+      "from": "domain",
+      "to": "infrastructure",
+      "why": "Pure Alien (--caps none) domain state machines must never depend on worker adapters or I/O."
+    },
+    {
+      "from": "domain",
+      "to": "presentation",
+      "why": "Pure Alien (--caps none) domain state machines must never depend on HTTP/MCP transports."
+    },
+    {
+      "from": "foundation",
+      "to": "domain",
+      "why": "Foundation Alien modules (ucg_ip_graph, governance_gates) must stay zero-internal-dependency leaves."
+    },
+    {
+      "from": "foundation",
+      "to": "infrastructure",
+      "why": "Foundation Alien modules must never import outer worker shells."
+    },
+    {
+      "from": "foundation",
+      "to": "presentation",
+      "why": "Foundation Alien modules must never import HTTP/MCP gateway shells."
+    }
+  ],
+  "budgets": {
+    "no_cycles": true,
+    "max_fan_in": 5,
+    "max_component_entities": 20,
+    "min_turbomq": 0.65,
+    "max_new_smells": 0,
+    "min_coverage": 1.0
+  }
+}

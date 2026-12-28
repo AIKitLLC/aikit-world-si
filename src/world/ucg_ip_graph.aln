@@ -1,0 +1,156 @@
+;;; src/world/ucg_ip_graph.aln -- L2 Universal Content Graph (ucg://), Stage-1 Character Bible IP core,
+;;; and Git-Everywhere + FastCDC R2 Content-Addressed Storage manifests.
+;;; Strictly --caps none --strict-types (zero external I/O, zero FFI).
+
+(module world.ucg_ip_graph
+  (export UcgUri make-ucguri
+          ucguri-project ucguri-domain ucguri-node ucguri-anchor
+          CharacterBibleEntry make-characterbibleentry
+          characterbibleentry-uri characterbibleentry-character-id
+          characterbibleentry-display-name characterbibleentry-primary-hex
+          characterbibleentry-outfit-tag characterbibleentry-voice-anchor
+          CasChunkRef make-caschunkref
+          caschunkref-offset caschunkref-length caschunkref-digest-hex
+          FastCdcManifest make-fastcdcmanifest
+          fastcdcmanifest-target-uri fastcdcmanifest-media-mime fastcdcmanifest-chunks
+          valid-domain-slug-p valid-hex-color-p
+          parse-ucg-uri canonical-ucg-string
+          build-character-bible build-cas-chunk build-fastcdc-manifest manifest-total-bytes)
+
+  (import result :as res)
+
+  ;; Canonical ucg://<project>/<domain>/<node>#<anchor> address across all 7 UCG domains.
+  (struct UcgUri
+    (project str)
+    (domain str)
+    (node str)
+    (anchor str))
+
+  ;; Sovereign creator-owned Stage-1 Character & World Bible record (adapter-agnostic IP core).
+  (struct CharacterBibleEntry
+    (uri UcgUri)
+    (character-id str)
+    (display-name str)
+    (primary-hex str)
+    (outfit-tag str)
+    (voice-anchor str))
+
+  ;; Single FastCDC Content-Defined Chunk pointer stored in R2 Content-Addressed Storage.
+  (struct CasChunkRef
+    (offset i64)
+    (length i64)
+    (digest-hex str))
+
+  ;; Lightweight Git-tracked manifest pairing a canonical UCG anchor with FastCDC binary chunks.
+  (struct FastCdcManifest
+    (target-uri UcgUri)
+    (media-mime str)
+    (chunks (pvec CasChunkRef)))
+
+  ;; Checks whether an ASCII byte belongs to hexadecimal [0-9A-Fa-f].
+  (def- hex-byte-p ((b i64)) -> bool
+    (or (and (fx>= b 48) (fx<= b 57))
+        (and (fx>= b 65) (fx<= b 70))
+        (and (fx>= b 97) (fx<= b 102))))
+
+  ;; Recursive O(1)-stack loop verifying all 6 hex nibbles after '#'.
+  (def- hex6-loop ((raw str) (idx i64)) -> bool
+    (cond
+      ((fx>= idx 7) t)
+      ((hex-byte-p (byte raw idx)) (hex6-loop raw (fx+ idx 1)))
+      (t nil)))
+
+  ;; Finds the first index of ASCII byte target in s starting at idx, or -1.
+  (def- find-byte-loop ((s str) (target i64) (idx i64) (n i64)) -> i64
+    (cond
+      ((fx>= idx n) -1)
+      ((fx= (byte s idx) target) idx)
+      (t (find-byte-loop s target (fx+ idx 1) n))))
+
+  ;; Validates a #RRGGBB color swatch for Stage-1 Character Bible consistency.
+  (def valid-hex-color-p ((raw str)) -> bool
+    (and (fx= (len raw) 7)
+         (fx= (byte raw 0) 35)
+         (hex6-loop raw 1)))
+
+  ;; Checks membership in the 7 open-standard UCG content domains.
+  (def valid-domain-slug-p ((slug str)) -> bool
+    (or (equal slug "code")
+        (equal slug "fiction")
+        (equal slug "comic")
+        (equal slug "screenplay")
+        (equal slug "music")
+        (equal slug "video")
+        (equal slug "game")))
+
+  ;; Single-pass O(|uri|) parser for ucg://<project>/<domain>/<node>#<anchor> with zero regex.
+  (def parse-ucg-uri ((raw str)) -> (res/Result UcgUri str)
+    (if (or (fx< (len raw) 10) (not (equal (sub raw 0 6) "ucg://")))
+      (res/Err "URI must start with ucg://")
+      (let* ((body (sub raw 6 (len raw)))
+             (blen (len body))
+             (hash-pos (find-byte-loop body 35 0 blen)))
+        (if (fx<= hash-pos 0)
+          (res/Err "URI missing #anchor segment")
+          (let* ((path-part (sub body 0 hash-pos))
+                 (anchor-part (sub body (fx+ hash-pos 1) blen))
+                 (s1 (find-byte-loop path-part 47 0 (len path-part))))
+            (if (or (fx<= s1 0) (fx= (len anchor-part) 0))
+              (res/Err "URI missing project or anchor")
+              (let* ((project (sub path-part 0 s1))
+                     (rem1 (sub path-part (fx+ s1 1) (len path-part)))
+                     (s2 (find-byte-loop rem1 47 0 (len rem1))))
+                (if (fx<= s2 0)
+                  (res/Err "URI missing domain/node separator")
+                  (let* ((domain (sub rem1 0 s2))
+                         (node (sub rem1 (fx+ s2 1) (len rem1))))
+                    (cond
+                      ((fx= (len node) 0) (res/Err "URI node segment must be non-empty"))
+                      ((not (valid-domain-slug-p domain)) (res/Err "Unsupported UCG content domain"))
+                      (t (res/Ok (make-ucguri project domain node anchor-part)))))))))))))
+
+  ;; Formats a validated UcgUri back into its canonical ucg:// string representation.
+  (def canonical-ucg-string ((u UcgUri)) -> str
+    (cat "ucg://" (ucguri-project u) "/" (ucguri-domain u) "/" (ucguri-node u) "#" (ucguri-anchor u)))
+
+  ;; Constructs a validated model-agnostic CharacterBibleEntry for Stage 1.
+  (def build-character-bible ((raw-uri str) (char-id str) (name str)
+                              (hex-color str) (outfit str) (voice str))
+    -> (res/Result CharacterBibleEntry str)
+    (match (parse-ucg-uri raw-uri)
+      ((res/Err e) (res/Err e))
+      ((res/Ok u)
+       (cond
+         ((or (fx= (len char-id) 0) (fx= (len name) 0) (fx= (len voice) 0))
+          (res/Err "Character Bible fields must be non-empty"))
+         ((not (valid-hex-color-p hex-color))
+          (res/Err "Character palette primary color must be #RRGGBB"))
+         (t (res/Ok (make-characterbibleentry u char-id name hex-color outfit voice)))))))
+
+  ;; Constructs a checked FastCDC chunk reference enforcing positive byte length.
+  (def build-cas-chunk ((offset i64) (length i64) (digest str)) -> (res/Result CasChunkRef str)
+    (if (or (fx< offset 0) (fx<= length 0) (fx= (len digest) 0))
+      (res/Err "Invalid FastCDC chunk bounds or empty digest")
+      (res/Ok (make-caschunkref offset length digest))))
+
+  ;; Constructs a checked Git-Everywhere FastCDC manifest with at least one chunk.
+  (def build-fastcdc-manifest ((raw-uri str) (mime str) (chunks (pvec CasChunkRef)))
+    -> (res/Result FastCdcManifest str)
+    (match (parse-ucg-uri raw-uri)
+      ((res/Err e) (res/Err e))
+      ((res/Ok u)
+       (if (or (fx= (len mime) 0) (fx<= (pvec-len chunks) 0))
+         (res/Err "FastCDC manifest requires non-empty MIME and chunks")
+         (res/Ok (make-fastcdcmanifest u mime chunks))))))
+
+  ;; Accumulates byte lengths across all FastCDC chunks in O(N) tail-recursive steps.
+  (def- sum-chunks-loop ((chunks (pvec CasChunkRef)) (idx i64) (n i64) (acc i64)) -> i64
+    (if (fx>= idx n)
+      acc
+      (sum-chunks-loop chunks (fx+ idx 1) n
+                       (fx+ acc (caschunkref-length (pvec-ref chunks idx))))))
+
+  ;; Computes total logical asset size represented by a FastCDC CAS manifest.
+  (def manifest-total-bytes ((m FastCdcManifest)) -> i64
+    (let ((cs (fastcdcmanifest-chunks m)))
+      (sum-chunks-loop cs 0 (pvec-len cs) 0))))

@@ -1,0 +1,204 @@
+;;; src/world_cli.aln -- Zero-Orphan Pure-Alien Native CLI & Contract Test Suite
+;;; for AIKit-WORLD SI & 7-Stage Async Multi-Option Comic Studio.
+
+(import result :as res)
+(import world.ucg_ip_graph :as ucg)
+(import world.governance_gates :as gov)
+(import world.dag_state_core :as dag)
+(import world.attribution_evals :as ev)
+(import world.comic_pipeline :as pipe)
+(import world.media_render_workers :as media)
+(import world.typesetting_export_worker :as typo)
+(import world.hot_api_mcp_plane :as mcp)
+
+;; Accumulates (passed . failed) test counters and prints failures immediately.
+(def- check ((label str) (ok bool) (pf (pair i64 i64))) -> (pair i64 i64) !io
+  (if ok
+    (cons (fx+ (car pf) 1) (cdr pf))
+    (progn
+      (print (cat "[FAIL] " label))
+      (cons (car pf) (fx+ (cdr pf) 1)))))
+
+;; Repeats a single character n times to construct deterministic 64-hex SHA-256 fixtures.
+(def- repeat-char ((ch str) (n i64) (acc str)) -> str
+  (if (fx<= n 0) acc (repeat-char ch (fx- n 1) (cat acc ch))))
+
+;; Tests L2 ucg_ip_graph (ucg:// O(|uri|) parser, Character Bible, FastCDC CAS manifests).
+(def- test-ucg-ip-graph ((pf (pair i64 i64))) -> (pair i64 i64) !io
+  (let* ((u-ok (ucg/parse-ucg-uri "ucg://cyber-lotus/comic/ep01-p04#bubble-2"))
+         (pf1 (match u-ok
+                ((res/Ok u)
+                 (check "ucg-roundtrip"
+                        (equal (ucg/canonical-ucg-string u) "ucg://cyber-lotus/comic/ep01-p04#bubble-2")
+                        pf))
+                ((res/Err _) (check "ucg-parse-ok" nil pf))))
+         (pf2 (check "ucg-reject-scheme" (res/err-p (ucg/parse-ucg-uri "https://bad")) pf1))
+         (pf3 (check "ucg-reject-domain" (res/err-p (ucg/parse-ucg-uri "ucg://p/unknown/n#a")) pf2))
+         (bible (ucg/build-character-bible "ucg://cyber-lotus/comic/bible#linh"
+                                           "char-linh" "Linh" "#0F766E" "pilot-jacket" "calm"))
+         (pf4 (check "character-bible-valid" (res/ok-p bible) pf3))
+         (pf5 (check "character-bible-bad-hex"
+                     (res/err-p (ucg/build-character-bible "ucg://cyber-lotus/comic/bible#linh"
+                                                           "char-linh" "Linh" "0F766E" "coat" "calm"))
+                     pf4)))
+    (match (ucg/build-cas-chunk 0 65536 "sha256:chunk1")
+      ((res/Err _) (check "fastcdc-chunk" nil pf5))
+      ((res/Ok c1)
+       (match (ucg/build-cas-chunk 65536 32768 "sha256:chunk2")
+         ((res/Err _) (check "fastcdc-chunk2" nil pf5))
+         ((res/Ok c2)
+          (match (ucg/build-fastcdc-manifest "ucg://cyber-lotus/comic/ep01#layers"
+                                             "image/svg+xml"
+                                             (pvec-push (pvec-push (pvec-empty) c1) c2))
+            ((res/Err _) (check "fastcdc-manifest" nil pf5))
+            ((res/Ok mf)
+             (check "fastcdc-total-bytes" (fx= (ucg/manifest-total-bytes mf) 98304) pf5)))))))))
+
+;; Tests L0 governance_gates (Passkey RBAC, Reverse-Gas Cycles, Owner & Plugin Hard Gates).
+(def- test-governance-gates ((pf (pair i64 i64))) -> (pair i64 i64) !io
+  (let* ((gk0 (gov/new-gatekeeper 1000 nil))
+         (pf1 (check "owner-gate-blocks-unapproved-publish"
+                     (res/err-p (gov/authorize-public-release gk0 "m1" "aikit" "maintainer"))
+                     pf))
+         (gk1 (gov/new-gatekeeper 1000 t))
+         (pf2 (check "owner-gate-allows-signed-publish"
+                     (res/ok-p (gov/authorize-public-release gk1 "m1" "aikit" "maintainer"))
+                     pf1))
+         (pf3 (match (gov/authorize-draft-with-cycles gk1 "c1" "aikit" "creator" 400)
+                ((res/Err _) (check "cycles-reserve" nil pf2))
+                ((res/Ok gk2)
+                 (check "cycles-remaining-600"
+                        (fx= (gov/reversegasbudget-remaining (gov/governancegatekeeper-budget gk2)) 600)
+                        pf2))))
+         (pol0 (gov/strict-default-policy nil))
+         (pf4 (check "plugin-audit-blocks-unverified"
+                     (res/err-p (gov/authorize-plugin-sandbox pol0 "c1" "aikit" "creator"))
+                     pf3))
+         (pol1 (gov/make-hardgatepolicy nil t t nil)))
+    (check "plugin-audit-allows-verified"
+           (res/ok-p (gov/authorize-plugin-sandbox pol1 "c1" "aikit" "creator"))
+           pf4)))
+
+;; Tests dag_state_core (O(1) non-destructive Multi-Option switch, upstream_changed, idempotency).
+(def- test-dag-state-core ((pf (pair i64 i64))) -> (pair i64 i64) !io
+  (match (dag/new-episode-dag "lotus" "ep01")
+    ((res/Err _) (check "dag-init" nil pf))
+    ((res/Ok d0)
+     (match (dag/build-option-candidate "arc-A" "ucg://lotus/comic/ep01#arc" "bible-v1" "Arc A" 9200 t "cidA")
+       ((res/Err _) (check "cand-A" nil pf))
+       ((res/Ok cA)
+        (match (dag/build-option-candidate "arc-B" "ucg://lotus/comic/ep01#arc" "bible-v1" "Arc B" 9450 t "cidB")
+          ((res/Err _) (check "cand-B" nil pf))
+          ((res/Ok cB)
+           (match (dag/build-option-candidate "scr-1" "ucg://lotus/comic/ep01#script" "arc-A" "Script 1" 9100 t "cidS")
+             ((res/Err _) (check "cand-S" nil pf))
+             ((res/Ok cS)
+              (match (dag/attach-stage-option d0 2 cA t)
+                ((res/Err _) (check "attach-A" nil pf))
+                ((res/Ok d1)
+                 (match (dag/attach-stage-option d1 2 cB nil)
+                   ((res/Err _) (check "attach-B" nil pf))
+                   ((res/Ok d2)
+                    (match (dag/attach-stage-option d2 3 cS t)
+                      ((res/Err _) (check "attach-S" nil pf))
+                      ((res/Ok d3)
+                       (match (dag/select-step-option d3 2 "arc-B")
+                         ((res/Err _) (check "switch-B" nil pf))
+                         ((res/Ok sw)
+                          (let* ((d4 (dag/switchoutcome-dag sw))
+                                 (imp (dag/switchoutcome-impacted-steps sw))
+                                 (st2 (dag/stage-at d4 2))
+                                 (st3 (dag/stage-at d4 3))
+                                 (pf1 (check "non-destructive-siblings-kept"
+                                             (fx= (pvec-len (dag/stagenode-options st2)) 2) pf))
+                                 (pf2 (check "downstream-marked-upstream-changed"
+                                             (and (fx= (pvec-len imp) 1)
+                                                  (equal (dag/stagenode-status st3) "upstream_changed")
+                                                  (equal (dag/stagenode-upstream-snapshot st3) "arc-A"))
+                                             pf1)))
+                            (match (dag/enqueue-step-job d4 5 "job-ep01-p04")
+                              ((res/Err _) (check "idempotent-first-enqueue" nil pf2))
+                              ((res/Ok d5)
+                               (check "idempotent-duplicate-rejected"
+                                      (res/err-p (dag/enqueue-step-job d5 5 "job-ep01-p04"))
+                                      pf2)))))))))))))))))))))
+
+;; Tests attribution_evals, media_render_workers, typesetting_export_worker, comic_pipeline, and hot_api_mcp_plane.
+(def- test-workers-evals-and-mcp ((pf (pair i64 i64))) -> (pair i64 i64) !io
+  (let* ((shaA (repeat-char "a" 64 ""))
+         (shaB (repeat-char "b" 64 ""))
+         (shaC (repeat-char "c" 64 ""))
+         (pool (media/default-media-worker-pool))
+         (fleet-cold (media/make-fleetavailabilitysnapshot nil nil t t))
+         (pf1 (check "org-private-never-leaks-to-external"
+                     (res/err-p (media/select-compute-tier "org_private" fleet-cold))
+                     pf))
+         (pf2 (check "spot-check-catches-tampered-digest"
+                     (res/err-p (media/verify-spot-check pool 10 "sha256:bad" "sha256:good"))
+                     pf1))
+         (layer (media/make-panellayerentry "character_foreground" "cid-layer-char"))
+         (asset (media/make-layeredpanelasset 4 "nano-banana-3-layered" "tier1_warm_local_mlx_cuda"
+                                              (pvec-push (pvec-empty) layer) 9420))
+         (fin (media/finalize-layered-panel-option "opt-p4-A" "ucg://lotus/comic/ep01-p04#layers"
+                                                   "layout-A" "agent-synth" shaA shaB shaC
+                                                   "abcdef0123456789abcdef0123456789" asset))
+         (pf3 (check "media-worker-finalizes-layered-panel" (res/ok-p fin) pf2))
+         (b2 (typo/make-vectorspeechbubble "b2" "vi-VN" "shout" "Chay mau!" "M10 10 L50 50 Z" 2))
+         (b1 (typo/make-vectorspeechbubble "b1" "vi-VN" "ellipse" "Tin hieu L3 da khoa." "M0 0 L20 20 Z" 1))
+         (ty-res (typo/compile-locale-typesetting "type-vi-A" "ucg://lotus/comic/ep01-p04#bubbles"
+                                                  "opt-p4-A" "vi-VN"
+                                                  (pvec-push (pvec-push (pvec-empty) b2) b1)
+                                                  "cid-bubbles-vi"))
+         (pf4 (match ty-res
+                ((res/Err _) (check "typesetting-sort" nil pf3))
+                ((res/Ok pair-out)
+                 (check "typesetting-reading-order-sorted"
+                        (equal (typo/vectorspeechbubble-bubble-id (pvec-ref (car pair-out) 0)) "b1")
+                        pf3))))
+         (pkg (typo/package-distribution-bundle "pub-cbz-vi" "ucg://lotus/comic/ep01#release"
+                                                "type-vi-A" "cbz" "vi-VN" 131072 "sha256:cbz1"))
+         (pf5 (check "export-cbz-bundle-ok" (res/ok-p pkg) pf4))
+         (led0 (ev/new-anti-farming-ledger))
+         (pf6 (check "anti-farming-blocks-low-consistency"
+                     (res/err-p (ev/settle-release-scores led0 "rel-bad" "merkle0"
+                                                          7900 9000 9000 9000 (pvec-empty)))
+                     pf5))
+         (gw (mcp/new-hot-mcp-gateway))
+         (pf7 (check "mcp-2026-07-28-stateless-card"
+                     (and (mcp/mcpservercard-stateless (mcp/hotmcpgateway-server-card gw))
+                          (equal (mcp/mcpservercard-primary-version (mcp/hotmcpgateway-server-card gw))
+                             "2026-07-28"))
+                     pf6))
+         (pf8 (match (mcp/negotiate-protocol-version "1999-01-01")
+                ((res/Ok _) (check "mcp-32022-reject" nil pf7))
+                ((res/Err e) (check "mcp-32022-error-code" (fx= (mcp/mcpprotocolerror-code e) -32022) pf7))))
+         (pf9 (check "mcp-agul-surface-lookup"
+                     (res/some-p (mcp/find-surface-for-operation gw "selectStageOptionBranch"))
+                     pf8)))
+    (match (pipe/new-comic-orchestrator "lotus" "ep01" 2000 t)
+      ((res/Err _) (check "orchestrator-init" nil pf9))
+      ((res/Ok orch0)
+       (let ((req (mcp/make-mcpstatelessrequest "2026-07-28" "creator-1" "aikit" "creator")))
+         (match (mcp/dispatch-stage-enqueue gw req orch0 "intent-1" 2
+                                            "ucg://lotus/comic/ep01#arc" "3-act cyber-noir" 500)
+           ((res/Err _) (check "mcp-dispatch-enqueue" nil pf9))
+           ((res/Ok out)
+            (let ((resp (cdr out)))
+              (check "mcp-dispatch-remaining-cycles-1500"
+                     (and (equal (mcp/mcpgatewayresponse-protocol-header resp) "2026-07-28")
+                          (fx= (mcp/mcpgatewayresponse-remaining-cycles resp) 1500))
+                     pf9)))))))))
+
+;; Runs the complete zero-orphan Pure-Alien verification suite across all 8 modules.
+(def main () -> i64 !io
+  (let* ((pf0 (cons 0 0))
+         (pf1 (test-ucg-ip-graph pf0))
+         (pf2 (test-governance-gates pf1))
+         (pf3 (test-dag-state-core pf2))
+         (pf4 (test-workers-evals-and-mcp pf3))
+         (passed (car pf4))
+         (failed (cdr pf4)))
+    (print (cat "[ALIEN-TEST] AIKit-WORLD SI 8-module suite: "
+                (number-to-string passed) " passed, "
+                (number-to-string failed) " failed"))
+    (if (fx= failed 0) 0 1)))

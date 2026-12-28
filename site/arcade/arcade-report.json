@@ -1,0 +1,2423 @@
+{
+  "graph": {
+    "num_entities": 116,
+    "num_edges": 204,
+    "class_count": 37,
+    "function_count": 79,
+    "method_count": 0,
+    "entity_kind_counts": {
+      "class": 37,
+      "function": 79
+    },
+    "entities": {
+      "world.attribution_evals.AlgorithmDigest": {
+        "name": "AlgorithmDigest",
+        "package": "world.attribution_evals",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/attribution_evals.aln"
+      },
+      "world.attribution_evals.CalcReceiptV2": {
+        "name": "CalcReceiptV2",
+        "package": "world.attribution_evals",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/attribution_evals.aln"
+      },
+      "world.attribution_evals.ContinuityScorecard": {
+        "name": "ContinuityScorecard",
+        "package": "world.attribution_evals",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/attribution_evals.aln"
+      },
+      "world.attribution_evals.OodaEvalGate": {
+        "name": "OodaEvalGate",
+        "package": "world.attribution_evals",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/attribution_evals.aln"
+      },
+      "world.attribution_evals.PublishedReleaseRecord": {
+        "name": "PublishedReleaseRecord",
+        "package": "world.attribution_evals",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/attribution_evals.aln"
+      },
+      "world.attribution_evals.AntiFarmingLedger": {
+        "name": "AntiFarmingLedger",
+        "package": "world.attribution_evals",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/attribution_evals.aln"
+      },
+      "world.attribution_evals.hex-char-p": {
+        "name": "hex-char-p",
+        "package": "world.attribution_evals",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/attribution_evals.aln"
+      },
+      "world.attribution_evals.all-hex-loop": {
+        "name": "all-hex-loop",
+        "package": "world.attribution_evals",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/attribution_evals.aln"
+      },
+      "world.attribution_evals.sha256-digest": {
+        "name": "sha256-digest",
+        "package": "world.attribution_evals",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/attribution_evals.aln"
+      },
+      "world.attribution_evals.mint-verified-receipt": {
+        "name": "mint-verified-receipt",
+        "package": "world.attribution_evals",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/attribution_evals.aln"
+      },
+      "world.attribution_evals.weighted-ooda-bps": {
+        "name": "weighted-ooda-bps",
+        "package": "world.attribution_evals",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/attribution_evals.aln"
+      },
+      "world.attribution_evals.default-comic-ooda-gate": {
+        "name": "default-comic-ooda-gate",
+        "package": "world.attribution_evals",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/attribution_evals.aln"
+      },
+      "world.attribution_evals.new-anti-farming-ledger": {
+        "name": "new-anti-farming-ledger",
+        "package": "world.attribution_evals",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/attribution_evals.aln"
+      },
+      "world.attribution_evals.settle-release-scores": {
+        "name": "settle-release-scores",
+        "package": "world.attribution_evals",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/attribution_evals.aln"
+      },
+      "world.attribution_evals.sum-release-receipts": {
+        "name": "sum-release-receipts",
+        "package": "world.attribution_evals",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/attribution_evals.aln"
+      },
+      "world.attribution_evals.sum-ledger-loop": {
+        "name": "sum-ledger-loop",
+        "package": "world.attribution_evals",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/attribution_evals.aln"
+      },
+      "world.attribution_evals.actor-royalty-share-bps": {
+        "name": "actor-royalty-share-bps",
+        "package": "world.attribution_evals",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/attribution_evals.aln"
+      },
+      "world.comic_pipeline.IntentPacket": {
+        "name": "IntentPacket",
+        "package": "world.comic_pipeline",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/comic_pipeline.aln"
+      },
+      "world.comic_pipeline.AsyncStageLease": {
+        "name": "AsyncStageLease",
+        "package": "world.comic_pipeline",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/comic_pipeline.aln"
+      },
+      "world.comic_pipeline.SurgicalSuggestionRequest": {
+        "name": "SurgicalSuggestionRequest",
+        "package": "world.comic_pipeline",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/comic_pipeline.aln"
+      },
+      "world.comic_pipeline.PipelineAuditEntry": {
+        "name": "PipelineAuditEntry",
+        "package": "world.comic_pipeline",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/comic_pipeline.aln"
+      },
+      "world.comic_pipeline.ComicStudioOrchestrator": {
+        "name": "ComicStudioOrchestrator",
+        "package": "world.comic_pipeline",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/comic_pipeline.aln"
+      },
+      "world.comic_pipeline.validate-intent": {
+        "name": "validate-intent",
+        "package": "world.comic_pipeline",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_pipeline.aln"
+      },
+      "world.comic_pipeline.new-comic-orchestrator": {
+        "name": "new-comic-orchestrator",
+        "package": "world.comic_pipeline",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_pipeline.aln"
+      },
+      "world.comic_pipeline.append-audit": {
+        "name": "append-audit",
+        "package": "world.comic_pipeline",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_pipeline.aln"
+      },
+      "world.comic_pipeline.orchestrator-audit-count": {
+        "name": "orchestrator-audit-count",
+        "package": "world.comic_pipeline",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_pipeline.aln"
+      },
+      "world.comic_pipeline.submit-stage-intent": {
+        "name": "submit-stage-intent",
+        "package": "world.comic_pipeline",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_pipeline.aln"
+      },
+      "world.comic_pipeline.submit-surgical-suggestion": {
+        "name": "submit-surgical-suggestion",
+        "package": "world.comic_pipeline",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_pipeline.aln"
+      },
+      "world.comic_pipeline.switch-branch-option": {
+        "name": "switch-branch-option",
+        "package": "world.comic_pipeline",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_pipeline.aln"
+      },
+      "world.comic_pipeline.publish-verified-release": {
+        "name": "publish-verified-release",
+        "package": "world.comic_pipeline",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_pipeline.aln"
+      },
+      "world.dag_state_core.OptionCandidate": {
+        "name": "OptionCandidate",
+        "package": "world.dag_state_core",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/dag_state_core.aln"
+      },
+      "world.dag_state_core.StageNode": {
+        "name": "StageNode",
+        "package": "world.dag_state_core",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/dag_state_core.aln"
+      },
+      "world.dag_state_core.EpisodeOptionDag": {
+        "name": "EpisodeOptionDag",
+        "package": "world.dag_state_core",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/dag_state_core.aln"
+      },
+      "world.dag_state_core.SwitchOutcome": {
+        "name": "SwitchOutcome",
+        "package": "world.dag_state_core",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/dag_state_core.aln"
+      },
+      "world.dag_state_core.build-option-candidate": {
+        "name": "build-option-candidate",
+        "package": "world.dag_state_core",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/dag_state_core.aln"
+      },
+      "world.dag_state_core.init-stages-loop": {
+        "name": "init-stages-loop",
+        "package": "world.dag_state_core",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/dag_state_core.aln"
+      },
+      "world.dag_state_core.new-episode-dag": {
+        "name": "new-episode-dag",
+        "package": "world.dag_state_core",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/dag_state_core.aln"
+      },
+      "world.dag_state_core.stage-at": {
+        "name": "stage-at",
+        "package": "world.dag_state_core",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/dag_state_core.aln"
+      },
+      "world.dag_state_core.has-str-loop": {
+        "name": "has-str-loop",
+        "package": "world.dag_state_core",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/dag_state_core.aln"
+      },
+      "world.dag_state_core.has-opt-loop": {
+        "name": "has-opt-loop",
+        "package": "world.dag_state_core",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/dag_state_core.aln"
+      },
+      "world.dag_state_core.replace-stage-loop": {
+        "name": "replace-stage-loop",
+        "package": "world.dag_state_core",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/dag_state_core.aln"
+      },
+      "world.dag_state_core.enqueue-step-job": {
+        "name": "enqueue-step-job",
+        "package": "world.dag_state_core",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/dag_state_core.aln"
+      },
+      "world.dag_state_core.attach-stage-option": {
+        "name": "attach-stage-option",
+        "package": "world.dag_state_core",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/dag_state_core.aln"
+      },
+      "world.dag_state_core.propagate-stale-loop": {
+        "name": "propagate-stale-loop",
+        "package": "world.dag_state_core",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/dag_state_core.aln"
+      },
+      "world.dag_state_core.select-step-option": {
+        "name": "select-step-option",
+        "package": "world.dag_state_core",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/dag_state_core.aln"
+      },
+      "world.dag_state_core.reconcile-downstream-stage": {
+        "name": "reconcile-downstream-stage",
+        "package": "world.dag_state_core",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/dag_state_core.aln"
+      },
+      "world.dag_state_core.ready-loop": {
+        "name": "ready-loop",
+        "package": "world.dag_state_core",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/dag_state_core.aln"
+      },
+      "world.dag_state_core.all-stages-ready-p": {
+        "name": "all-stages-ready-p",
+        "package": "world.dag_state_core",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/dag_state_core.aln"
+      },
+      "world.governance_gates.PasskeyPrincipal": {
+        "name": "PasskeyPrincipal",
+        "package": "world.governance_gates",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/governance_gates.aln"
+      },
+      "world.governance_gates.ReverseGasBudget": {
+        "name": "ReverseGasBudget",
+        "package": "world.governance_gates",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/governance_gates.aln"
+      },
+      "world.governance_gates.HardGatePolicy": {
+        "name": "HardGatePolicy",
+        "package": "world.governance_gates",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/governance_gates.aln"
+      },
+      "world.governance_gates.GovernanceGatekeeper": {
+        "name": "GovernanceGatekeeper",
+        "package": "world.governance_gates",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/governance_gates.aln"
+      },
+      "world.governance_gates.role-rank-from-code": {
+        "name": "role-rank-from-code",
+        "package": "world.governance_gates",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/governance_gates.aln"
+      },
+      "world.governance_gates.parse-passkey-actor": {
+        "name": "parse-passkey-actor",
+        "package": "world.governance_gates",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/governance_gates.aln"
+      },
+      "world.governance_gates.strict-default-policy": {
+        "name": "strict-default-policy",
+        "package": "world.governance_gates",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/governance_gates.aln"
+      },
+      "world.governance_gates.new-gatekeeper": {
+        "name": "new-gatekeeper",
+        "package": "world.governance_gates",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/governance_gates.aln"
+      },
+      "world.governance_gates.reserve-cycles-conserved": {
+        "name": "reserve-cycles-conserved",
+        "package": "world.governance_gates",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/governance_gates.aln"
+      },
+      "world.governance_gates.debit-budget": {
+        "name": "debit-budget",
+        "package": "world.governance_gates",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/governance_gates.aln"
+      },
+      "world.governance_gates.authorize-draft-with-cycles": {
+        "name": "authorize-draft-with-cycles",
+        "package": "world.governance_gates",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/governance_gates.aln"
+      },
+      "world.governance_gates.authorize-public-release": {
+        "name": "authorize-public-release",
+        "package": "world.governance_gates",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/governance_gates.aln"
+      },
+      "world.governance_gates.authorize-plugin-sandbox": {
+        "name": "authorize-plugin-sandbox",
+        "package": "world.governance_gates",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/governance_gates.aln"
+      },
+      "world.hot_api_mcp_plane.McpServerCard": {
+        "name": "McpServerCard",
+        "package": "world.hot_api_mcp_plane",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/hot_api_mcp_plane.aln"
+      },
+      "world.hot_api_mcp_plane.McpToolEntry": {
+        "name": "McpToolEntry",
+        "package": "world.hot_api_mcp_plane",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/hot_api_mcp_plane.aln"
+      },
+      "world.hot_api_mcp_plane.A2UiSurfaceDescriptor": {
+        "name": "A2UiSurfaceDescriptor",
+        "package": "world.hot_api_mcp_plane",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/hot_api_mcp_plane.aln"
+      },
+      "world.hot_api_mcp_plane.McpStatelessRequest": {
+        "name": "McpStatelessRequest",
+        "package": "world.hot_api_mcp_plane",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/hot_api_mcp_plane.aln"
+      },
+      "world.hot_api_mcp_plane.McpGatewayResponse": {
+        "name": "McpGatewayResponse",
+        "package": "world.hot_api_mcp_plane",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/hot_api_mcp_plane.aln"
+      },
+      "world.hot_api_mcp_plane.McpProtocolError": {
+        "name": "McpProtocolError",
+        "package": "world.hot_api_mcp_plane",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/hot_api_mcp_plane.aln"
+      },
+      "world.hot_api_mcp_plane.HotMcpGateway": {
+        "name": "HotMcpGateway",
+        "package": "world.hot_api_mcp_plane",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/hot_api_mcp_plane.aln"
+      },
+      "world.hot_api_mcp_plane.canonical-server-card": {
+        "name": "canonical-server-card",
+        "package": "world.hot_api_mcp_plane",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/hot_api_mcp_plane.aln"
+      },
+      "world.hot_api_mcp_plane.default-tool-catalog": {
+        "name": "default-tool-catalog",
+        "package": "world.hot_api_mcp_plane",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/hot_api_mcp_plane.aln"
+      },
+      "world.hot_api_mcp_plane.default-a2ui-surfaces": {
+        "name": "default-a2ui-surfaces",
+        "package": "world.hot_api_mcp_plane",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/hot_api_mcp_plane.aln"
+      },
+      "world.hot_api_mcp_plane.new-hot-mcp-gateway": {
+        "name": "new-hot-mcp-gateway",
+        "package": "world.hot_api_mcp_plane",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/hot_api_mcp_plane.aln"
+      },
+      "world.hot_api_mcp_plane.negotiate-protocol-version": {
+        "name": "negotiate-protocol-version",
+        "package": "world.hot_api_mcp_plane",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/hot_api_mcp_plane.aln"
+      },
+      "world.hot_api_mcp_plane.substr-at-p": {
+        "name": "substr-at-p",
+        "package": "world.hot_api_mcp_plane",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/hot_api_mcp_plane.aln"
+      },
+      "world.hot_api_mcp_plane.str-contains-loop": {
+        "name": "str-contains-loop",
+        "package": "world.hot_api_mcp_plane",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/hot_api_mcp_plane.aln"
+      },
+      "world.hot_api_mcp_plane.filter-tools-loop": {
+        "name": "filter-tools-loop",
+        "package": "world.hot_api_mcp_plane",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/hot_api_mcp_plane.aln"
+      },
+      "world.hot_api_mcp_plane.discover-tools": {
+        "name": "discover-tools",
+        "package": "world.hot_api_mcp_plane",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/hot_api_mcp_plane.aln"
+      },
+      "world.hot_api_mcp_plane.surface-loop": {
+        "name": "surface-loop",
+        "package": "world.hot_api_mcp_plane",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/hot_api_mcp_plane.aln"
+      },
+      "world.hot_api_mcp_plane.find-surface-for-operation": {
+        "name": "find-surface-for-operation",
+        "package": "world.hot_api_mcp_plane",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/hot_api_mcp_plane.aln"
+      },
+      "world.hot_api_mcp_plane.dispatch-stage-enqueue": {
+        "name": "dispatch-stage-enqueue",
+        "package": "world.hot_api_mcp_plane",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/hot_api_mcp_plane.aln"
+      },
+      "world.media_render_workers.PanelLayerEntry": {
+        "name": "PanelLayerEntry",
+        "package": "world.media_render_workers",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/media_render_workers.aln"
+      },
+      "world.media_render_workers.LayeredPanelAsset": {
+        "name": "LayeredPanelAsset",
+        "package": "world.media_render_workers",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/media_render_workers.aln"
+      },
+      "world.media_render_workers.FleetAvailabilitySnapshot": {
+        "name": "FleetAvailabilitySnapshot",
+        "package": "world.media_render_workers",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/media_render_workers.aln"
+      },
+      "world.media_render_workers.MediaRenderWorkerPool": {
+        "name": "MediaRenderWorkerPool",
+        "package": "world.media_render_workers",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/media_render_workers.aln"
+      },
+      "world.media_render_workers.FinalizedPanelRender": {
+        "name": "FinalizedPanelRender",
+        "package": "world.media_render_workers",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/media_render_workers.aln"
+      },
+      "world.media_render_workers.valid-render-backend-p": {
+        "name": "valid-render-backend-p",
+        "package": "world.media_render_workers",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/media_render_workers.aln"
+      },
+      "world.media_render_workers.default-media-worker-pool": {
+        "name": "default-media-worker-pool",
+        "package": "world.media_render_workers",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/media_render_workers.aln"
+      },
+      "world.media_render_workers.validate-layered-asset": {
+        "name": "validate-layered-asset",
+        "package": "world.media_render_workers",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/media_render_workers.aln"
+      },
+      "world.media_render_workers.select-compute-tier": {
+        "name": "select-compute-tier",
+        "package": "world.media_render_workers",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/media_render_workers.aln"
+      },
+      "world.media_render_workers.verify-spot-check": {
+        "name": "verify-spot-check",
+        "package": "world.media_render_workers",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/media_render_workers.aln"
+      },
+      "world.media_render_workers.finalize-layered-panel-option": {
+        "name": "finalize-layered-panel-option",
+        "package": "world.media_render_workers",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/media_render_workers.aln"
+      },
+      "world.typesetting_export_worker.VectorSpeechBubble": {
+        "name": "VectorSpeechBubble",
+        "package": "world.typesetting_export_worker",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/typesetting_export_worker.aln"
+      },
+      "world.typesetting_export_worker.PackagedExportArtifact": {
+        "name": "PackagedExportArtifact",
+        "package": "world.typesetting_export_worker",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/typesetting_export_worker.aln"
+      },
+      "world.typesetting_export_worker.valid-locale-tag-p": {
+        "name": "valid-locale-tag-p",
+        "package": "world.typesetting_export_worker",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/typesetting_export_worker.aln"
+      },
+      "world.typesetting_export_worker.export-format-mime": {
+        "name": "export-format-mime",
+        "package": "world.typesetting_export_worker",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/typesetting_export_worker.aln"
+      },
+      "world.typesetting_export_worker.valid-bubble-p": {
+        "name": "valid-bubble-p",
+        "package": "world.typesetting_export_worker",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/typesetting_export_worker.aln"
+      },
+      "world.typesetting_export_worker.insert-bubble-sorted": {
+        "name": "insert-bubble-sorted",
+        "package": "world.typesetting_export_worker",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/typesetting_export_worker.aln"
+      },
+      "world.typesetting_export_worker.sort-bubbles-loop": {
+        "name": "sort-bubbles-loop",
+        "package": "world.typesetting_export_worker",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/typesetting_export_worker.aln"
+      },
+      "world.typesetting_export_worker.compile-locale-typesetting": {
+        "name": "compile-locale-typesetting",
+        "package": "world.typesetting_export_worker",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/typesetting_export_worker.aln"
+      },
+      "world.typesetting_export_worker.package-distribution-bundle": {
+        "name": "package-distribution-bundle",
+        "package": "world.typesetting_export_worker",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/typesetting_export_worker.aln"
+      },
+      "world.ucg_ip_graph.UcgUri": {
+        "name": "UcgUri",
+        "package": "world.ucg_ip_graph",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/ucg_ip_graph.aln"
+      },
+      "world.ucg_ip_graph.CharacterBibleEntry": {
+        "name": "CharacterBibleEntry",
+        "package": "world.ucg_ip_graph",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/ucg_ip_graph.aln"
+      },
+      "world.ucg_ip_graph.CasChunkRef": {
+        "name": "CasChunkRef",
+        "package": "world.ucg_ip_graph",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/ucg_ip_graph.aln"
+      },
+      "world.ucg_ip_graph.FastCdcManifest": {
+        "name": "FastCdcManifest",
+        "package": "world.ucg_ip_graph",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/ucg_ip_graph.aln"
+      },
+      "world.ucg_ip_graph.hex-byte-p": {
+        "name": "hex-byte-p",
+        "package": "world.ucg_ip_graph",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/ucg_ip_graph.aln"
+      },
+      "world.ucg_ip_graph.hex6-loop": {
+        "name": "hex6-loop",
+        "package": "world.ucg_ip_graph",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/ucg_ip_graph.aln"
+      },
+      "world.ucg_ip_graph.find-byte-loop": {
+        "name": "find-byte-loop",
+        "package": "world.ucg_ip_graph",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/ucg_ip_graph.aln"
+      },
+      "world.ucg_ip_graph.valid-hex-color-p": {
+        "name": "valid-hex-color-p",
+        "package": "world.ucg_ip_graph",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/ucg_ip_graph.aln"
+      },
+      "world.ucg_ip_graph.valid-domain-slug-p": {
+        "name": "valid-domain-slug-p",
+        "package": "world.ucg_ip_graph",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/ucg_ip_graph.aln"
+      },
+      "world.ucg_ip_graph.parse-ucg-uri": {
+        "name": "parse-ucg-uri",
+        "package": "world.ucg_ip_graph",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/ucg_ip_graph.aln"
+      },
+      "world.ucg_ip_graph.canonical-ucg-string": {
+        "name": "canonical-ucg-string",
+        "package": "world.ucg_ip_graph",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/ucg_ip_graph.aln"
+      },
+      "world.ucg_ip_graph.build-character-bible": {
+        "name": "build-character-bible",
+        "package": "world.ucg_ip_graph",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/ucg_ip_graph.aln"
+      },
+      "world.ucg_ip_graph.build-cas-chunk": {
+        "name": "build-cas-chunk",
+        "package": "world.ucg_ip_graph",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/ucg_ip_graph.aln"
+      },
+      "world.ucg_ip_graph.build-fastcdc-manifest": {
+        "name": "build-fastcdc-manifest",
+        "package": "world.ucg_ip_graph",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/ucg_ip_graph.aln"
+      },
+      "world.ucg_ip_graph.sum-chunks-loop": {
+        "name": "sum-chunks-loop",
+        "package": "world.ucg_ip_graph",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/ucg_ip_graph.aln"
+      },
+      "world.ucg_ip_graph.manifest-total-bytes": {
+        "name": "manifest-total-bytes",
+        "package": "world.ucg_ip_graph",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/ucg_ip_graph.aln"
+      }
+    },
+    "edges": [
+      {
+        "source": "world.attribution_evals.CalcReceiptV2",
+        "target": "world.attribution_evals.AlgorithmDigest",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.CalcReceiptV2",
+        "target": "world.ucg_ip_graph.UcgUri",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.PublishedReleaseRecord",
+        "target": "world.attribution_evals.CalcReceiptV2",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.AntiFarmingLedger",
+        "target": "world.attribution_evals.OodaEvalGate",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.AntiFarmingLedger",
+        "target": "world.attribution_evals.PublishedReleaseRecord",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.all-hex-loop",
+        "target": "world.attribution_evals.hex-char-p",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.sha256-digest",
+        "target": "world.attribution_evals.AlgorithmDigest",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.sha256-digest",
+        "target": "world.attribution_evals.all-hex-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.mint-verified-receipt",
+        "target": "world.attribution_evals.CalcReceiptV2",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.mint-verified-receipt",
+        "target": "world.attribution_evals.all-hex-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.mint-verified-receipt",
+        "target": "world.attribution_evals.sha256-digest",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.mint-verified-receipt",
+        "target": "world.ucg_ip_graph.parse-ucg-uri",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.weighted-ooda-bps",
+        "target": "world.attribution_evals.ContinuityScorecard",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.default-comic-ooda-gate",
+        "target": "world.attribution_evals.OodaEvalGate",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.new-anti-farming-ledger",
+        "target": "world.attribution_evals.AntiFarmingLedger",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.new-anti-farming-ledger",
+        "target": "world.attribution_evals.default-comic-ooda-gate",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.settle-release-scores",
+        "target": "world.attribution_evals.AntiFarmingLedger",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.settle-release-scores",
+        "target": "world.attribution_evals.CalcReceiptV2",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.settle-release-scores",
+        "target": "world.attribution_evals.ContinuityScorecard",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.settle-release-scores",
+        "target": "world.attribution_evals.PublishedReleaseRecord",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.settle-release-scores",
+        "target": "world.attribution_evals.OodaEvalGate",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.settle-release-scores",
+        "target": "world.attribution_evals.weighted-ooda-bps",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.sum-release-receipts",
+        "target": "world.attribution_evals.CalcReceiptV2",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.sum-ledger-loop",
+        "target": "world.attribution_evals.PublishedReleaseRecord",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.sum-ledger-loop",
+        "target": "world.attribution_evals.sum-release-receipts",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.actor-royalty-share-bps",
+        "target": "world.attribution_evals.AntiFarmingLedger",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.actor-royalty-share-bps",
+        "target": "world.attribution_evals.sum-ledger-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.ComicStudioOrchestrator",
+        "target": "world.comic_pipeline.PipelineAuditEntry",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.ComicStudioOrchestrator",
+        "target": "world.dag_state_core.EpisodeOptionDag",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.ComicStudioOrchestrator",
+        "target": "world.attribution_evals.AntiFarmingLedger",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.ComicStudioOrchestrator",
+        "target": "world.governance_gates.GovernanceGatekeeper",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.validate-intent",
+        "target": "world.comic_pipeline.IntentPacket",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.new-comic-orchestrator",
+        "target": "world.comic_pipeline.ComicStudioOrchestrator",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.new-comic-orchestrator",
+        "target": "world.dag_state_core.new-episode-dag",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.new-comic-orchestrator",
+        "target": "world.attribution_evals.new-anti-farming-ledger",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.new-comic-orchestrator",
+        "target": "world.governance_gates.new-gatekeeper",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.append-audit",
+        "target": "world.comic_pipeline.PipelineAuditEntry",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.orchestrator-audit-count",
+        "target": "world.comic_pipeline.ComicStudioOrchestrator",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.submit-stage-intent",
+        "target": "world.comic_pipeline.AsyncStageLease",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.submit-stage-intent",
+        "target": "world.comic_pipeline.ComicStudioOrchestrator",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.submit-stage-intent",
+        "target": "world.comic_pipeline.IntentPacket",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.submit-stage-intent",
+        "target": "world.comic_pipeline.append-audit",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.submit-stage-intent",
+        "target": "world.dag_state_core.enqueue-step-job",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.submit-stage-intent",
+        "target": "world.dag_state_core.EpisodeOptionDag",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.submit-stage-intent",
+        "target": "world.governance_gates.authorize-draft-with-cycles",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.submit-stage-intent",
+        "target": "world.governance_gates.GovernanceGatekeeper",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.submit-stage-intent",
+        "target": "world.governance_gates.ReverseGasBudget",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.submit-stage-intent",
+        "target": "world.comic_pipeline.validate-intent",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.submit-surgical-suggestion",
+        "target": "world.comic_pipeline.AsyncStageLease",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.submit-surgical-suggestion",
+        "target": "world.comic_pipeline.ComicStudioOrchestrator",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.submit-surgical-suggestion",
+        "target": "world.comic_pipeline.SurgicalSuggestionRequest",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.submit-surgical-suggestion",
+        "target": "world.comic_pipeline.IntentPacket",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.submit-surgical-suggestion",
+        "target": "world.comic_pipeline.submit-stage-intent",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.switch-branch-option",
+        "target": "world.comic_pipeline.ComicStudioOrchestrator",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.switch-branch-option",
+        "target": "world.comic_pipeline.append-audit",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.switch-branch-option",
+        "target": "world.dag_state_core.select-step-option",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.switch-branch-option",
+        "target": "world.dag_state_core.SwitchOutcome",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.switch-branch-option",
+        "target": "world.governance_gates.authorize-draft-with-cycles",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.publish-verified-release",
+        "target": "world.comic_pipeline.ComicStudioOrchestrator",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.publish-verified-release",
+        "target": "world.comic_pipeline.append-audit",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.publish-verified-release",
+        "target": "world.dag_state_core.all-stages-ready-p",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.publish-verified-release",
+        "target": "world.attribution_evals.settle-release-scores",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.publish-verified-release",
+        "target": "world.governance_gates.authorize-public-release",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.OptionCandidate",
+        "target": "world.ucg_ip_graph.UcgUri",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.StageNode",
+        "target": "world.dag_state_core.OptionCandidate",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.EpisodeOptionDag",
+        "target": "world.dag_state_core.StageNode",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.SwitchOutcome",
+        "target": "world.dag_state_core.EpisodeOptionDag",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.build-option-candidate",
+        "target": "world.dag_state_core.OptionCandidate",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.build-option-candidate",
+        "target": "world.ucg_ip_graph.parse-ucg-uri",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.init-stages-loop",
+        "target": "world.dag_state_core.StageNode",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.new-episode-dag",
+        "target": "world.dag_state_core.EpisodeOptionDag",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.new-episode-dag",
+        "target": "world.dag_state_core.init-stages-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.stage-at",
+        "target": "world.dag_state_core.EpisodeOptionDag",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.stage-at",
+        "target": "world.dag_state_core.StageNode",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.has-opt-loop",
+        "target": "world.dag_state_core.OptionCandidate",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.replace-stage-loop",
+        "target": "world.dag_state_core.StageNode",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.enqueue-step-job",
+        "target": "world.dag_state_core.EpisodeOptionDag",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.enqueue-step-job",
+        "target": "world.dag_state_core.has-str-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.enqueue-step-job",
+        "target": "world.dag_state_core.StageNode",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.enqueue-step-job",
+        "target": "world.dag_state_core.replace-stage-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.enqueue-step-job",
+        "target": "world.dag_state_core.stage-at",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.attach-stage-option",
+        "target": "world.dag_state_core.EpisodeOptionDag",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.attach-stage-option",
+        "target": "world.dag_state_core.OptionCandidate",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.attach-stage-option",
+        "target": "world.dag_state_core.has-opt-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.attach-stage-option",
+        "target": "world.dag_state_core.StageNode",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.attach-stage-option",
+        "target": "world.dag_state_core.replace-stage-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.attach-stage-option",
+        "target": "world.dag_state_core.stage-at",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.propagate-stale-loop",
+        "target": "world.dag_state_core.StageNode",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.select-step-option",
+        "target": "world.dag_state_core.EpisodeOptionDag",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.select-step-option",
+        "target": "world.dag_state_core.SwitchOutcome",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.select-step-option",
+        "target": "world.dag_state_core.has-opt-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.select-step-option",
+        "target": "world.dag_state_core.StageNode",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.select-step-option",
+        "target": "world.dag_state_core.propagate-stale-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.select-step-option",
+        "target": "world.dag_state_core.stage-at",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.reconcile-downstream-stage",
+        "target": "world.dag_state_core.EpisodeOptionDag",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.reconcile-downstream-stage",
+        "target": "world.dag_state_core.StageNode",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.reconcile-downstream-stage",
+        "target": "world.dag_state_core.replace-stage-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.reconcile-downstream-stage",
+        "target": "world.dag_state_core.stage-at",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.ready-loop",
+        "target": "world.dag_state_core.StageNode",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.all-stages-ready-p",
+        "target": "world.dag_state_core.EpisodeOptionDag",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.all-stages-ready-p",
+        "target": "world.dag_state_core.ready-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.GovernanceGatekeeper",
+        "target": "world.governance_gates.HardGatePolicy",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.GovernanceGatekeeper",
+        "target": "world.governance_gates.ReverseGasBudget",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.parse-passkey-actor",
+        "target": "world.governance_gates.PasskeyPrincipal",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.parse-passkey-actor",
+        "target": "world.governance_gates.role-rank-from-code",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.strict-default-policy",
+        "target": "world.governance_gates.HardGatePolicy",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.new-gatekeeper",
+        "target": "world.governance_gates.GovernanceGatekeeper",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.new-gatekeeper",
+        "target": "world.governance_gates.ReverseGasBudget",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.new-gatekeeper",
+        "target": "world.governance_gates.strict-default-policy",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.debit-budget",
+        "target": "world.governance_gates.ReverseGasBudget",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.authorize-draft-with-cycles",
+        "target": "world.governance_gates.GovernanceGatekeeper",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.authorize-draft-with-cycles",
+        "target": "world.governance_gates.debit-budget",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.authorize-draft-with-cycles",
+        "target": "world.governance_gates.HardGatePolicy",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.authorize-draft-with-cycles",
+        "target": "world.governance_gates.parse-passkey-actor",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.authorize-draft-with-cycles",
+        "target": "world.governance_gates.PasskeyPrincipal",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.authorize-public-release",
+        "target": "world.governance_gates.GovernanceGatekeeper",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.authorize-public-release",
+        "target": "world.governance_gates.HardGatePolicy",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.authorize-public-release",
+        "target": "world.governance_gates.parse-passkey-actor",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.authorize-public-release",
+        "target": "world.governance_gates.PasskeyPrincipal",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.authorize-plugin-sandbox",
+        "target": "world.governance_gates.HardGatePolicy",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.authorize-plugin-sandbox",
+        "target": "world.governance_gates.parse-passkey-actor",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.authorize-plugin-sandbox",
+        "target": "world.governance_gates.PasskeyPrincipal",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.HotMcpGateway",
+        "target": "world.hot_api_mcp_plane.A2UiSurfaceDescriptor",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.HotMcpGateway",
+        "target": "world.hot_api_mcp_plane.McpServerCard",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.HotMcpGateway",
+        "target": "world.hot_api_mcp_plane.McpToolEntry",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.canonical-server-card",
+        "target": "world.hot_api_mcp_plane.McpServerCard",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.default-tool-catalog",
+        "target": "world.hot_api_mcp_plane.McpToolEntry",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.default-a2ui-surfaces",
+        "target": "world.hot_api_mcp_plane.A2UiSurfaceDescriptor",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.new-hot-mcp-gateway",
+        "target": "world.hot_api_mcp_plane.HotMcpGateway",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.new-hot-mcp-gateway",
+        "target": "world.hot_api_mcp_plane.canonical-server-card",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.new-hot-mcp-gateway",
+        "target": "world.hot_api_mcp_plane.default-a2ui-surfaces",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.new-hot-mcp-gateway",
+        "target": "world.hot_api_mcp_plane.default-tool-catalog",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.negotiate-protocol-version",
+        "target": "world.hot_api_mcp_plane.McpProtocolError",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.str-contains-loop",
+        "target": "world.hot_api_mcp_plane.substr-at-p",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.filter-tools-loop",
+        "target": "world.hot_api_mcp_plane.McpToolEntry",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.filter-tools-loop",
+        "target": "world.hot_api_mcp_plane.str-contains-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.discover-tools",
+        "target": "world.hot_api_mcp_plane.HotMcpGateway",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.discover-tools",
+        "target": "world.hot_api_mcp_plane.McpToolEntry",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.discover-tools",
+        "target": "world.hot_api_mcp_plane.filter-tools-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.surface-loop",
+        "target": "world.hot_api_mcp_plane.A2UiSurfaceDescriptor",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.find-surface-for-operation",
+        "target": "world.hot_api_mcp_plane.A2UiSurfaceDescriptor",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.find-surface-for-operation",
+        "target": "world.hot_api_mcp_plane.HotMcpGateway",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.find-surface-for-operation",
+        "target": "world.hot_api_mcp_plane.surface-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.dispatch-stage-enqueue",
+        "target": "world.hot_api_mcp_plane.HotMcpGateway",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.dispatch-stage-enqueue",
+        "target": "world.hot_api_mcp_plane.McpGatewayResponse",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.dispatch-stage-enqueue",
+        "target": "world.hot_api_mcp_plane.McpProtocolError",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.dispatch-stage-enqueue",
+        "target": "world.hot_api_mcp_plane.McpStatelessRequest",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.dispatch-stage-enqueue",
+        "target": "world.hot_api_mcp_plane.negotiate-protocol-version",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.dispatch-stage-enqueue",
+        "target": "world.comic_pipeline.ComicStudioOrchestrator",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.dispatch-stage-enqueue",
+        "target": "world.comic_pipeline.AsyncStageLease",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.dispatch-stage-enqueue",
+        "target": "world.comic_pipeline.IntentPacket",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.dispatch-stage-enqueue",
+        "target": "world.comic_pipeline.submit-stage-intent",
+        "relation": "calls"
+      },
+      {
+        "source": "world.media_render_workers.LayeredPanelAsset",
+        "target": "world.media_render_workers.PanelLayerEntry",
+        "relation": "calls"
+      },
+      {
+        "source": "world.media_render_workers.FinalizedPanelRender",
+        "target": "world.media_render_workers.LayeredPanelAsset",
+        "relation": "calls"
+      },
+      {
+        "source": "world.media_render_workers.FinalizedPanelRender",
+        "target": "world.dag_state_core.OptionCandidate",
+        "relation": "calls"
+      },
+      {
+        "source": "world.media_render_workers.FinalizedPanelRender",
+        "target": "world.attribution_evals.CalcReceiptV2",
+        "relation": "calls"
+      },
+      {
+        "source": "world.media_render_workers.default-media-worker-pool",
+        "target": "world.media_render_workers.MediaRenderWorkerPool",
+        "relation": "calls"
+      },
+      {
+        "source": "world.media_render_workers.validate-layered-asset",
+        "target": "world.media_render_workers.LayeredPanelAsset",
+        "relation": "calls"
+      },
+      {
+        "source": "world.media_render_workers.validate-layered-asset",
+        "target": "world.media_render_workers.valid-render-backend-p",
+        "relation": "calls"
+      },
+      {
+        "source": "world.media_render_workers.select-compute-tier",
+        "target": "world.media_render_workers.FleetAvailabilitySnapshot",
+        "relation": "calls"
+      },
+      {
+        "source": "world.media_render_workers.verify-spot-check",
+        "target": "world.media_render_workers.MediaRenderWorkerPool",
+        "relation": "calls"
+      },
+      {
+        "source": "world.media_render_workers.finalize-layered-panel-option",
+        "target": "world.media_render_workers.FinalizedPanelRender",
+        "relation": "calls"
+      },
+      {
+        "source": "world.media_render_workers.finalize-layered-panel-option",
+        "target": "world.media_render_workers.LayeredPanelAsset",
+        "relation": "calls"
+      },
+      {
+        "source": "world.media_render_workers.finalize-layered-panel-option",
+        "target": "world.dag_state_core.build-option-candidate",
+        "relation": "calls"
+      },
+      {
+        "source": "world.media_render_workers.finalize-layered-panel-option",
+        "target": "world.attribution_evals.mint-verified-receipt",
+        "relation": "calls"
+      },
+      {
+        "source": "world.media_render_workers.finalize-layered-panel-option",
+        "target": "world.media_render_workers.validate-layered-asset",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.PackagedExportArtifact",
+        "target": "world.dag_state_core.OptionCandidate",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.PackagedExportArtifact",
+        "target": "world.ucg_ip_graph.FastCdcManifest",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.valid-bubble-p",
+        "target": "world.typesetting_export_worker.VectorSpeechBubble",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.insert-bubble-sorted",
+        "target": "world.typesetting_export_worker.VectorSpeechBubble",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.sort-bubbles-loop",
+        "target": "world.typesetting_export_worker.VectorSpeechBubble",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.sort-bubbles-loop",
+        "target": "world.typesetting_export_worker.insert-bubble-sorted",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.sort-bubbles-loop",
+        "target": "world.typesetting_export_worker.valid-bubble-p",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.compile-locale-typesetting",
+        "target": "world.typesetting_export_worker.VectorSpeechBubble",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.compile-locale-typesetting",
+        "target": "world.dag_state_core.OptionCandidate",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.compile-locale-typesetting",
+        "target": "world.dag_state_core.build-option-candidate",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.compile-locale-typesetting",
+        "target": "world.typesetting_export_worker.sort-bubbles-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.compile-locale-typesetting",
+        "target": "world.typesetting_export_worker.valid-locale-tag-p",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.package-distribution-bundle",
+        "target": "world.typesetting_export_worker.PackagedExportArtifact",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.package-distribution-bundle",
+        "target": "world.dag_state_core.build-option-candidate",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.package-distribution-bundle",
+        "target": "world.typesetting_export_worker.export-format-mime",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.package-distribution-bundle",
+        "target": "world.ucg_ip_graph.build-cas-chunk",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.package-distribution-bundle",
+        "target": "world.ucg_ip_graph.build-fastcdc-manifest",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.package-distribution-bundle",
+        "target": "world.ucg_ip_graph.manifest-total-bytes",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.package-distribution-bundle",
+        "target": "world.typesetting_export_worker.valid-locale-tag-p",
+        "relation": "calls"
+      },
+      {
+        "source": "world.ucg_ip_graph.CharacterBibleEntry",
+        "target": "world.ucg_ip_graph.UcgUri",
+        "relation": "calls"
+      },
+      {
+        "source": "world.ucg_ip_graph.FastCdcManifest",
+        "target": "world.ucg_ip_graph.CasChunkRef",
+        "relation": "calls"
+      },
+      {
+        "source": "world.ucg_ip_graph.FastCdcManifest",
+        "target": "world.ucg_ip_graph.UcgUri",
+        "relation": "calls"
+      },
+      {
+        "source": "world.ucg_ip_graph.hex6-loop",
+        "target": "world.ucg_ip_graph.hex-byte-p",
+        "relation": "calls"
+      },
+      {
+        "source": "world.ucg_ip_graph.valid-hex-color-p",
+        "target": "world.ucg_ip_graph.hex6-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.ucg_ip_graph.parse-ucg-uri",
+        "target": "world.ucg_ip_graph.UcgUri",
+        "relation": "calls"
+      },
+      {
+        "source": "world.ucg_ip_graph.parse-ucg-uri",
+        "target": "world.ucg_ip_graph.find-byte-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.ucg_ip_graph.parse-ucg-uri",
+        "target": "world.ucg_ip_graph.valid-domain-slug-p",
+        "relation": "calls"
+      },
+      {
+        "source": "world.ucg_ip_graph.canonical-ucg-string",
+        "target": "world.ucg_ip_graph.UcgUri",
+        "relation": "calls"
+      },
+      {
+        "source": "world.ucg_ip_graph.build-character-bible",
+        "target": "world.ucg_ip_graph.CharacterBibleEntry",
+        "relation": "calls"
+      },
+      {
+        "source": "world.ucg_ip_graph.build-character-bible",
+        "target": "world.ucg_ip_graph.parse-ucg-uri",
+        "relation": "calls"
+      },
+      {
+        "source": "world.ucg_ip_graph.build-character-bible",
+        "target": "world.ucg_ip_graph.valid-hex-color-p",
+        "relation": "calls"
+      },
+      {
+        "source": "world.ucg_ip_graph.build-cas-chunk",
+        "target": "world.ucg_ip_graph.CasChunkRef",
+        "relation": "calls"
+      },
+      {
+        "source": "world.ucg_ip_graph.build-fastcdc-manifest",
+        "target": "world.ucg_ip_graph.CasChunkRef",
+        "relation": "calls"
+      },
+      {
+        "source": "world.ucg_ip_graph.build-fastcdc-manifest",
+        "target": "world.ucg_ip_graph.FastCdcManifest",
+        "relation": "calls"
+      },
+      {
+        "source": "world.ucg_ip_graph.build-fastcdc-manifest",
+        "target": "world.ucg_ip_graph.parse-ucg-uri",
+        "relation": "calls"
+      },
+      {
+        "source": "world.ucg_ip_graph.sum-chunks-loop",
+        "target": "world.ucg_ip_graph.CasChunkRef",
+        "relation": "calls"
+      },
+      {
+        "source": "world.ucg_ip_graph.manifest-total-bytes",
+        "target": "world.ucg_ip_graph.FastCdcManifest",
+        "relation": "calls"
+      },
+      {
+        "source": "world.ucg_ip_graph.manifest-total-bytes",
+        "target": "world.ucg_ip_graph.sum-chunks-loop",
+        "relation": "calls"
+      }
+    ],
+    "packages": {
+      "world.attribution_evals": [
+        "world.attribution_evals.AlgorithmDigest",
+        "world.attribution_evals.CalcReceiptV2",
+        "world.attribution_evals.ContinuityScorecard",
+        "world.attribution_evals.OodaEvalGate",
+        "world.attribution_evals.PublishedReleaseRecord",
+        "world.attribution_evals.AntiFarmingLedger",
+        "world.attribution_evals.hex-char-p",
+        "world.attribution_evals.all-hex-loop",
+        "world.attribution_evals.sha256-digest",
+        "world.attribution_evals.mint-verified-receipt",
+        "world.attribution_evals.weighted-ooda-bps",
+        "world.attribution_evals.default-comic-ooda-gate",
+        "world.attribution_evals.new-anti-farming-ledger",
+        "world.attribution_evals.settle-release-scores",
+        "world.attribution_evals.sum-release-receipts",
+        "world.attribution_evals.sum-ledger-loop",
+        "world.attribution_evals.actor-royalty-share-bps"
+      ],
+      "world.comic_pipeline": [
+        "world.comic_pipeline.IntentPacket",
+        "world.comic_pipeline.AsyncStageLease",
+        "world.comic_pipeline.SurgicalSuggestionRequest",
+        "world.comic_pipeline.PipelineAuditEntry",
+        "world.comic_pipeline.ComicStudioOrchestrator",
+        "world.comic_pipeline.validate-intent",
+        "world.comic_pipeline.new-comic-orchestrator",
+        "world.comic_pipeline.append-audit",
+        "world.comic_pipeline.orchestrator-audit-count",
+        "world.comic_pipeline.submit-stage-intent",
+        "world.comic_pipeline.submit-surgical-suggestion",
+        "world.comic_pipeline.switch-branch-option",
+        "world.comic_pipeline.publish-verified-release"
+      ],
+      "world.dag_state_core": [
+        "world.dag_state_core.OptionCandidate",
+        "world.dag_state_core.StageNode",
+        "world.dag_state_core.EpisodeOptionDag",
+        "world.dag_state_core.SwitchOutcome",
+        "world.dag_state_core.build-option-candidate",
+        "world.dag_state_core.init-stages-loop",
+        "world.dag_state_core.new-episode-dag",
+        "world.dag_state_core.stage-at",
+        "world.dag_state_core.has-str-loop",
+        "world.dag_state_core.has-opt-loop",
+        "world.dag_state_core.replace-stage-loop",
+        "world.dag_state_core.enqueue-step-job",
+        "world.dag_state_core.attach-stage-option",
+        "world.dag_state_core.propagate-stale-loop",
+        "world.dag_state_core.select-step-option",
+        "world.dag_state_core.reconcile-downstream-stage",
+        "world.dag_state_core.ready-loop",
+        "world.dag_state_core.all-stages-ready-p"
+      ],
+      "world.governance_gates": [
+        "world.governance_gates.PasskeyPrincipal",
+        "world.governance_gates.ReverseGasBudget",
+        "world.governance_gates.HardGatePolicy",
+        "world.governance_gates.GovernanceGatekeeper",
+        "world.governance_gates.role-rank-from-code",
+        "world.governance_gates.parse-passkey-actor",
+        "world.governance_gates.strict-default-policy",
+        "world.governance_gates.new-gatekeeper",
+        "world.governance_gates.reserve-cycles-conserved",
+        "world.governance_gates.debit-budget",
+        "world.governance_gates.authorize-draft-with-cycles",
+        "world.governance_gates.authorize-public-release",
+        "world.governance_gates.authorize-plugin-sandbox"
+      ],
+      "world.hot_api_mcp_plane": [
+        "world.hot_api_mcp_plane.McpServerCard",
+        "world.hot_api_mcp_plane.McpToolEntry",
+        "world.hot_api_mcp_plane.A2UiSurfaceDescriptor",
+        "world.hot_api_mcp_plane.McpStatelessRequest",
+        "world.hot_api_mcp_plane.McpGatewayResponse",
+        "world.hot_api_mcp_plane.McpProtocolError",
+        "world.hot_api_mcp_plane.HotMcpGateway",
+        "world.hot_api_mcp_plane.canonical-server-card",
+        "world.hot_api_mcp_plane.default-tool-catalog",
+        "world.hot_api_mcp_plane.default-a2ui-surfaces",
+        "world.hot_api_mcp_plane.new-hot-mcp-gateway",
+        "world.hot_api_mcp_plane.negotiate-protocol-version",
+        "world.hot_api_mcp_plane.substr-at-p",
+        "world.hot_api_mcp_plane.str-contains-loop",
+        "world.hot_api_mcp_plane.filter-tools-loop",
+        "world.hot_api_mcp_plane.discover-tools",
+        "world.hot_api_mcp_plane.surface-loop",
+        "world.hot_api_mcp_plane.find-surface-for-operation",
+        "world.hot_api_mcp_plane.dispatch-stage-enqueue"
+      ],
+      "world.media_render_workers": [
+        "world.media_render_workers.PanelLayerEntry",
+        "world.media_render_workers.LayeredPanelAsset",
+        "world.media_render_workers.FleetAvailabilitySnapshot",
+        "world.media_render_workers.MediaRenderWorkerPool",
+        "world.media_render_workers.FinalizedPanelRender",
+        "world.media_render_workers.valid-render-backend-p",
+        "world.media_render_workers.default-media-worker-pool",
+        "world.media_render_workers.validate-layered-asset",
+        "world.media_render_workers.select-compute-tier",
+        "world.media_render_workers.verify-spot-check",
+        "world.media_render_workers.finalize-layered-panel-option"
+      ],
+      "world.typesetting_export_worker": [
+        "world.typesetting_export_worker.VectorSpeechBubble",
+        "world.typesetting_export_worker.PackagedExportArtifact",
+        "world.typesetting_export_worker.valid-locale-tag-p",
+        "world.typesetting_export_worker.export-format-mime",
+        "world.typesetting_export_worker.valid-bubble-p",
+        "world.typesetting_export_worker.insert-bubble-sorted",
+        "world.typesetting_export_worker.sort-bubbles-loop",
+        "world.typesetting_export_worker.compile-locale-typesetting",
+        "world.typesetting_export_worker.package-distribution-bundle"
+      ],
+      "world.ucg_ip_graph": [
+        "world.ucg_ip_graph.UcgUri",
+        "world.ucg_ip_graph.CharacterBibleEntry",
+        "world.ucg_ip_graph.CasChunkRef",
+        "world.ucg_ip_graph.FastCdcManifest",
+        "world.ucg_ip_graph.hex-byte-p",
+        "world.ucg_ip_graph.hex6-loop",
+        "world.ucg_ip_graph.find-byte-loop",
+        "world.ucg_ip_graph.valid-hex-color-p",
+        "world.ucg_ip_graph.valid-domain-slug-p",
+        "world.ucg_ip_graph.parse-ucg-uri",
+        "world.ucg_ip_graph.canonical-ucg-string",
+        "world.ucg_ip_graph.build-character-bible",
+        "world.ucg_ip_graph.build-cas-chunk",
+        "world.ucg_ip_graph.build-fastcdc-manifest",
+        "world.ucg_ip_graph.sum-chunks-loop",
+        "world.ucg_ip_graph.manifest-total-bytes"
+      ]
+    }
+  },
+  "architecture": {
+    "algorithm": "pkg",
+    "rationale": "Package-based grouping (depth=1 after common prefix 'world').",
+    "component_dependencies": [
+      {
+        "source": "AttributionEvals",
+        "target": "UcgIpGraph"
+      },
+      {
+        "source": "ComicPipeline",
+        "target": "AttributionEvals"
+      },
+      {
+        "source": "ComicPipeline",
+        "target": "DagStateCore"
+      },
+      {
+        "source": "ComicPipeline",
+        "target": "GovernanceGates"
+      },
+      {
+        "source": "DagStateCore",
+        "target": "UcgIpGraph"
+      },
+      {
+        "source": "HotApiMcpPlane",
+        "target": "ComicPipeline"
+      },
+      {
+        "source": "MediaRenderWorkers",
+        "target": "AttributionEvals"
+      },
+      {
+        "source": "MediaRenderWorkers",
+        "target": "DagStateCore"
+      },
+      {
+        "source": "TypesettingExportWorker",
+        "target": "DagStateCore"
+      },
+      {
+        "source": "TypesettingExportWorker",
+        "target": "UcgIpGraph"
+      }
+    ],
+    "components": [
+      {
+        "name": "AttributionEvals",
+        "responsibility": "Entities in attribution_evals",
+        "num_entities": 17,
+        "class_count": 6,
+        "function_count": 11,
+        "method_count": 0,
+        "entity_kind_counts": {
+          "class": 6,
+          "function": 11
+        },
+        "entities": [
+          "world.attribution_evals.AlgorithmDigest",
+          "world.attribution_evals.AntiFarmingLedger",
+          "world.attribution_evals.CalcReceiptV2",
+          "world.attribution_evals.ContinuityScorecard",
+          "world.attribution_evals.OodaEvalGate",
+          "world.attribution_evals.PublishedReleaseRecord",
+          "world.attribution_evals.actor-royalty-share-bps",
+          "world.attribution_evals.all-hex-loop",
+          "world.attribution_evals.default-comic-ooda-gate",
+          "world.attribution_evals.hex-char-p",
+          "world.attribution_evals.mint-verified-receipt",
+          "world.attribution_evals.new-anti-farming-ledger",
+          "world.attribution_evals.settle-release-scores",
+          "world.attribution_evals.sha256-digest",
+          "world.attribution_evals.sum-ledger-loop",
+          "world.attribution_evals.sum-release-receipts",
+          "world.attribution_evals.weighted-ooda-bps"
+        ]
+      },
+      {
+        "name": "ComicPipeline",
+        "responsibility": "Entities in comic_pipeline",
+        "num_entities": 13,
+        "class_count": 5,
+        "function_count": 8,
+        "method_count": 0,
+        "entity_kind_counts": {
+          "class": 5,
+          "function": 8
+        },
+        "entities": [
+          "world.comic_pipeline.AsyncStageLease",
+          "world.comic_pipeline.ComicStudioOrchestrator",
+          "world.comic_pipeline.IntentPacket",
+          "world.comic_pipeline.PipelineAuditEntry",
+          "world.comic_pipeline.SurgicalSuggestionRequest",
+          "world.comic_pipeline.append-audit",
+          "world.comic_pipeline.new-comic-orchestrator",
+          "world.comic_pipeline.orchestrator-audit-count",
+          "world.comic_pipeline.publish-verified-release",
+          "world.comic_pipeline.submit-stage-intent",
+          "world.comic_pipeline.submit-surgical-suggestion",
+          "world.comic_pipeline.switch-branch-option",
+          "world.comic_pipeline.validate-intent"
+        ]
+      },
+      {
+        "name": "DagStateCore",
+        "responsibility": "Entities in dag_state_core",
+        "num_entities": 18,
+        "class_count": 4,
+        "function_count": 14,
+        "method_count": 0,
+        "entity_kind_counts": {
+          "class": 4,
+          "function": 14
+        },
+        "entities": [
+          "world.dag_state_core.EpisodeOptionDag",
+          "world.dag_state_core.OptionCandidate",
+          "world.dag_state_core.StageNode",
+          "world.dag_state_core.SwitchOutcome",
+          "world.dag_state_core.all-stages-ready-p",
+          "world.dag_state_core.attach-stage-option",
+          "world.dag_state_core.build-option-candidate",
+          "world.dag_state_core.enqueue-step-job",
+          "world.dag_state_core.has-opt-loop",
+          "world.dag_state_core.has-str-loop",
+          "world.dag_state_core.init-stages-loop",
+          "world.dag_state_core.new-episode-dag",
+          "world.dag_state_core.propagate-stale-loop",
+          "world.dag_state_core.ready-loop",
+          "world.dag_state_core.reconcile-downstream-stage",
+          "world.dag_state_core.replace-stage-loop",
+          "world.dag_state_core.select-step-option",
+          "world.dag_state_core.stage-at"
+        ]
+      },
+      {
+        "name": "GovernanceGates",
+        "responsibility": "Entities in governance_gates",
+        "num_entities": 13,
+        "class_count": 4,
+        "function_count": 9,
+        "method_count": 0,
+        "entity_kind_counts": {
+          "class": 4,
+          "function": 9
+        },
+        "entities": [
+          "world.governance_gates.GovernanceGatekeeper",
+          "world.governance_gates.HardGatePolicy",
+          "world.governance_gates.PasskeyPrincipal",
+          "world.governance_gates.ReverseGasBudget",
+          "world.governance_gates.authorize-draft-with-cycles",
+          "world.governance_gates.authorize-plugin-sandbox",
+          "world.governance_gates.authorize-public-release",
+          "world.governance_gates.debit-budget",
+          "world.governance_gates.new-gatekeeper",
+          "world.governance_gates.parse-passkey-actor",
+          "world.governance_gates.reserve-cycles-conserved",
+          "world.governance_gates.role-rank-from-code",
+          "world.governance_gates.strict-default-policy"
+        ]
+      },
+      {
+        "name": "HotApiMcpPlane",
+        "responsibility": "Entities in hot_api_mcp_plane",
+        "num_entities": 19,
+        "class_count": 7,
+        "function_count": 12,
+        "method_count": 0,
+        "entity_kind_counts": {
+          "class": 7,
+          "function": 12
+        },
+        "entities": [
+          "world.hot_api_mcp_plane.A2UiSurfaceDescriptor",
+          "world.hot_api_mcp_plane.HotMcpGateway",
+          "world.hot_api_mcp_plane.McpGatewayResponse",
+          "world.hot_api_mcp_plane.McpProtocolError",
+          "world.hot_api_mcp_plane.McpServerCard",
+          "world.hot_api_mcp_plane.McpStatelessRequest",
+          "world.hot_api_mcp_plane.McpToolEntry",
+          "world.hot_api_mcp_plane.canonical-server-card",
+          "world.hot_api_mcp_plane.default-a2ui-surfaces",
+          "world.hot_api_mcp_plane.default-tool-catalog",
+          "world.hot_api_mcp_plane.discover-tools",
+          "world.hot_api_mcp_plane.dispatch-stage-enqueue",
+          "world.hot_api_mcp_plane.filter-tools-loop",
+          "world.hot_api_mcp_plane.find-surface-for-operation",
+          "world.hot_api_mcp_plane.negotiate-protocol-version",
+          "world.hot_api_mcp_plane.new-hot-mcp-gateway",
+          "world.hot_api_mcp_plane.str-contains-loop",
+          "world.hot_api_mcp_plane.substr-at-p",
+          "world.hot_api_mcp_plane.surface-loop"
+        ]
+      },
+      {
+        "name": "MediaRenderWorkers",
+        "responsibility": "Entities in media_render_workers",
+        "num_entities": 11,
+        "class_count": 5,
+        "function_count": 6,
+        "method_count": 0,
+        "entity_kind_counts": {
+          "class": 5,
+          "function": 6
+        },
+        "entities": [
+          "world.media_render_workers.FinalizedPanelRender",
+          "world.media_render_workers.FleetAvailabilitySnapshot",
+          "world.media_render_workers.LayeredPanelAsset",
+          "world.media_render_workers.MediaRenderWorkerPool",
+          "world.media_render_workers.PanelLayerEntry",
+          "world.media_render_workers.default-media-worker-pool",
+          "world.media_render_workers.finalize-layered-panel-option",
+          "world.media_render_workers.select-compute-tier",
+          "world.media_render_workers.valid-render-backend-p",
+          "world.media_render_workers.validate-layered-asset",
+          "world.media_render_workers.verify-spot-check"
+        ]
+      },
+      {
+        "name": "TypesettingExportWorker",
+        "responsibility": "Entities in typesetting_export_worker",
+        "num_entities": 9,
+        "class_count": 2,
+        "function_count": 7,
+        "method_count": 0,
+        "entity_kind_counts": {
+          "class": 2,
+          "function": 7
+        },
+        "entities": [
+          "world.typesetting_export_worker.PackagedExportArtifact",
+          "world.typesetting_export_worker.VectorSpeechBubble",
+          "world.typesetting_export_worker.compile-locale-typesetting",
+          "world.typesetting_export_worker.export-format-mime",
+          "world.typesetting_export_worker.insert-bubble-sorted",
+          "world.typesetting_export_worker.package-distribution-bundle",
+          "world.typesetting_export_worker.sort-bubbles-loop",
+          "world.typesetting_export_worker.valid-bubble-p",
+          "world.typesetting_export_worker.valid-locale-tag-p"
+        ]
+      },
+      {
+        "name": "UcgIpGraph",
+        "responsibility": "Entities in ucg_ip_graph",
+        "num_entities": 16,
+        "class_count": 4,
+        "function_count": 12,
+        "method_count": 0,
+        "entity_kind_counts": {
+          "class": 4,
+          "function": 12
+        },
+        "entities": [
+          "world.ucg_ip_graph.CasChunkRef",
+          "world.ucg_ip_graph.CharacterBibleEntry",
+          "world.ucg_ip_graph.FastCdcManifest",
+          "world.ucg_ip_graph.UcgUri",
+          "world.ucg_ip_graph.build-cas-chunk",
+          "world.ucg_ip_graph.build-character-bible",
+          "world.ucg_ip_graph.build-fastcdc-manifest",
+          "world.ucg_ip_graph.canonical-ucg-string",
+          "world.ucg_ip_graph.find-byte-loop",
+          "world.ucg_ip_graph.hex-byte-p",
+          "world.ucg_ip_graph.hex6-loop",
+          "world.ucg_ip_graph.manifest-total-bytes",
+          "world.ucg_ip_graph.parse-ucg-uri",
+          "world.ucg_ip_graph.sum-chunks-loop",
+          "world.ucg_ip_graph.valid-domain-slug-p",
+          "world.ucg_ip_graph.valid-hex-color-p"
+        ]
+      }
+    ]
+  },
+  "metrics": [
+    {
+      "name": "RCI",
+      "value": 0.8186,
+      "details": {
+        "intra_edges": 167,
+        "inter_edges": 37,
+        "total_edges": 204
+      }
+    },
+    {
+      "name": "TurboMQ",
+      "value": 6.5273,
+      "details": {
+        "cluster_factors": {
+          "AttributionEvals": 0.8772,
+          "ComicPipeline": 0.6441,
+          "DagStateCore": 0.8276,
+          "GovernanceGates": 0.8571,
+          "HotApiMcpPlane": 0.9286,
+          "MediaRenderWorkers": 0.8333,
+          "TypesettingExportWorker": 0.7333,
+          "UcgIpGraph": 0.8261
+        },
+        "num_components": 8,
+        "raw_sum": 6.5273,
+        "normalized": 0.8159
+      }
+    },
+    {
+      "name": "BasicMQ",
+      "value": 0.8159,
+      "details": {}
+    },
+    {
+      "name": "IntraConnectivity",
+      "value": 0.1081,
+      "details": {
+        "per_component": {
+          "AttributionEvals": 0.0919,
+          "ComicPipeline": 0.1218,
+          "DagStateCore": 0.1176,
+          "GovernanceGates": 0.1346,
+          "HotApiMcpPlane": 0.076,
+          "MediaRenderWorkers": 0.0909,
+          "TypesettingExportWorker": 0.1528,
+          "UcgIpGraph": 0.0792
+        }
+      }
+    },
+    {
+      "name": "InterConnectivity",
+      "value": 0.0189,
+      "details": {
+        "num_connected_pairs": 10
+      }
+    },
+    {
+      "name": "TwoWayPairRatio",
+      "value": 0.0,
+      "details": {
+        "bidirectional_pairs": 0,
+        "total_pairs": 10
+      }
+    },
+    {
+      "name": "DependencyHealth",
+      "value": 0.9896,
+      "details": {
+        "group": "Balanced / Principle-aligned Scores",
+        "higher_is_better": true,
+        "formula": "0.55*(1-InterConnectivity) + 0.45*(1-TwoWayPairRatio)"
+      }
+    },
+    {
+      "name": "ComponentBalance",
+      "value": 0.8707,
+      "details": {
+        "group": "Balanced / Principle-aligned Scores",
+        "higher_is_better": true,
+        "formula": "1 - gini(component_sizes)"
+      }
+    },
+    {
+      "name": "HubBalance",
+      "value": 0.5714,
+      "details": {
+        "group": "Balanced / Principle-aligned Scores",
+        "higher_is_better": true,
+        "formula": "1 - max(max(fan_in_ratio), max(fan_out_ratio))"
+      }
+    },
+    {
+      "name": "BoundaryClarity",
+      "value": 0.9464,
+      "details": {
+        "group": "Balanced / Principle-aligned Scores",
+        "higher_is_better": true,
+        "formula": "1 - avg(min(fan_in_ratio, fan_out_ratio))"
+      }
+    },
+    {
+      "name": "DependencyDistribution",
+      "value": 0.75,
+      "details": {
+        "group": "Balanced / Principle-aligned Scores",
+        "higher_is_better": true,
+        "formula": "1 - gini(component_fan_loads)"
+      }
+    },
+    {
+      "name": "SmellDiscipline",
+      "value": 1.0,
+      "details": {
+        "group": "Balanced / Principle-aligned Scores",
+        "higher_is_better": true,
+        "formula": "1 - weighted_smell_burden"
+      }
+    },
+    {
+      "name": "PrincipleAlignmentScore",
+      "value": 0.9175,
+      "details": {
+        "group": "Balanced / Principle-aligned Scores",
+        "higher_is_better": true,
+        "formula": "weighted average of principle-oriented normalized signals (see PRINCIPLE_SIGNAL_WEIGHTS)",
+        "signals": {
+          "AcyclicDependencies": 1.0,
+          "LayeringHealth": 0.9922,
+          "ResponsibilityFocus": 1.0,
+          "InterfaceSegregation": 1.0,
+          "ComponentBalance": 0.8707,
+          "HubBalance": 0.5714,
+          "BoundaryClarity": 0.9464,
+          "DependencyDistribution": 0.75,
+          "SmellDiscipline": 1.0
+        },
+        "weights": {
+          "AcyclicDependencies": 0.18,
+          "LayeringHealth": 0.17,
+          "ResponsibilityFocus": 0.15,
+          "InterfaceSegregation": 0.12,
+          "ComponentBalance": 0.1,
+          "HubBalance": 0.1,
+          "BoundaryClarity": 0.1,
+          "DependencyDistribution": 0.08
+        }
+      }
+    },
+    {
+      "name": "BalancedArchitectureScore",
+      "value": 0.8796,
+      "details": {
+        "group": "Balanced / Principle-aligned Scores",
+        "higher_is_better": true,
+        "formula": "0.50*cohesion_family + 0.35*PrincipleAlignmentScore + 0.15*SmellDiscipline",
+        "weights": {
+          "cohesion_family": 0.5,
+          "principle_alignment": 0.35,
+          "smell_discipline": 0.15
+        }
+      }
+    }
+  ]
+}

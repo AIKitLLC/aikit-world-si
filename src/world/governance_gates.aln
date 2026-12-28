@@ -1,0 +1,137 @@
+;;; src/world/governance_gates.aln -- L0 Governance, Passkey/WebAuthn principals,
+;;; Reverse-Gas Cycles budgets, and Owner Hard Gates exposed behind a narrow port.
+;;; Strictly --caps none --strict-types (zero external I/O, zero FFI).
+
+(module world.governance_gates
+  (export PasskeyPrincipal make-passkeyprincipal
+          passkeyprincipal-principal-id passkeyprincipal-org-slug
+          passkeyprincipal-role-rank passkeyprincipal-rp-id
+          ReverseGasBudget make-reversegasbudget
+          reversegasbudget-remaining reversegasbudget-reserved
+          HardGatePolicy make-hardgatepolicy
+          hardgatepolicy-kill-switch hardgatepolicy-plugin-license-ok
+          hardgatepolicy-plugin-sandbox-ok hardgatepolicy-owner-signoff
+          GovernanceGatekeeper make-governancegatekeeper
+          governancegatekeeper-policy governancegatekeeper-budget
+          role-rank-from-code parse-passkey-actor strict-default-policy
+          new-gatekeeper reserve-cycles-conserved
+          authorize-draft-with-cycles authorize-public-release authorize-plugin-sandbox)
+
+  (import result :as res)
+
+  ;; WebAuthn / Passkey principal avoiding Web3 seed-phrase friction.
+  (struct PasskeyPrincipal
+    (principal-id str)
+    (org-slug str)
+    (role-rank i64)
+    (rp-id str))
+
+  ;; Reverse-Gas Cycles account metering compute without exposing gas tokens to users.
+  (struct ReverseGasBudget
+    (remaining i64)
+    (reserved i64))
+
+  ;; Deterministic L0 Hard Gate flags for Kill-Switch, Plugin Audits, and Owner approvals.
+  (struct HardGatePolicy
+    (kill-switch bool)
+    (plugin-license-ok bool)
+    (plugin-sandbox-ok bool)
+    (owner-signoff bool))
+
+  ;; Narrow cross-module L0 facade combining Passkey RBAC, Hard Gates, and Reverse-Gas Cycles.
+  (struct GovernanceGatekeeper
+    (policy HardGatePolicy)
+    (budget ReverseGasBudget))
+
+  ;; Maps role code strings to monotonic numeric privilege ranks (0..4, or -1 on invalid).
+  (def role-rank-from-code ((code str)) -> i64
+    (cond
+      ((equal code "readonly") 0)
+      ((equal code "subagent") 1)
+      ((equal code "creator") 2)
+      ((equal code "maintainer") 3)
+      ((equal code "owner") 4)
+      (t -1)))
+
+  ;; Parses and validates an incoming Passkey principal at the L0 boundary.
+  (def parse-passkey-actor ((principal-id str) (org-slug str) (role-code str))
+    -> (res/Result PasskeyPrincipal str)
+    (let ((rk (role-rank-from-code role-code)))
+      (if (or (fx= (len principal-id) 0) (fx= (len org-slug) 0) (fx< rk 0))
+        (res/Err "Invalid Passkey principal or unknown RBAC role")
+        (res/Ok (make-passkeyprincipal principal-id org-slug rk "studio.ai-kit.net")))))
+
+  ;; Returns the fail-closed default L0 HardGatePolicy.
+  (def strict-default-policy ((owner-signoff bool)) -> HardGatePolicy
+    (make-hardgatepolicy nil nil nil owner-signoff))
+
+  ;; Initializes a GovernanceGatekeeper with initial Reverse-Gas Cycles and owner-signoff state.
+  (def new-gatekeeper ((initial-cycles i64) (owner-signoff bool)) -> GovernanceGatekeeper
+    (let ((safe-cycles (if (fx< initial-cycles 0) 0 initial-cycles)))
+      (make-governancegatekeeper (strict-default-policy owner-signoff)
+                                 (make-reversegasbudget safe-cycles 0))))
+
+  ;; Formal arithmetic invariant: reserving c <= rem preserves rem' + res' == rem + res.
+  (def reserve-cycles-conserved ((rem i64) (res i64) (cost i64)) -> i64
+    (requires (and (>= rem 0) (>= res 0) (>= cost 0) (<= cost rem)))
+    (ensures (= (+ (- rem cost) (+ res cost)) (+ rem res)))
+    (- rem cost))
+
+  ;; Internal pure cycle reservation transformation.
+  (def- debit-budget ((b ReverseGasBudget) (cycles i64)) -> (res/Result ReverseGasBudget str)
+    (let ((rem (reversegasbudget-remaining b))
+          (resv (reversegasbudget-reserved b)))
+      (cond
+        ((fx< cycles 0) (res/Err "Cycles reservation cannot be negative"))
+        ((fx> cycles rem) (res/Err "Insufficient Reverse-Gas Cycles quota"))
+        (t (res/Ok (make-reversegasbudget (fx- rem cycles) (fx+ resv cycles)))))))
+
+  ;; Authorizes an internal draft/stage mutation (min role: subagent) and reserves Cycles.
+  (def authorize-draft-with-cycles ((gk GovernanceGatekeeper) (principal-id str)
+                                    (org-slug str) (role-code str) (cycles i64))
+    -> (res/Result GovernanceGatekeeper str)
+    (let ((pol (governancegatekeeper-policy gk)))
+      (if (hardgatepolicy-kill-switch pol)
+        (res/Err "L0 Kill-Switch engaged")
+        (match (parse-passkey-actor principal-id org-slug role-code)
+          ((res/Err e) (res/Err e))
+          ((res/Ok actor)
+           (if (fx< (passkeyprincipal-role-rank actor) 1)
+             (res/Err "Insufficient RBAC role for draft mutation")
+             (match (debit-budget (governancegatekeeper-budget gk) cycles)
+               ((res/Err e2) (res/Err e2))
+               ((res/Ok next-b) (res/Ok (make-governancegatekeeper pol next-b))))))))))
+
+  ;; Authorizes external multi-channel release publishing behind L0 Owner Hard Gate.
+  (def authorize-public-release ((gk GovernanceGatekeeper) (principal-id str)
+                                 (org-slug str) (role-code str))
+    -> (res/Result bool str)
+    (let ((pol (governancegatekeeper-policy gk)))
+      (if (hardgatepolicy-kill-switch pol)
+        (res/Err "L0 Kill-Switch engaged")
+        (match (parse-passkey-actor principal-id org-slug role-code)
+          ((res/Err e) (res/Err e))
+          ((res/Ok actor)
+           (let ((rk (passkeyprincipal-role-rank actor)))
+             (cond
+               ((fx< rk 3) (res/Err "Public release requires Maintainer or Owner role"))
+               ((and (not (fx= rk 4)) (not (hardgatepolicy-owner-signoff pol)))
+                (res/Err "Owner approval required for external public release"))
+               (t (res/Ok t)))))))))
+
+  ;; Enforces mandatory License Audit + Sandbox Security Audit before external plugin execution.
+  (def authorize-plugin-sandbox ((pol HardGatePolicy) (principal-id str)
+                                 (org-slug str) (role-code str))
+    -> (res/Result bool str)
+    (if (hardgatepolicy-kill-switch pol)
+      (res/Err "L0 Kill-Switch engaged")
+      (match (parse-passkey-actor principal-id org-slug role-code)
+        ((res/Err e) (res/Err e))
+        ((res/Ok actor)
+         (cond
+           ((fx< (passkeyprincipal-role-rank actor) 2)
+            (res/Err "Plugin execution requires Creator role or higher"))
+           ((or (not (hardgatepolicy-plugin-license-ok pol))
+                (not (hardgatepolicy-plugin-sandbox-ok pol)))
+            (res/Err "Plugin blocked: License Audit and Sandbox Security Audit required"))
+           (t (res/Ok t))))))))

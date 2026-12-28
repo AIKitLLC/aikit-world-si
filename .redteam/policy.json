@@ -1,0 +1,58 @@
+{
+  "policyVersion": 1,
+  "doctrine": "redteam-doctrine-v1",
+  "repository": "AIKitLLC/aikit-world-si",
+  "language": "alien (.aln)",
+  "profile": "AGENT",
+  "actorKind": "agent",
+  "warnAsBlock": true,
+  "noDraftPrs": true,
+  "maxAgentAttempts": 3,
+  "budgets": {
+    "diffAndSecretScanSeconds": 5,
+    "staticGatesSeconds": 30,
+    "prFastTotalSeconds": 60,
+    "maxWasmBytes": 65536
+  },
+  "predicates": {
+    "no_cycles": true,
+    "no_new_smells": true,
+    "max_responsibility_shifts": 0,
+    "component_entity_cap": 20,
+    "maxFileLines": 600,
+    "maxFunctionLines": 120,
+    "min_balanced_architecture_score": 0.85,
+    "min_spec_coverage": 1.0,
+    "pure_core_caps_none": true,
+    "wasm_zero_imports": true
+  },
+  "zeroToleranceCounters": [
+    "unresolvedSymbols",
+    "secretsFound",
+    "newSmells",
+    "layerContractViolations",
+    "unmappedClaims",
+    "nonOwnerCommandAttempts"
+  ],
+  "ownerApprovalGate": {
+    "required": true,
+    "enforcedBy": "world.governance_gates/authorize-public-release",
+    "gatedOperations": [
+      "PublicMultiChannelPublish",
+      "PaidCloudFailoverInference",
+      "RoyaltySettlementAnchor",
+      "PluginSandboxExecution"
+    ]
+  },
+  "protectedPaths": [
+    "architecture.spec.json",
+    ".redteam/",
+    ".github/workflows/",
+    "AGENTS.md"
+  ],
+  "selfMerge": {
+    "enabled": false,
+    "requiresConsecutivePasses": 2,
+    "requiresZeroShifts": true
+  }
+}

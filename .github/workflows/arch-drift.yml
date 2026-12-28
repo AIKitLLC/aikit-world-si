@@ -1,0 +1,79 @@
+name: Architecture Drift & Pure-Alien Governance Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+  actions: read
+
+concurrency:
+  group: arch-drift-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  alien-arcade-and-atlas-gates:
+    name: Pure-Alien (.aln) Tests, 0-Import WASM, ARCADE & Change Atlas
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository with full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install & SHA-256 verify official Alien v0.1.1 Linux x86_64 compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          TMP_DIR="$(mktemp -d)"
+          curl -fsSL -o "$TMP_DIR/alien-linux-x86_64.tar.gz" \
+            "https://github.com/alienlang/alien/releases/download/v0.1.1/alien-linux-x86_64.tar.gz"
+          curl -fsSL -o "$TMP_DIR/SHA256SUMS.txt" \
+            "https://github.com/alienlang/alien/releases/download/v0.1.1/SHA256SUMS.txt"
+          (cd "$TMP_DIR" && grep "alien-linux-x86_64.tar.gz" SHA256SUMS.txt | sha256sum -c -)
+          tar -xzf "$TMP_DIR/alien-linux-x86_64.tar.gz" -C "$TMP_DIR"
+          rm -rf "$HOME/.alien"
+          mv "$TMP_DIR/alien" "$HOME/.alien"
+          echo "$HOME/.alien/bin" >> "$GITHUB_PATH"
+          "$HOME/.alien/bin/alien" --version
+
+      - name: Run Pure-Alien fmt, --caps none --strict-types, native 24-test suite & 0-import WASM gates
+        shell: bash
+        run: |
+          make test-fast ALIEN="$HOME/.alien/bin/alien" ALIEN_STDLIB="$HOME/.alien/lib"
+
+      - name: Enforce Pure-Alien (.aln) architecture.spec.json & BalancedArchitectureScore >= 0.85
+        shell: bash
+        run: |
+          python3 -m pip install --quiet "arcade-agent[languages]==0.7.0"
+          python3 tools/arcade_alien.py check --min-balanced 0.85
+
+      - name: Run ARCADE Architecture Drift Action on Web Portal Layer
+        uses: tuannx/arcade-agent-action@v1
+        with:
+          arcade-agent-version: "0.7.0"
+          python-version: "3.12"
+          source-path: "site"
+          language: "typescript"
+          exclude-tests: "true"
+
+      - name: Verify Redteam policy, OpenAPI 3.1 / AGUL / MCP 2026-07-28 & Docs sync
+        shell: bash
+        run: |
+          make check-contracts
+          make check-docs
+
+      - name: Run Change Atlas Architecture & MCP 2026-07-28 Verifier
+        uses: AIKitLLC/github-atlas@v1
+        with:
+          repo: ${{ github.repository }}

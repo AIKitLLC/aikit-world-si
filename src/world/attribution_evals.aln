@@ -1,0 +1,171 @@
+;;; src/world/attribution_evals.aln -- L4 Continuity & OODA Evaluation Gates,
+;;; calc_receipt_v2 SHA-256 provenance receipts, and Anti-Farming Creator Attribution Ledger.
+;;; Strictly --caps none --strict-types (zero external I/O, zero FFI).
+
+(module world.attribution_evals
+  (export AlgorithmDigest make-algorithmdigest
+          algorithmdigest-alg algorithmdigest-hex
+          CalcReceiptV2 make-calcreceiptv2
+          calcreceiptv2-receipt-id calcreceiptv2-target-uri
+          calcreceiptv2-contributor-id calcreceiptv2-model-digest
+          calcreceiptv2-lineage-digest calcreceiptv2-output-digest
+          calcreceiptv2-signature-hex calcreceiptv2-units
+          ContinuityScorecard make-continuityscorecard
+          OodaEvalGate make-oodaevalgate
+          PublishedReleaseRecord make-publishedreleaserecord
+          AntiFarmingLedger make-antifarmingledger
+          antifarmingledger-releases
+          sha256-digest mint-verified-receipt weighted-ooda-bps
+          default-comic-ooda-gate new-anti-farming-ledger
+          settle-release-scores actor-royalty-share-bps)
+
+  (import result :as res)
+  (import world.ucg_ip_graph :as ucg)
+
+  ;; Algorithm-tagged digest required by calc_receipt_v2 ({ alg: "sha256", hex }).
+  (struct AlgorithmDigest
+    (alg str)
+    (hex str))
+
+  ;; Signed Coprocessor & Creator attribution receipt (calc_receipt_v2 + Ed25519).
+  (struct CalcReceiptV2
+    (receipt-id str)
+    (target-uri ucg/UcgUri)
+    (contributor-id str)
+    (model-digest AlgorithmDigest)
+    (lineage-digest AlgorithmDigest)
+    (output-digest AlgorithmDigest)
+    (signature-hex str)
+    (units i64))
+
+  ;; Stage-7 Continuity & OODA quality scores in basis points (0..10000).
+  (struct ContinuityScorecard
+    (character-consistency-bps i64)
+    (outfit-spatial-bps i64)
+    (dialogue-flow-bps i64)
+    (layout-readability-bps i64))
+
+  ;; Deterministic L4 threshold gate filtering out low-quality or spam releases.
+  (struct OodaEvalGate
+    (min-consistency-bps i64)
+    (min-weighted-ooda-bps i64))
+
+  ;; Immutable published release entry whose receipts qualify for royalty splits.
+  (struct PublishedReleaseRecord
+    (release-id str)
+    (git-merkle-root str)
+    (verified-ooda-bps i64)
+    (receipts (pvec CalcReceiptV2)))
+
+  ;; Anti-farming ledger accruing royalty weight strictly on L4-verified published releases.
+  (struct AntiFarmingLedger
+    (gate OodaEvalGate)
+    (releases (pvec PublishedReleaseRecord)))
+
+  ;; Checks whether an ASCII byte is a valid hexadecimal character.
+  (def- hex-char-p ((b i64)) -> bool
+    (or (and (fx>= b 48) (fx<= b 57))
+        (and (fx>= b 65) (fx<= b 70))
+        (and (fx>= b 97) (fx<= b 102))))
+
+  ;; Tail-recursive hex scan across [idx, n).
+  (def- all-hex-loop ((s str) (idx i64) (n i64)) -> bool
+    (cond
+      ((fx>= idx n) t)
+      ((hex-char-p (byte s idx)) (all-hex-loop s (fx+ idx 1) n))
+      (t nil)))
+
+  ;; Builds a verified 64-nibble SHA-256 AlgorithmDigest.
+  (def sha256-digest ((hex str)) -> (res/Result AlgorithmDigest str)
+    (if (and (fx= (len hex) 64) (all-hex-loop hex 0 64))
+      (res/Ok (make-algorithmdigest "sha256" hex))
+      (res/Err "SHA-256 digest must be 64 hexadecimal characters")))
+
+  ;; Mints a validated CalcReceiptV2 anchored to a canonical ucg:// URI.
+  (def mint-verified-receipt ((receipt-id str) (raw-uri str) (contributor-id str)
+                              (model-sha str) (lineage-sha str) (output-sha str)
+                              (sig-hex str) (units i64))
+    -> (res/Result CalcReceiptV2 str)
+    (if (or (fx= (len receipt-id) 0) (fx= (len contributor-id) 0)
+            (fx< (len sig-hex) 16) (not (all-hex-loop sig-hex 0 (len sig-hex)))
+            (fx<= units 0))
+      (res/Err "Invalid CalcReceiptV2 fields, signature, or zero units")
+      (match (ucg/parse-ucg-uri raw-uri)
+        ((res/Err e) (res/Err e))
+        ((res/Ok uri)
+         (match (sha256-digest model-sha)
+           ((res/Err e1) (res/Err e1))
+           ((res/Ok d-mod)
+            (match (sha256-digest lineage-sha)
+              ((res/Err e2) (res/Err e2))
+              ((res/Ok d-lin)
+               (match (sha256-digest output-sha)
+                 ((res/Err e3) (res/Err e3))
+                 ((res/Ok d-out)
+                  (res/Ok (make-calcreceiptv2 receipt-id uri contributor-id
+                                              d-mod d-lin d-out sig-hex units))))))))))))
+
+  ;; Computes weighted Stage-7 OODA score in basis points (35% consistency, 25% spatial, 20% dialogue, 20% layout).
+  (def weighted-ooda-bps ((c ContinuityScorecard)) -> i64
+    (fx/ (fx+ (fx+ (fx* (continuityscorecard-character-consistency-bps c) 35)
+                   (fx* (continuityscorecard-outfit-spatial-bps c) 25))
+              (fx+ (fx* (continuityscorecard-dialogue-flow-bps c) 20)
+                   (fx* (continuityscorecard-layout-readability-bps c) 20)))
+         100))
+
+  ;; Default Comic Studio L4 gate (min 85.00% character consistency, min 84.00% weighted OODA).
+  (def default-comic-ooda-gate () -> OodaEvalGate
+    (make-oodaevalgate 8500 8400))
+
+  ;; Creates an empty AntiFarmingLedger initialized with the default Comic Studio OODA gate.
+  (def new-anti-farming-ledger () -> AntiFarmingLedger
+    (make-antifarmingledger (default-comic-ooda-gate) (pvec-empty)))
+
+  ;; Evaluates Stage-7 ContinuityScorecard and records a verified PublishedReleaseRecord.
+  (def settle-release-scores ((ledger AntiFarmingLedger) (release-id str) (merkle-root str)
+                              (consistency-bps i64) (spatial-bps i64)
+                              (dialogue-bps i64) (layout-bps i64)
+                              (receipts (pvec CalcReceiptV2)))
+    -> (res/Result (pair AntiFarmingLedger i64) str)
+    (let* ((gate (antifarmingledger-gate ledger))
+           (card (make-continuityscorecard consistency-bps spatial-bps dialogue-bps layout-bps))
+           (total (weighted-ooda-bps card)))
+      (cond
+        ((or (fx= (len release-id) 0) (fx= (len merkle-root) 0))
+         (res/Err "release-id and git-merkle-root must be non-empty"))
+        ((fx< consistency-bps (oodaevalgate-min-consistency-bps gate))
+         (res/Err "Character consistency below L4 floor (8500 bps)"))
+        ((fx< total (oodaevalgate-min-weighted-ooda-bps gate))
+         (res/Err "Weighted OODA score below L4 release floor (8400 bps)"))
+        (t
+         (let* ((rec (make-publishedreleaserecord release-id merkle-root total receipts))
+                (next (make-antifarmingledger gate (pvec-push (antifarmingledger-releases ledger) rec))))
+           (res/Ok (cons next total)))))))
+
+  ;; Sums (actor_units . total_units) across one release's receipts.
+  (def- sum-release-receipts ((rs (pvec CalcReceiptV2)) (actor str) (idx i64) (n i64)
+                              (acc-a i64) (acc-t i64)) -> (pair i64 i64)
+    (if (fx>= idx n)
+      (cons acc-a acc-t)
+      (let* ((r (pvec-ref rs idx))
+             (u (calcreceiptv2-units r))
+             (next-a (if (equal (calcreceiptv2-contributor-id r) actor) (fx+ acc-a u) acc-a)))
+        (sum-release-receipts rs actor (fx+ idx 1) n next-a (fx+ acc-t u)))))
+
+  ;; Sums (actor_units . total_units) across all verified releases in the ledger.
+  (def- sum-ledger-loop ((rels (pvec PublishedReleaseRecord)) (actor str) (idx i64) (n i64)
+                         (acc-a i64) (acc-t i64)) -> (pair i64 i64)
+    (if (fx>= idx n)
+      (cons acc-a acc-t)
+      (let* ((rs (publishedreleaserecord-receipts (pvec-ref rels idx)))
+             (sub-pair (sum-release-receipts rs actor 0 (pvec-len rs) acc-a acc-t)))
+        (sum-ledger-loop rels actor (fx+ idx 1) n (car sub-pair) (cdr sub-pair)))))
+
+  ;; Computes deterministic integer royalty share in basis points (0..10000) for a contributor.
+  (def actor-royalty-share-bps ((ledger AntiFarmingLedger) (actor-id str)) -> i64
+    (let* ((rels (antifarmingledger-releases ledger))
+           (totals (sum-ledger-loop rels actor-id 0 (pvec-len rels) 0 0))
+           (tot (cdr totals)))
+      (if (fx<= tot 0)
+        0
+        (fx/ (fx* (car totals) 10000) tot)))))

@@ -1,0 +1,127 @@
+;;; src/world/typesetting_export_worker.aln -- Isolated L3/L4 Vector Speech-Bubble
+;;; Typesetting & Multi-Format Export Worker supporting VI/EN/JP/KR locale branches
+;;; and Webtoon / Print PDF / CBZ / Layered SVG / 9:16 OTIO packaging.
+;;; Strictly --caps none --strict-types (zero external I/O, zero FFI).
+
+(module world.typesetting_export_worker
+  (export VectorSpeechBubble make-vectorspeechbubble
+          vectorspeechbubble-bubble-id vectorspeechbubble-locale
+          vectorspeechbubble-style vectorspeechbubble-editable-text
+          vectorspeechbubble-svg-path vectorspeechbubble-reading-order
+          PackagedExportArtifact make-packagedexportartifact
+          packagedexportartifact-format-slug packagedexportartifact-locale
+          packagedexportartifact-manifest packagedexportartifact-candidate
+          valid-locale-tag-p export-format-mime
+          compile-locale-typesetting package-distribution-bundle)
+
+  (import result :as res)
+  (import world.dag_state_core :as dag)
+  (import world.ucg_ip_graph :as ucg)
+
+  ;; Editable DOM/SVG vector speech bubble anchored to a panel coordinate (Stage 6).
+  (struct VectorSpeechBubble
+    (bubble-id str)
+    (locale str)
+    (style str)
+    (editable-text str)
+    (svg-path str)
+    (reading-order i64))
+
+  ;; Stage-6/7 output pairing a FastCDC CAS manifest with a non-destructive DAG OptionCandidate.
+  (struct PackagedExportArtifact
+    (format-slug str)
+    (locale str)
+    (manifest ucg/FastCdcManifest)
+    (candidate dag/OptionCandidate))
+
+  ;; Checks whether a locale tag belongs to supported parallel translation branches.
+  (def valid-locale-tag-p ((tag str)) -> bool
+    (or (equal tag "vi-VN")
+        (equal tag "en-US")
+        (equal tag "ja-JP")
+        (equal tag "ko-KR")))
+
+  ;; Maps standardized Stage-7 export formats to their canonical MIME types.
+  (def export-format-mime ((fmt str)) -> str
+    (cond
+      ((equal fmt "webtoon_scroll") "application/vnd.aikit.webtoon+json")
+      ((equal fmt "print_pdf") "application/pdf")
+      ((equal fmt "cbz") "application/vnd.comicbook+zip")
+      ((equal fmt "layered_svg") "image/svg+xml")
+      ((equal fmt "otio_9x16_teaser") "application/vnd.pixar.opentimelineio+json")
+      (t "")))
+
+  ;; Validates non-empty text and vector path on a single VectorSpeechBubble.
+  (def- valid-bubble-p ((b VectorSpeechBubble)) -> bool
+    (and (fx> (len (vectorspeechbubble-bubble-id b)) 0)
+         (fx> (len (vectorspeechbubble-editable-text b)) 0)
+         (fx> (len (vectorspeechbubble-svg-path b)) 0)))
+
+  ;; Inserts one bubble into a reading-order-sorted vector.
+  (def- insert-bubble-sorted ((xs (pvec VectorSpeechBubble)) (item VectorSpeechBubble)
+                              (idx i64) (n i64) (inserted bool)
+                              (acc (pvec VectorSpeechBubble))) -> (pvec VectorSpeechBubble)
+    (if (fx>= idx n)
+      (if inserted acc (pvec-push acc item))
+      (let ((cur (pvec-ref xs idx)))
+        (if (and (not inserted)
+                 (fx< (vectorspeechbubble-reading-order item)
+                      (vectorspeechbubble-reading-order cur)))
+          (insert-bubble-sorted xs item (fx+ idx 1) n t
+                                (pvec-push (pvec-push acc item) cur))
+          (insert-bubble-sorted xs item (fx+ idx 1) n inserted
+                                (pvec-push acc cur))))))
+
+  ;; Validates and sorts all bubbles in a page/panel batch.
+  (def- sort-bubbles-loop ((raw (pvec VectorSpeechBubble)) (idx i64) (n i64)
+                           (acc (pvec VectorSpeechBubble)))
+    -> (res/Result (pvec VectorSpeechBubble) str)
+    (if (fx>= idx n)
+      (res/Ok acc)
+      (let ((b (pvec-ref raw idx)))
+        (if (not (valid-bubble-p b))
+          (res/Err "VectorSpeechBubble requires non-empty id, editable-text, and svg-path")
+          (sort-bubbles-loop raw (fx+ idx 1) n
+                             (insert-bubble-sorted acc b 0 (pvec-len acc) nil (pvec-empty)))))))
+
+  ;; Compiles a parallel Stage-6 locale typesetting branch without rasterizing text into Stage-5 pixels.
+  (def compile-locale-typesetting ((option-id str) (raw-uri str) (parent-lineage str)
+                                   (locale str) (bubbles (pvec VectorSpeechBubble)) (cas-cid str))
+    -> (res/Result (pair (pvec VectorSpeechBubble) dag/OptionCandidate) str)
+    (cond
+      ((not (valid-locale-tag-p locale)) (res/Err "Unsupported Stage-6 locale branch tag"))
+      ((fx<= (pvec-len bubbles) 0) (res/Err "Stage-6 typesetting requires at least one bubble"))
+      (t
+       (match (sort-bubbles-loop bubbles 0 (pvec-len bubbles) (pvec-empty))
+         ((res/Err e0) (res/Err e0))
+         ((res/Ok sorted)
+          (let ((summary (cat (number-to-string (pvec-len sorted))
+                              " vector bubbles (" locale ")")))
+            (match (dag/build-option-candidate option-id raw-uri parent-lineage
+                                               summary 9400 t cas-cid)
+              ((res/Err e1) (res/Err e1))
+              ((res/Ok cand) (res/Ok (cons sorted cand))))))))))
+
+  ;; Packages a Stage-7 multi-format distribution bundle backed by a FastCDC CAS manifest.
+  (def package-distribution-bundle ((option-id str) (raw-uri str) (parent-lineage str)
+                                    (format-slug str) (locale str)
+                                    (chunk-bytes i64) (chunk-digest str))
+    -> (res/Result PackagedExportArtifact str)
+    (let ((mime (export-format-mime format-slug)))
+      (cond
+        ((fx= (len mime) 0) (res/Err "Unsupported Stage-7 export format"))
+        ((not (valid-locale-tag-p locale)) (res/Err "Unsupported export locale tag"))
+        (t
+         (match (ucg/build-cas-chunk 0 chunk-bytes chunk-digest)
+           ((res/Err e0) (res/Err e0))
+           ((res/Ok chunk)
+            (match (ucg/build-fastcdc-manifest raw-uri mime (pvec-push (pvec-empty) chunk))
+              ((res/Err e1) (res/Err e1))
+              ((res/Ok mf)
+               (let ((summary (cat mime " [" locale "] ("
+                                   (number-to-string (ucg/manifest-total-bytes mf)) " B)")))
+                 (match (dag/build-option-candidate option-id raw-uri parent-lineage
+                                                    summary 9500 t chunk-digest)
+                   ((res/Err e2) (res/Err e2))
+                   ((res/Ok cand)
+                    (res/Ok (make-packagedexportartifact format-slug locale mf cand))))))))))))))

@@ -1,0 +1,70 @@
+PYTHON ?= $(shell if [ -x .venv/bin/python ]; then echo .venv/bin/python; else echo python3; fi)
+BUILD_DIR ?= build
+
+ALIEN ?= $(shell if command -v alien >/dev/null 2>&1; then command -v alien; \
+  elif [ -x "$$HOME/.alien/bin/alien" ]; then echo "$$HOME/.alien/bin/alien"; \
+  elif [ -x "$$HOME/.cache/alien-src/build/alien" ]; then echo "$$HOME/.cache/alien-src/build/alien"; \
+  elif [ -x "../alien/build/alien" ]; then echo "../alien/build/alien"; \
+  else echo ""; fi)
+
+ALIEN_STDLIB ?= $(shell if [ -n "$(ALIEN)" ]; then \
+  d="$$(dirname "$(ALIEN)")"; \
+  if [ -d "$$d/../lib" ]; then echo "$$d/../lib"; \
+  elif [ -d "$$HOME/.alien/lib" ]; then echo "$$HOME/.alien/lib"; \
+  elif [ -d "$$HOME/.cache/alien-src/lib" ]; then echo "$$HOME/.cache/alien-src/lib"; \
+  else echo ""; fi; fi)
+
+.PHONY: all check test-fast build-wasm check-arch check-contracts check-docs sync-site
+
+all: check
+
+check: test-fast check-arch check-contracts check-docs
+
+build-wasm:
+	@if [ -n "$(ALIEN)" ] && [ -n "$(ALIEN_STDLIB)" ]; then \
+		"$(ALIEN)" -O2 --target wasm32-web --lib --wasm-embedded --wasm-minimal-abi \
+			--lib-dir src --lib-dir "$(ALIEN_STDLIB)" \
+			--file wasm/world_wasm.aln --out-obj site/aikit-world-si.wasm; \
+	else \
+		echo "[INFO] alien binary not in PATH; verifying checked-in site/aikit-world-si.wasm"; \
+	fi
+
+test-fast: build-wasm
+	@if [ -n "$(ALIEN)" ] && [ -n "$(ALIEN_STDLIB)" ]; then \
+		mkdir -p "$(BUILD_DIR)"; \
+		for f in src/world/*.aln tests/world_test.aln wasm/world_wasm.aln; do \
+			"$(ALIEN)" --fmt-check --file "$$f"; \
+		done; \
+		for f in src/world/*.aln; do \
+			"$(ALIEN)" --check-only --caps none --strict-types \
+				--lib-dir src --lib-dir "$(ALIEN_STDLIB)" --file "$$f"; \
+		done; \
+		"$(ALIEN)" -O2 --lib-dir src --lib-dir "$(ALIEN_STDLIB)" \
+			--file tests/world_test.aln --bin "$(BUILD_DIR)/aikit-world-si-test"; \
+		"./$(BUILD_DIR)/aikit-world-si-test"; \
+	else \
+		echo "[SKIP] alien compiler not installed locally; verifying precompiled 0-import WASM ABI via Node"; \
+	fi
+	node scripts/verify_contracts_and_redteam.mjs
+
+check-arch:
+	$(PYTHON) tools/arcade_alien.py check --min-balanced 0.85
+
+sync-site:
+	mkdir -p site/contracts
+	cp contracts/openapi.yaml site/contracts/openapi.yaml
+	cp architecture.spec.json site/contracts/architecture.spec.json
+
+check-contracts: sync-site
+	node scripts/verify_contracts_and_redteam.mjs
+
+check-docs: sync-site
+	test -s site/llms.txt
+	test -s site/onboard.md
+	test -s site/aikit-world-si.wasm
+	test -s site/.well-known/mcp/server-card.json
+	test -s docs/CHANGELOG.md
+	cmp -s contracts/openapi.yaml site/contracts/openapi.yaml
+	cmp -s architecture.spec.json site/contracts/architecture.spec.json
+	node --check site/app.js
+	@echo "[DOCS] PASS | llms.txt, onboard.md, aikit-world-si.wasm, server-card.json, CHANGELOG.md, and site/contracts synced"

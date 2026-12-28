@@ -1,0 +1,182 @@
+;;; src/world/comic_pipeline.aln -- L1/L2 Application-layer 7-stage Async Multi-Option
+;;; Comic Studio orchestrator coordinating IntentPackets, surgical patches, and releases.
+;;; Strictly --caps none --strict-types (zero external I/O, zero FFI).
+
+(module world.comic_pipeline
+  (export IntentPacket make-intentpacket
+          intentpacket-intent-id intentpacket-step intentpacket-target-uri
+          intentpacket-prompt intentpacket-estimated-cycles
+          AsyncStageLease make-asyncstagelease
+          asyncstagelease-lease-id asyncstagelease-episode-id
+          asyncstagelease-step asyncstagelease-target-uri asyncstagelease-remaining-cycles
+          SurgicalSuggestionRequest make-surgicalsuggestionrequest
+          PipelineAuditEntry make-pipelineauditentry
+          ComicStudioOrchestrator make-comicstudioorchestrator
+          comicstudioorchestrator-gatekeeper comicstudioorchestrator-dag
+          comicstudioorchestrator-ledger comicstudioorchestrator-audit-log
+          validate-intent new-comic-orchestrator orchestrator-audit-count
+          submit-stage-intent submit-surgical-suggestion
+          switch-branch-option publish-verified-release)
+
+  (import result :as res)
+  (import world.attribution_evals :as ev)
+  (import world.dag_state_core :as dag)
+  (import world.governance_gates :as gov)
+
+  ;; Durable execution Intent Packet modeled after Temporal / Cloudflare Workflows.
+  (struct IntentPacket
+    (intent-id str)
+    (step i64)
+    (target-uri str)
+    (prompt str)
+    (estimated-cycles i64))
+
+  ;; Asynchronous queue lease emitted by comic-pipeline for isolated worker planes.
+  (struct AsyncStageLease
+    (lease-id str)
+    (episode-id str)
+    (step i64)
+    (target-uri str)
+    (remaining-cycles i64))
+
+  ;; Consumer-View Suggestion-First surgical anchor patch request (ucg.suggest -> ucg.patch).
+  (struct SurgicalSuggestionRequest
+    (suggestion-id str)
+    (anchor-uri str)
+    (step i64)
+    (note str)
+    (cycles-budget i64))
+
+  ;; Immutable audit log entry tracking stage transitions and actor attribution.
+  (struct PipelineAuditEntry
+    (actor-id str)
+    (action str)
+    (step i64)
+    (detail str))
+
+  ;; Cohesive application session encapsulating L0 governance, L1/L2 DAG, and L4 attribution ports.
+  (struct ComicStudioOrchestrator
+    (gatekeeper gov/GovernanceGatekeeper)
+    (dag dag/EpisodeOptionDag)
+    (ledger ev/AntiFarmingLedger)
+    (audit-log (pvec PipelineAuditEntry)))
+
+  ;; Validates structural invariants of an incoming IntentPacket before reserving Cycles.
+  (def validate-intent ((pkt IntentPacket)) -> (res/Result IntentPacket str)
+    (let ((st (intentpacket-step pkt)))
+      (cond
+        ((or (fx= (len (intentpacket-intent-id pkt)) 0)
+             (fx= (len (intentpacket-target-uri pkt)) 0))
+         (res/Err "IntentPacket requires non-empty intent-id and target-uri"))
+        ((or (fx< st 1) (fx> st 7))
+         (res/Err "IntentPacket step must be in 1..7"))
+        ((fx< (intentpacket-estimated-cycles pkt) 0)
+         (res/Err "IntentPacket estimated-cycles must be >= 0"))
+        (t (res/Ok pkt)))))
+
+  ;; Initializes a fresh ComicStudioOrchestrator for a series episode.
+  (def new-comic-orchestrator ((series-id str) (episode-id str)
+                               (initial-cycles i64) (owner-signoff bool))
+    -> (res/Result ComicStudioOrchestrator str)
+    (match (dag/new-episode-dag series-id episode-id)
+      ((res/Err e) (res/Err e))
+      ((res/Ok d)
+       (res/Ok (make-comicstudioorchestrator (gov/new-gatekeeper initial-cycles owner-signoff)
+                                             d
+                                             (ev/new-anti-farming-ledger)
+                                             (pvec-empty))))))
+
+  ;; Appends one audit entry to the orchestrator's immutable log.
+  (def- append-audit ((log (pvec PipelineAuditEntry)) (actor str) (act str) (st i64) (det str))
+    -> (pvec PipelineAuditEntry)
+    (pvec-push log (make-pipelineauditentry actor act st det)))
+
+  ;; Returns total number of audited application transitions.
+  (def orchestrator-audit-count ((orch ComicStudioOrchestrator)) -> i64
+    (pvec-len (comicstudioorchestrator-audit-log orch)))
+
+  ;; Enforces L0 RBAC + Reverse-Gas Cycles, DAG idempotency, and emits an AsyncStageLease.
+  (def submit-stage-intent ((orch ComicStudioOrchestrator) (actor-id str) (org-slug str)
+                            (role-code str) (pkt IntentPacket))
+    -> (res/Result (pair ComicStudioOrchestrator AsyncStageLease) str)
+    (match (validate-intent pkt)
+      ((res/Err e0) (res/Err e0))
+      ((res/Ok vp)
+       (let ((st (intentpacket-step vp))
+             (iid (intentpacket-intent-id vp)))
+         (match (gov/authorize-draft-with-cycles (comicstudioorchestrator-gatekeeper orch)
+                                                 actor-id org-slug role-code
+                                                 (intentpacket-estimated-cycles vp))
+           ((res/Err e1) (res/Err e1))
+           ((res/Ok next-gk)
+            (match (dag/enqueue-step-job (comicstudioorchestrator-dag orch) st iid)
+              ((res/Err e2) (res/Err e2))
+              ((res/Ok next-dag)
+               (let* ((rem (gov/reversegasbudget-remaining (gov/governancegatekeeper-budget next-gk)))
+                      (lease (make-asyncstagelease (cat "lease-" iid)
+                                                   (dag/episodeoptiondag-episode-id next-dag)
+                                                   st
+                                                   (intentpacket-target-uri vp)
+                                                   rem))
+                      (next-log (append-audit (comicstudioorchestrator-audit-log orch)
+                                              actor-id "enqueue_stage" st iid))
+                      (next-orch (make-comicstudioorchestrator next-gk next-dag
+                                                               (comicstudioorchestrator-ledger orch)
+                                                               next-log)))
+                 (res/Ok (cons next-orch lease)))))))))))
+
+  ;; Converts a Consumer-View anchor suggestion into an idempotent surgical patch lease.
+  (def submit-surgical-suggestion ((orch ComicStudioOrchestrator) (actor-id str) (org-slug str)
+                                   (role-code str) (req SurgicalSuggestionRequest))
+    -> (res/Result (pair ComicStudioOrchestrator AsyncStageLease) str)
+    (let ((pkt (make-intentpacket (cat "suggest-" (surgicalsuggestionrequest-suggestion-id req))
+                                  (surgicalsuggestionrequest-step req)
+                                  (surgicalsuggestionrequest-anchor-uri req)
+                                  (surgicalsuggestionrequest-note req)
+                                  (surgicalsuggestionrequest-cycles-budget req))))
+      (submit-stage-intent orch actor-id org-slug role-code pkt)))
+
+  ;; Switches active OptionCandidate (A/B/C) in O(1) and returns impacted downstream steps.
+  (def switch-branch-option ((orch ComicStudioOrchestrator) (actor-id str) (org-slug str)
+                             (role-code str) (step i64) (option-id str))
+    -> (res/Result (pair ComicStudioOrchestrator (pvec i64)) str)
+    (match (gov/authorize-draft-with-cycles (comicstudioorchestrator-gatekeeper orch)
+                                            actor-id org-slug role-code 0)
+      ((res/Err e1) (res/Err e1))
+      ((res/Ok next-gk)
+       (match (dag/select-step-option (comicstudioorchestrator-dag orch) step option-id)
+         ((res/Err e2) (res/Err e2))
+         ((res/Ok out)
+          (let* ((next-log (append-audit (comicstudioorchestrator-audit-log orch)
+                                         actor-id "switch_option" step option-id))
+                 (next-orch (make-comicstudioorchestrator next-gk
+                                                          (dag/switchoutcome-dag out)
+                                                          (comicstudioorchestrator-ledger orch)
+                                                          next-log)))
+            (res/Ok (cons next-orch (dag/switchoutcome-impacted-steps out)))))))))
+
+  ;; Promotes a completed 7-stage episode to a Published Release behind L0 Owner + L4 OODA gates.
+  (def publish-verified-release ((orch ComicStudioOrchestrator) (actor-id str) (org-slug str)
+                                 (role-code str) (release-id str) (merkle-root str)
+                                 (consistency-bps i64) (spatial-bps i64)
+                                 (dialogue-bps i64) (layout-bps i64))
+    -> (res/Result (pair ComicStudioOrchestrator i64) str)
+    (match (gov/authorize-public-release (comicstudioorchestrator-gatekeeper orch)
+                                         actor-id org-slug role-code)
+      ((res/Err e1) (res/Err e1))
+      ((res/Ok _)
+       (if (not (dag/all-stages-ready-p (comicstudioorchestrator-dag orch)))
+         (res/Err "Cannot publish release: not all 7 stages are ready")
+         (match (ev/settle-release-scores (comicstudioorchestrator-ledger orch)
+                                          release-id merkle-root
+                                          consistency-bps spatial-bps dialogue-bps layout-bps
+                                          (pvec-empty))
+           ((res/Err e2) (res/Err e2))
+           ((res/Ok settled)
+            (let* ((next-log (append-audit (comicstudioorchestrator-audit-log orch)
+                                           actor-id "publish_release" 7 release-id))
+                   (next-orch (make-comicstudioorchestrator (comicstudioorchestrator-gatekeeper orch)
+                                                            (comicstudioorchestrator-dag orch)
+                                                            (car settled)
+                                                            next-log)))
+              (res/Ok (cons next-orch (cdr settled)))))))))))

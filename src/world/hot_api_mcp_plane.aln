@@ -1,0 +1,202 @@
+;;; src/world/hot_api_mcp_plane.aln -- Stateless Hot API & MCP 2026-07-28 Dual-Era Gateway:
+;;; zero Mcp-Session-Id state, -32022 version negotiation, progressive ~92%-token-saving
+;;; tool discovery, and OpenAPI 3.1 -> @aikitstudio/agul-react / A2UI v0.8 surface mapping.
+;;; Strictly --caps none --strict-types (zero heavy worker imports).
+
+(module world.hot_api_mcp_plane
+  (export McpServerCard make-mcpservercard
+          mcpservercard-name mcpservercard-endpoint
+          mcpservercard-stateless mcpservercard-session-management
+          mcpservercard-primary-version
+          McpToolEntry make-mcptoolentry
+          mcptoolentry-name mcptoolentry-operation-id
+          mcptoolentry-read-only mcptoolentry-summary
+          A2UiSurfaceDescriptor make-a2uisurfacedescriptor
+          a2uisurfacedescriptor-surface-id a2uisurfacedescriptor-a2ui-version
+          a2uisurfacedescriptor-operation-id
+          McpStatelessRequest make-mcpstatelessrequest
+          McpGatewayResponse make-mcpgatewayresponse
+          mcpgatewayresponse-protocol-header mcpgatewayresponse-lease-id
+          mcpgatewayresponse-remaining-cycles
+          McpProtocolError make-mcpprotocolerror
+          mcpprotocolerror-code mcpprotocolerror-message
+          HotMcpGateway make-hotmcpgateway
+          hotmcpgateway-server-card
+          canonical-server-card new-hot-mcp-gateway
+          negotiate-protocol-version discover-tools
+          find-surface-for-operation dispatch-stage-enqueue)
+
+  (import result :as res)
+  (import world.comic_pipeline :as pipe)
+
+  ;; Stateless /.well-known/mcp/server-card.json descriptor (sessionManagement: "none").
+  (struct McpServerCard
+    (name str)
+    (endpoint str)
+    (stateless bool)
+    (session-management str)
+    (primary-version str))
+
+  ;; Compact directory-first MCP v2 tool metadata entry (server/discover).
+  (struct McpToolEntry
+    (name str)
+    (operation-id str)
+    (read-only bool)
+    (summary str))
+
+  ;; Declarative @aikitstudio/agul-react & A2UI v0.8 surface binding projected from OpenAPI 3.1.
+  (struct A2UiSurfaceDescriptor
+    (surface-id str)
+    (a2ui-version str)
+    (operation-id str))
+
+  ;; Per-request stateless MCP _meta envelope (zero server-side session state).
+  (struct McpStatelessRequest
+    (declared-version str)
+    (actor-id str)
+    (org-slug str)
+    (role-code str))
+
+  ;; Deterministic gateway response carrying negotiated MCP header and async lease telemetry.
+  (struct McpGatewayResponse
+    (protocol-header str)
+    (lease-id str)
+    (remaining-cycles i64))
+
+  ;; Structured JSON-RPC 2.0 error (-32022 UnsupportedProtocolVersionError on unknown version).
+  (struct McpProtocolError
+    (code i64)
+    (message str))
+
+  ;; Ultra-slim Hot Control Plane keeping heavy render & PDF/CBZ dependencies out of the hot bundle.
+  (struct HotMcpGateway
+    (server-card McpServerCard)
+    (catalog (pvec McpToolEntry))
+    (surfaces (pvec A2UiSurfaceDescriptor)))
+
+  ;; Builds the canonical MCP 2026-07-28 Stateless Dual-Era server card.
+  (def canonical-server-card () -> McpServerCard
+    (make-mcpservercard "aikit-world-si-mcp" "/mcp/v2" t "none" "2026-07-28"))
+
+  ;; Builds the compact 7-verb progressive MCP tool catalog.
+  (def- default-tool-catalog () -> (pvec McpToolEntry)
+    (pvec-push
+      (pvec-push
+        (pvec-push
+          (pvec-push
+            (pvec-push
+              (pvec-push
+                (pvec-push (pvec-empty)
+                           (make-mcptoolentry "ucg.read" "getUcgAnchorNode" t
+                                              "Read minimal neighborhood around ucg:// anchor"))
+                (make-mcptoolentry "ucg.suggest" "createAnchorSuggestion" nil
+                                   "Attach Suggestion-First prompt to ucg:// anchor"))
+              (make-mcptoolentry "comic.bible.upsert" "upsertCharacterBible" nil
+                                 "Upsert model-agnostic Stage-1 Character Bible"))
+            (make-mcptoolentry "comic.stage.enqueue" "enqueueComicStageJob" nil
+                               "Enqueue async 7-stage comic IntentPacket"))
+          (make-mcptoolentry "comic.option.select" "selectStageOptionBranch" nil
+                             "O(1) non-destructive multi-option A/B/C switch"))
+        (make-mcptoolentry "ucg.verify" "getEpisodeOptionDag" t
+                           "Inspect 7-stage Multi-Option DAG and lineage"))
+      (make-mcptoolentry "ucg.accept" "acceptOptionAndPublish" nil
+                         "Verify L4 OODA gates and publish release")))
+
+  ;; Builds the 5 declarative OpenAPI 3.1 -> AGUL / A2UI v0.8 surface bindings.
+  (def- default-a2ui-surfaces () -> (pvec A2UiSurfaceDescriptor)
+    (pvec-push
+      (pvec-push
+        (pvec-push
+          (pvec-push
+            (pvec-push (pvec-empty)
+                       (make-a2uisurfacedescriptor "agul.comic.bible" "0.8" "upsertCharacterBible"))
+            (make-a2uisurfacedescriptor "agul.comic.switcher" "0.8" "selectStageOptionBranch"))
+          (make-a2uisurfacedescriptor "agul.ucg.consumer" "0.8" "getUcgAnchorNode"))
+        (make-a2uisurfacedescriptor "agul.ucg.review" "0.8" "createAnchorSuggestion"))
+      (make-a2uisurfacedescriptor "agul.comic.qc" "0.8" "acceptOptionAndPublish")))
+
+  ;; Constructs a fresh Stateless HotMcpGateway instance.
+  (def new-hot-mcp-gateway () -> HotMcpGateway
+    (make-hotmcpgateway (canonical-server-card)
+                        (default-tool-catalog)
+                        (default-a2ui-surfaces)))
+
+  ;; Negotiates Stateless Dual-Era MCP protocol version (2026-07-28 first, -32022 on unknown).
+  (def negotiate-protocol-version ((declared str)) -> (res/Result str McpProtocolError)
+    (cond
+      ((or (fx= (len declared) 0) (equal declared "2026-07-28")) (res/Ok "2026-07-28"))
+      ((equal declared "2025-11-25") (res/Ok "2025-11-25"))
+      ((equal declared "2025-06-18") (res/Ok "2025-06-18"))
+      ((equal declared "2025-03-26") (res/Ok "2025-03-26"))
+      (t (res/Err (make-mcpprotocolerror -32022
+                                         (cat "UnsupportedProtocolVersionError: " declared))))))
+
+  ;; Pure O(|haystack|) substring check without importing non-strict helpers.
+  (def- substr-at-p ((hay str) (needle str) (pos i64) (nlen i64)) -> bool
+    (equal (sub hay pos (fx+ pos nlen)) needle))
+
+  ;; Scans hay for needle in O(|hay| * |needle|) over compact <= 64-byte tool names.
+  (def- str-contains-loop ((hay str) (needle str) (pos i64) (limit i64) (nlen i64)) -> bool
+    (cond
+      ((fx= nlen 0) t)
+      ((fx> pos limit) nil)
+      ((substr-at-p hay needle pos nlen) t)
+      (t (str-contains-loop hay needle (fx+ pos 1) limit nlen))))
+
+  ;; Filters catalog entries matching query in name or operationId.
+  (def- filter-tools-loop ((cat-vec (pvec McpToolEntry)) (q str) (idx i64) (n i64)
+                           (acc (pvec McpToolEntry))) -> (pvec McpToolEntry)
+    (if (fx>= idx n)
+      acc
+      (let* ((entry (pvec-ref cat-vec idx))
+             (nm (mcptoolentry-name entry))
+             (qlen (len q))
+             (hit (or (fx= qlen 0)
+                      (str-contains-loop nm q 0 (fx- (len nm) qlen) qlen))))
+        (filter-tools-loop cat-vec q (fx+ idx 1) n
+                           (if hit (pvec-push acc entry) acc)))))
+
+  ;; Progressive tool discovery returning only matching compact projections.
+  (def discover-tools ((gw HotMcpGateway) (query str)) -> (pvec McpToolEntry)
+    (let ((c (hotmcpgateway-catalog gw)))
+      (filter-tools-loop c query 0 (pvec-len c) (pvec-empty))))
+
+  ;; Looks up an A2UI v0.8 surface descriptor by OpenAPI 3.1 operationId.
+  (def- surface-loop ((xs (pvec A2UiSurfaceDescriptor)) (op-id str) (idx i64) (n i64))
+    -> (res/Option A2UiSurfaceDescriptor)
+    (if (fx>= idx n)
+      (res/None)
+      (let ((item (pvec-ref xs idx)))
+        (if (equal (a2uisurfacedescriptor-operation-id item) op-id)
+          (res/Some item)
+          (surface-loop xs op-id (fx+ idx 1) n)))))
+
+  ;; Resolves the declarative AGUL / A2UI v0.8 surface bound to an OpenAPI operationId.
+  (def find-surface-for-operation ((gw HotMcpGateway) (operation-id str))
+    -> (res/Option A2UiSurfaceDescriptor)
+    (let ((sfs (hotmcpgateway-surfaces gw)))
+      (surface-loop sfs operation-id 0 (pvec-len sfs))))
+
+  ;; Negotiates MCP protocol version and dispatches an async stage intent via comic-pipeline.
+  (def dispatch-stage-enqueue ((gw HotMcpGateway) (req McpStatelessRequest)
+                               (orch pipe/ComicStudioOrchestrator)
+                               (intent-id str) (step i64) (target-uri str)
+                               (prompt str) (estimated-cycles i64))
+    -> (res/Result (pair pipe/ComicStudioOrchestrator McpGatewayResponse) McpProtocolError)
+    (let ((_ (hotmcpgateway-server-card gw)))
+      (match (negotiate-protocol-version (mcpstatelessrequest-declared-version req))
+        ((res/Err perr) (res/Err perr))
+        ((res/Ok ver)
+         (let ((pkt (pipe/make-intentpacket intent-id step target-uri prompt estimated-cycles)))
+           (match (pipe/submit-stage-intent orch
+                                            (mcpstatelessrequest-actor-id req)
+                                            (mcpstatelessrequest-org-slug req)
+                                            (mcpstatelessrequest-role-code req)
+                                            pkt)
+             ((res/Err derr) (res/Err (make-mcpprotocolerror -32000 derr)))
+             ((res/Ok out)
+              (let* ((lease (cdr out))
+                     (resp (make-mcpgatewayresponse ver
+                                                    (pipe/asyncstagelease-lease-id lease)
+                                                    (pipe/asyncstagelease-remaining-cycles lease))))
+                (res/Ok (cons (car out) resp)))))))))))

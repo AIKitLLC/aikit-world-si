@@ -1,0 +1,19 @@
+graph TD
+    AttributionEvals["AttributionEvals\n(17 entities)"]
+    ComicPipeline["ComicPipeline\n(13 entities)"]
+    DagStateCore["DagStateCore\n(18 entities)"]
+    GovernanceGates["GovernanceGates\n(13 entities)"]
+    HotApiMcpPlane["HotApiMcpPlane\n(19 entities)"]
+    MediaRenderWorkers["MediaRenderWorkers\n(11 entities)"]
+    TypesettingExportWorker["TypesettingExportWorker\n(9 entities)"]
+    UcgIpGraph["UcgIpGraph\n(16 entities)"]
+    AttributionEvals --> UcgIpGraph
+    ComicPipeline --> AttributionEvals
+    ComicPipeline --> DagStateCore
+    ComicPipeline --> GovernanceGates
+    DagStateCore --> UcgIpGraph
+    HotApiMcpPlane --> ComicPipeline
+    MediaRenderWorkers --> AttributionEvals
+    MediaRenderWorkers --> DagStateCore
+    TypesettingExportWorker --> DagStateCore
+    TypesettingExportWorker --> UcgIpGraph

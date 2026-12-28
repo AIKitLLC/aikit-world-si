@@ -1,0 +1,105 @@
+{
+  "repository": "AIKitLLC/aikit-world-si",
+  "language": "alien (.aln)",
+  "arcade_version": "0.7.0",
+  "verdict": "PASS",
+  "errors": 0,
+  "warnings": 0,
+  "num_entities": 116,
+  "unmapped_entities": 0,
+  "spec_coverage": 1.0,
+  "smells_total": 0,
+  "dependency_cycles": 0,
+  "link_overload": 0,
+  "concern_overload": 0,
+  "cohesion_family": 0.8169,
+  "metrics": {
+    "RCI": 0.8186,
+    "TurboMQ": 6.5273,
+    "BasicMQ": 0.8159,
+    "IntraConnectivity": 0.1081,
+    "InterConnectivity": 0.0189,
+    "TwoWayPairRatio": 0.0,
+    "DependencyHealth": 0.9896,
+    "ComponentBalance": 0.8707,
+    "HubBalance": 0.5714,
+    "BoundaryClarity": 0.9464,
+    "DependencyDistribution": 0.75,
+    "SmellDiscipline": 1.0,
+    "PrincipleAlignmentScore": 0.9175,
+    "BalancedArchitectureScore": 0.8796
+  },
+  "principle_signals": {
+    "AcyclicDependencies": 1.0,
+    "LayeringHealth": 0.9922,
+    "ResponsibilityFocus": 1.0,
+    "InterfaceSegregation": 1.0,
+    "ComponentBalance": 0.8707,
+    "HubBalance": 0.5714,
+    "BoundaryClarity": 0.9464,
+    "DependencyDistribution": 0.75,
+    "SmellDiscipline": 1.0
+  },
+  "component_sizes": {
+    "attribution-evals": 17,
+    "comic-pipeline": 13,
+    "dag-state-core": 18,
+    "governance-gates": 13,
+    "hot-api-mcp-plane": 19,
+    "media-render-workers": 11,
+    "typesetting-export-worker": 9,
+    "ucg-ip-graph": 16
+  },
+  "component_edges": [
+    {
+      "from": "attribution-evals",
+      "to": "ucg-ip-graph",
+      "count": 2
+    },
+    {
+      "from": "comic-pipeline",
+      "to": "attribution-evals",
+      "count": 3
+    },
+    {
+      "from": "comic-pipeline",
+      "to": "dag-state-core",
+      "count": 7
+    },
+    {
+      "from": "comic-pipeline",
+      "to": "governance-gates",
+      "count": 7
+    },
+    {
+      "from": "dag-state-core",
+      "to": "ucg-ip-graph",
+      "count": 2
+    },
+    {
+      "from": "hot-api-mcp-plane",
+      "to": "comic-pipeline",
+      "count": 4
+    },
+    {
+      "from": "media-render-workers",
+      "to": "attribution-evals",
+      "count": 2
+    },
+    {
+      "from": "media-render-workers",
+      "to": "dag-state-core",
+      "count": 2
+    },
+    {
+      "from": "typesetting-export-worker",
+      "to": "dag-state-core",
+      "count": 4
+    },
+    {
+      "from": "typesetting-export-worker",
+      "to": "ucg-ip-graph",
+      "count": 4
+    }
+  ]
+}

@@ -1,0 +1,126 @@
+;;; src/world/media_render_workers.aln -- Isolated L3 Media Coprocessor Worker Plane:
+;;; decoupled from Hot API (-1.4 MiB split), 3-tier MLX/CUDA/TEE routing, org_private IP
+;;; isolation, 10% deterministic spot-check, and 4-layer panel assets.
+;;; Strictly --caps none --strict-types (zero external I/O, zero FFI).
+
+(module world.media_render_workers
+  (export PanelLayerEntry make-panellayerentry
+          panellayerentry-role panellayerentry-layer-cid
+          LayeredPanelAsset make-layeredpanelasset
+          layeredpanelasset-panel-index layeredpanelasset-backend-slug
+          layeredpanelasset-route-tier layeredpanelasset-layers
+          layeredpanelasset-consistency-bps
+          FleetAvailabilitySnapshot make-fleetavailabilitysnapshot
+          MediaRenderWorkerPool make-mediarenderworkerpool
+          FinalizedPanelRender make-finalizedpanelrender
+          finalizedpanelrender-asset finalizedpanelrender-receipt finalizedpanelrender-candidate
+          valid-render-backend-p default-media-worker-pool
+          select-compute-tier verify-spot-check finalize-layered-panel-option)
+
+  (import result :as res)
+  (import world.attribution_evals :as ev)
+  (import world.dag_state_core :as dag)
+
+  ;; Decomposed raster/SVG panel layer stored in FastCDC CAS (background, character, prop, fx).
+  (struct PanelLayerEntry
+    (role str)
+    (layer-cid str))
+
+  ;; Multi-layer Stage-5 panel synthesis output enabling local inpaint without full-page redraw.
+  (struct LayeredPanelAsset
+    (panel-index i64)
+    (backend-slug str)
+    (route-tier str)
+    (layers (pvec PanelLayerEntry))
+    (consistency-bps i64))
+
+  ;; Fleet node capability snapshot advertised by service.llm_inference and media coprocessors.
+  (struct FleetAvailabilitySnapshot
+    (deterministic-svg-crop bool)
+    (warm-local-mlx-cuda bool)
+    (attested-tee-pool bool)
+    (cloud-failover bool))
+
+  ;; Stateless worker routing and anti-spoofing spot-check configuration.
+  (struct MediaRenderWorkerPool
+    (spot-check-modulus i64))
+
+  ;; Verified Stage-5 render output bundling LayeredPanelAsset, CalcReceiptV2, and OptionCandidate.
+  (struct FinalizedPanelRender
+    (asset LayeredPanelAsset)
+    (receipt ev/CalcReceiptV2)
+    (candidate dag/OptionCandidate))
+
+  ;; Validates swappable generative adapter slugs so creator IP avoids model lock-in.
+  (def valid-render-backend-p ((slug str)) -> bool
+    (or (equal slug "nano-banana-3-layered")
+        (equal slug "qwen-image-layered")
+        (equal slug "veo3-9x16-teaser")
+        (equal slug "kling-motion")))
+
+  ;; Default media worker pool enforcing a 10% deterministic spot-check cadence.
+  (def default-media-worker-pool () -> MediaRenderWorkerPool
+    (make-mediarenderworkerpool 10))
+
+  ;; Validates that a LayeredPanelAsset carries a known adapter and non-empty layer stack.
+  (def- validate-layered-asset ((asset LayeredPanelAsset)) -> (res/Result LayeredPanelAsset str)
+    (cond
+      ((not (valid-render-backend-p (layeredpanelasset-backend-slug asset)))
+       (res/Err "Unsupported render backend adapter slug"))
+      ((fx<= (pvec-len (layeredpanelasset-layers asset)) 0)
+       (res/Err "LayeredPanelAsset requires at least one decomposed layer"))
+      (t (res/Ok asset))))
+
+  ;; Routes a job across 0-LLM -> Tier 1 Warm MLX/CUDA -> Tier 2 TEE -> Tier 3 Cloud without leaking org_private IP.
+  (def select-compute-tier ((security-tier str) (fleet FleetAvailabilitySnapshot))
+    -> (res/Result str str)
+    (cond
+      ((fleetavailabilitysnapshot-deterministic-svg-crop fleet)
+       (res/Ok "0_llm_deterministic_script"))
+      ((fleetavailabilitysnapshot-warm-local-mlx-cuda fleet)
+       (res/Ok "tier1_warm_local_mlx_cuda"))
+      ((equal security-tier "org_private")
+       (res/Err "NoEligibleComputeTier: org_private workload cannot egress to external pools"))
+      ((equal security-tier "tee_attested")
+       (if (fleetavailabilitysnapshot-attested-tee-pool fleet)
+         (res/Ok "tier2_attested_gpu_pool")
+         (res/Err "NoEligibleComputeTier: tee_attested workload rejected unattested cloud spot")))
+      ((equal security-tier "public_spot")
+       (cond
+         ((fleetavailabilitysnapshot-attested-tee-pool fleet) (res/Ok "tier2_attested_gpu_pool"))
+         ((fleetavailabilitysnapshot-cloud-failover fleet) (res/Ok "tier3_cloud_failover"))
+         (t (res/Err "NoEligibleComputeTier: all fleet tiers offline"))))
+      (t (res/Err "Unknown security_tier value"))))
+
+  ;; Enforces deterministic 5-10% spot-check digest parity on sampled job nonces.
+  (def verify-spot-check ((pool MediaRenderWorkerPool) (sample-nonce i64)
+                          (worker-output-hex str) (reference-spot-hex str)) -> (res/Result bool str)
+    (let* ((raw-mod (mediarenderworkerpool-spot-check-modulus pool))
+           (modulus (if (fx<= raw-mod 0) 10 raw-mod)))
+      (cond
+        ((not (fx= (fxmod sample-nonce modulus) 0)) (res/Ok nil))
+        ((and (fx> (len reference-spot-hex) 0) (equal worker-output-hex reference-spot-hex))
+         (res/Ok t))
+        (t
+         (res/Err "Spot-check output digest mismatch: fraudulent coprocessor node flagged")))))
+
+  ;; Finalizes a Stage-5 panel render into a verified CalcReceiptV2 + non-destructive OptionCandidate.
+  (def finalize-layered-panel-option ((option-id str) (raw-uri str) (parent-lineage str)
+                                      (worker-id str) (model-sha str) (lineage-sha str)
+                                      (output-sha str) (sig-hex str) (asset LayeredPanelAsset))
+    -> (res/Result FinalizedPanelRender str)
+    (match (validate-layered-asset asset)
+      ((res/Err e0) (res/Err e0))
+      ((res/Ok va)
+       (match (ev/mint-verified-receipt option-id raw-uri worker-id
+                                        model-sha lineage-sha output-sha sig-hex 25)
+         ((res/Err e1) (res/Err e1))
+         ((res/Ok rcpt)
+          (let ((summary (cat "panel#" (number-to-string (layeredpanelasset-panel-index va))
+                              " via " (layeredpanelasset-backend-slug va))))
+            (match (dag/build-option-candidate option-id raw-uri parent-lineage summary
+                                               (layeredpanelasset-consistency-bps va)
+                                               t output-sha)
+              ((res/Err e2) (res/Err e2))
+              ((res/Ok cand)
+               (res/Ok (make-finalizedpanelrender va rcpt cand)))))))))))
