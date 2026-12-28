@@ -26,8 +26,18 @@ build-wasm:
 	@if [ -n "$(ALIEN)" ] && [ -n "$(ALIEN_STDLIB)" ]; then \
 		"$(ALIEN)" --target wasm32 --strict-types --strict-c-abi -O1 --lib \
 			--wasm-strip --wasm-no-eh --wasm-compact --wasm-min-pages 8 \
-			--lib-dir src --lib-dir "$(ALIEN_STDLIB)" \
+			--lib-dir src --lib-dir wasm --lib-dir "$(ALIEN_STDLIB)" \
 			--file wasm/world_wasm.aln --out-obj site/aikit-world-si.wasm; \
+		mkdir -p site/runtimes/studio-ops; \
+		"$(ALIEN)" --target wasm32 --strict-types --strict-c-abi -O1 --lib \
+			--wasm-strip --wasm-no-eh --wasm-compact --wasm-min-pages 8 \
+			--lib-dir src --lib-dir wasm --lib-dir "$(ALIEN_STDLIB)" \
+			--file wasm/comic_studio_ops_wasm.aln --out-obj site/runtimes/studio-ops/comic-studio-ops.wasm; \
+		mkdir -p site/runtimes/raster; \
+		"$(ALIEN)" --target wasm32 --strict-types --strict-c-abi -O1 --lib \
+			--wasm-strip --wasm-no-eh --wasm-compact --wasm-min-pages 16 \
+			--lib-dir wasm --lib-dir "$(ALIEN_STDLIB)" \
+			--file wasm/comic_raster_wasm.aln --out-obj site/runtimes/raster/comic-raster.wasm; \
 	else \
 		echo "[INFO] alien binary not in PATH; verifying checked-in site/aikit-world-si.wasm"; \
 	fi
@@ -42,9 +52,16 @@ test-fast: build-wasm
 			"$(ALIEN)" --check-only --caps none --strict-types \
 				--lib-dir src --lib-dir "$(ALIEN_STDLIB)" --file "$$f"; \
 		done; \
-		"$(ALIEN)" -O1 --lib-dir src --lib-dir "$(ALIEN_STDLIB)" \
+		"$(ALIEN)" -O1 --lib-dir src --lib-dir wasm --lib-dir "$(ALIEN_STDLIB)" \
 			--file tests/world_test.aln --bin "$(BUILD_DIR)/aikit-world-si-test"; \
 		"./$(BUILD_DIR)/aikit-world-si-test"; \
+		for f in wasm/ops/*.aln; do \
+			"$(ALIEN)" --check-only --caps none --strict-types \
+				--lib-dir wasm --lib-dir "$(ALIEN_STDLIB)" --file "$$f"; \
+		done; \
+		"$(ALIEN)" -O1 --lib-dir wasm --lib-dir "$(ALIEN_STDLIB)" \
+			--file tests/ops_leaf_test.aln --bin "$(BUILD_DIR)/ops-leaf-test"; \
+		"./$(BUILD_DIR)/ops-leaf-test"; \
 	else \
 		echo "[SKIP] alien compiler not installed locally; verifying precompiled 0-import WASM ABI via Node"; \
 	fi

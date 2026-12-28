@@ -1,0 +1,40 @@
+;;; wasm/comic_raster_wasm.aln -- Separate zero-import wasm32 facade over `ops.comic_raster_png`
+;;; (alien/lib/svg + raster + png_enc). Kept separate from hot `aikit-world-si.wasm` and
+;;; `comic-studio-ops.wasm` (6-Worker Split rule).
+
+(import result :as res)
+(import ops.comic_raster_png :as rp)
+
+(def raster-abi-version () -> i64 1)
+
+(def- write-fit ((dst int) (cap i64) (payload str)) -> i64 !ffi
+  (let ((n (len payload)))
+    (cond
+      ((or (fx< cap n) (fx< cap 0)) -1)
+      ((fx= n 0) 0)
+      ((ffi-ptr-null? dst) -1)
+      (t (progn (ffi-write-bytes dst n payload) n)))))
+
+(def- read-bounded ((ptr int) (n i64) (max-n i64)) -> (? str) !ffi
+  (cond
+    ((or (fx< n 0) (fx> n max-n)) nil)
+    ((fx= n 0) "")
+    ((ffi-ptr-null? ptr) nil)
+    (t (ffi-read-str ptr n))))
+
+;; Renders an SVG XML document into anti-aliased RGBA PNG bytes (width/height = 0 uses SVG viewBox).
+(def raster-svg-to-png ((svg-ptr int) (svg-len i64) (width i64) (height i64)
+                        (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (let ((xml (read-bounded svg-ptr svg-len 524288)))
+    (if (null xml)
+      -1
+      (match (if (and (fx> width 0) (fx> height 0))
+               (rp/render-svg-to-png-sized xml width height)
+               (rp/render-svg-to-png xml))
+        ((res/Err _) -2)
+        ((res/Ok png-bytes) (write-fit out-ptr out-cap png-bytes))))))
+
+(export-c "raster_abi_version" raster-abi-version () -> i32 :on-error -1)
+(export-c "raster_svg_to_png" raster-svg-to-png
+          ((svg-ptr c-ptr) (svg-len i32) (width i32) (height i32)
+           (out-ptr c-ptr) (out-cap i32)) -> i32 :on-error -1)

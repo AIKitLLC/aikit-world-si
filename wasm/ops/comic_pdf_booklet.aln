@@ -1,0 +1,94 @@
+;;; wasm/ops/comic_pdf_booklet.aln -- [LEAF] Pure-Alien (--caps none --strict-types) PDF 1.7 Booklet Writer.
+;;; Wraps official Alien stdlib `pdf_write` + `pdf_layout` (zero internal world.* or sibling imports).
+;;; Supports:
+;;;   1. Script & Production Booklet PDF (`render-script-pdf`)
+;;;   2. Illustrated Comic Book PDF embedding REAL JPEG panel images (`render-comic-jpeg-pdf`)
+;;;      using length-prefixed binary pack: [count:u32le] followed by count * ([len:u32le][jpeg_bytes]).
+
+(module ops.comic_pdf_booklet
+  (export render-script-pdf
+          render-comic-jpeg-pdf)
+
+  (import result :as res)
+  (import pdf_write :as pw)
+  (import pdf_layout :as pl)
+
+  ;; Decodes an unsigned 32-bit little-endian integer at byte offset off.
+  (def- dec-u32-le ((s str) (off i64)) -> i64
+    (fx+ (fx+ (byte s off) (fxshl (byte s (fx+ off 1)) 8))
+         (fx+ (fxshl (byte s (fx+ off 2)) 16) (fxshl (byte s (fx+ off 3)) 24))))
+
+  ;; Renders a deterministic %PDF-1.7 text script & production booklet.
+  (def render-script-pdf ((title str) (body-text str)) -> (res/Result str str)
+    (let ((w0 (->> (pw/new-writer)
+                (pw/set-info "Title" title)
+                (pw/set-info "Producer" "AIKit-WORLD SI Pure-Alien ops.comic_pdf_booklet")
+                (pw/add-page 595.0 842.0)
+                (pw/set-margins 48.0 48.0 52.0 52.0)
+                (pw/set-fill-rgb 0.05 0.46 0.43)
+                (pw/rect 48.0 786.0 499.0 6.0 'fill)
+                (pw/set-fill-rgb 0.07 0.09 0.11)
+                (pl/heading title 1)
+                (pl/spacer 6.0)
+                (pl/paragraph "Generated deterministically by Pure-Alien (--caps none) stdlib: pdf_write + pdf_layout."
+                              (pl/parastyle-with-size (pl/default-para) 9.5))
+                (pl/spacer 10.0)
+                (pl/paragraph body-text (pl/default-para)))))
+      (pw/render w0)))
+
+  ;; Decodes an unsigned 16-bit little-endian integer at byte offset off.
+  (def- dec-u16-le ((s str) (off i64)) -> i64
+    (fx+ (byte s off) (fxshl (byte s (fx+ off 1)) 8)))
+
+  ;; Places JPEG panel images 2-per-page across A4 pages with teal header bars & page footers.
+  ;; Entry layout: [w:u16le][h:u16le][jlen:u32le][jpeg_bytes]
+  (def- place-jpegs-loop ((pack str) (nbytes i64) (off i64) (idx i64) (total i64) (w0 pw/Writer))
+    -> pw/Writer
+    (cond
+      ((or (fx>= idx total) (fx> (fx+ off 8) nbytes)) w0)
+      (t
+       (let* ((iw-i (dec-u16-le pack off))
+              (ih-i (dec-u16-le pack (fx+ off 2)))
+              (jlen (dec-u32-le pack (fx+ off 4)))
+              (jstart (fx+ off 8))
+              (jend (fx+ jstart jlen)))
+         (if (or (fx<= iw-i 0) (fx<= ih-i 0) (fx<= jlen 0) (fx> jend nbytes))
+           (pw/fail "pdf: invalid jpeg pack entry" w0)
+           (let* ((slot (fxmod idx 2))
+                  (w-page (if (fx= slot 0)
+                            (->> (pw/add-page 595.0 842.0 w0)
+                              (pw/set-fill-rgb 0.05 0.46 0.43)
+                              (pw/rect 42.0 806.0 511.0 4.0 'fill)
+                              (pw/set-fill-rgb 0.36 0.44 0.50)
+                              (pw/set-font "Helvetica" 8.5)
+                              (pw/text 42.0 24.0 (cat "AIKit-WORLD SI Pure-Alien %PDF-1.7  |  Page "
+                                                      (number-to-string (fx+ (fx/ idx 2) 1)))))
+                            w0))
+                  (jpeg (sub pack jstart jend))
+                  (py (if (fx= slot 0) 432.0 64.0))
+                  (iw (f64 iw-i))
+                  (ih (f64 ih-i))
+                  (sc (if (f64< (f64/ 511.0 iw) (f64/ 346.0 ih))
+                        (f64/ 511.0 iw)
+                        (f64/ 346.0 ih)))
+                  (dw (f64* iw sc))
+                  (dh (f64* ih sc))
+                  (dx (f64+ 42.0 (f64/ (f64- 511.0 dw) 2.0)))
+                  (dy (f64+ py (f64/ (f64- 346.0 dh) 2.0)))
+                  (w-next (bind ((nm str) (w1 pw/Writer))
+                            (pw/image-jpeg jpeg w-page)
+                            (pw/draw-image nm dx dy dw dh w1))))
+             (place-jpegs-loop pack nbytes jend (fx+ idx 1) total w-next)))))))
+
+  ;; Renders a multi-page illustrated %PDF-1.7 comic booklet embedding REAL JPEG panel art.
+  (def render-comic-jpeg-pdf ((title str) (pack str)) -> (res/Result str str)
+    (let ((n (len pack)))
+      (if (fx< n 4)
+        (res/Err "pdf: empty jpeg pack")
+        (let ((count (dec-u32-le pack 0)))
+          (if (or (fx< count 1) (fx> count 24))
+            (res/Err "pdf: panel count must be in 1..24")
+            (let ((w0 (->> (pw/new-writer)
+                        (pw/set-info "Title" title)
+                        (pw/set-info "Producer" "AIKit-WORLD SI Pure-Alien pdf_write JPEG"))))
+              (pw/render (place-jpegs-loop pack n 4 0 count w0)))))))))

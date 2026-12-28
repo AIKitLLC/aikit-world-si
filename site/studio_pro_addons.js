@@ -218,9 +218,20 @@
           res.text || res.prompt
         );
       });
-      $("pro-orig-btn")?.addEventListener("click", () => {
+      $("pro-orig-btn")?.addEventListener("click", async () => {
         const src = $("pro-orig-src").value;
         const corpus = [ep.arc?.logline || "", ...(ep.panels || []).flatMap((p) => [p.description || "", ...((p.bubbles?.[loc] || []).map((b) => b.text || ""))])].join(" ");
+        if (window.StudioOpsWasm) {
+          try {
+            const hits = await window.StudioOpsWasm.sixGramOverlap(src, corpus);
+            $("pro-orig-res").innerHTML = hits < 0
+              ? "Invalid text bounds."
+              : hits === 0
+                ? `<span class="pill pill-ok">0 shared 6-grams — Pure-Alien WASM Original!</span>`
+                : `<span class="pill pill-err">${hits} shared 6-gram(s) detected (Pure-Alien WASM)!</span>`;
+            return;
+          } catch { /* fallback to JS */ }
+        }
         const ov = P.computeOriginalityOverlap(src, corpus);
         $("pro-orig-res").innerHTML = !ov.checked
           ? "Enter at least 6 words of reference text."
@@ -301,8 +312,65 @@
             </select>
           </label>`).join("")}
         </div>
+        <div class="card-subtle" style="margin-top:0.75rem;">
+          <div class="row-between" style="margin-bottom:0.45rem;">
+            <strong>Pure-Alien 3D Mannequin &amp; Camera Rig (<code>ops.comic_camera_3d</code>)</strong>
+            <span class="pill pill-accent mono" id="pro-cam3d-stat">WASM ready</span>
+          </div>
+          <div class="row" style="gap:1rem;align-items:center;">
+            <canvas id="pro-cam3d-canvas" width="360" height="220" style="width:320px;max-width:100%;height:auto;border-radius:8px;border:1px solid var(--border-strong);background:#071014;"></canvas>
+            <div style="flex:1;min-width:200px;display:flex;flex-direction:column;gap:0.4rem;">
+              <label class="tiny">Yaw (<span id="cam-yaw-v">25</span>&deg;) <input type="range" id="cam-yaw" min="-180" max="180" value="25" /></label>
+              <label class="tiny">Pitch (<span id="cam-pit-v">-8</span>&deg;) <input type="range" id="cam-pit" min="-45" max="45" value="-8" /></label>
+              <label class="tiny">Lens (<span id="cam-foc-v">35</span>mm) <input type="range" id="cam-foc" min="16" max="85" value="35" /></label>
+              <label class="tiny">Subject X (<span id="cam-sx-v">0</span>cm) <input type="range" id="cam-sx" min="-90" max="90" value="0" /></label>
+            </div>
+          </div>
+        </div>
       </div>`;
       body.appendChild(box);
+      const drawCam3d = async () => {
+        const yaw = Number($("cam-yaw")?.value || 25);
+        const pit = Number($("cam-pit")?.value || -8);
+        const foc = Number($("cam-foc")?.value || 35);
+        const sx = Number($("cam-sx")?.value || 0);
+        if ($("cam-yaw-v")) $("cam-yaw-v").textContent = String(yaw);
+        if ($("cam-pit-v")) $("cam-pit-v").textContent = String(pit);
+        if ($("cam-foc-v")) $("cam-foc-v").textContent = String(foc);
+        if ($("cam-sx-v")) $("cam-sx-v").textContent = String(sx);
+        const cv = $("pro-cam3d-canvas");
+        if (!cv || !window.StudioOpsWasm) return;
+        try {
+          const rig = await window.StudioOpsWasm.projectCameraRig(yaw, pit, foc, sx);
+          const ctx = cv.getContext("2d");
+          ctx.fillStyle = "#071014";
+          ctx.fillRect(0, 0, 360, 220);
+          // Floor quad
+          ctx.strokeStyle = "rgba(20, 184, 166, 0.45)";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          rig.floor.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+          ctx.closePath();
+          ctx.stroke();
+          // Skeleton bones
+          const j = rig.joints;
+          const bones = [["head","neck"],["neck","hip"],["l_sh","r_sh"],["l_sh","l_ha"],["r_sh","r_ha"],["hip","l_ft"],["hip","r_ft"]];
+          ctx.strokeStyle = "#f59e0b";
+          ctx.lineWidth = 2.6;
+          for (const [a, b] of bones) {
+            ctx.beginPath(); ctx.moveTo(j[a][0], j[a][1]); ctx.lineTo(j[b][0], j[b][1]); ctx.stroke();
+          }
+          ctx.fillStyle = "#ccfbf1";
+          ctx.beginPath(); ctx.arc(j.head[0], j.head[1], 10, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#5eead4";
+          for (const k of Object.keys(j)) if (k !== "head") { ctx.beginPath(); ctx.arc(j[k][0], j[k][1], 3.2, 0, Math.PI * 2); ctx.fill(); }
+          if ($("pro-cam3d-stat")) $("pro-cam3d-stat").textContent = `${foc}mm · yaw ${yaw}°`;
+        } catch (err) {
+          if ($("pro-cam3d-stat")) $("pro-cam3d-stat").textContent = err.message;
+        }
+      };
+      ["cam-yaw", "cam-pit", "cam-foc", "cam-sx"].forEach((id) => $(id)?.addEventListener("input", () => void drawCam3d()));
+      void drawCam3d();
       box.querySelectorAll("[data-paspect]").forEach((sel) => sel.addEventListener("change", (e) => {
         ep.panels[Number(sel.dataset.paspect)].aspectRatio = e.target.value;
         saveActiveEp(ep);
@@ -492,8 +560,11 @@
           </div>
         </div>
         <div class="row" style="margin-bottom:0.85rem;">
-          <button class="btn btn-sm btn-primary" id="pro-exp-png-cbz" type="button">High-DPI PNG .CBZ (1080px)</button>
-          <button class="btn btn-sm btn-primary" id="pro-exp-pdf" type="button">Real Print .PDF (A4)</button>
+          <button class="btn btn-sm btn-primary" id="pro-exp-png-cbz" type="button">High-DPI PNG .CBZ (zip_checked)</button>
+          <button class="btn btn-sm btn-primary" id="pro-exp-alien-jpeg-pdf" type="button">Pure-Alien Illustrated %PDF-1.7</button>
+          <button class="btn btn-sm" id="pro-exp-alien-pdf" type="button">Pure-Alien Script %PDF-1.7</button>
+          <button class="btn btn-sm" id="pro-exp-alien-png" type="button">Pure-Alien P1 .PNG (svg.aln)</button>
+          <button class="btn btn-sm" id="pro-exp-wav" type="button">Pure-Alien Chime .WAV</button>
           <button class="btn btn-sm" id="pro-exp-srt" type="button">Download .SRT Subtitles</button>
           <button class="btn btn-sm" id="pro-play-teaser" type="button">Play 9:16 Teaser + SFX</button>
           <button class="btn btn-sm" id="pro-rec-webm" type="button">Record .WEBM Video</button>
@@ -512,10 +583,95 @@
         notify("Rasterizing 1080px PNG pages for .CBZ...");
         try {
           const blob = await E.exportRasterPngCbz(ep, loc, P.renderProPanelSvg, L.buildZipBlob, esc);
+          let zipBadge = "";
+          if (window.StudioOpsWasm) {
+            try {
+              const safe = await window.StudioOpsWasm.validateCbzZip(blob);
+              if (!safe) throw new Error("Pure-Alien zip_checked rejected .CBZ archive!");
+              zipBadge = " · zip_checked PASS";
+            } catch (zErr) {
+              if (String(zErr.message).includes("rejected")) throw zErr;
+            }
+          }
           L.downloadBlob(`${L.slugify(ep.episodeId)}-${loc}-hq-png.cbz`, blob);
-          notify("Downloaded High-DPI PNG .CBZ!");
+          notify(`Downloaded High-DPI PNG .CBZ${zipBadge}!`);
         } catch (err) {
           notify(`PNG .CBZ error: ${err.message}`, true);
+        }
+      });
+      $("pro-exp-alien-jpeg-pdf")?.addEventListener("click", async () => {
+        if (!window.StudioOpsWasm) return notify("Pure-Alien studio-ops WASM missing.", true);
+        notify("Encoding panels & assembling Pure-Alien %PDF-1.7...");
+        try {
+          const jpegs = [];
+          for (const p of (ep.panels || [])) {
+            const dims = P.getDimensions(p);
+            const svg = P.renderProPanelSvg(ep, p, loc, { showSafeZones: false });
+            const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
+            const img = new Image();
+            await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+            URL.revokeObjectURL(url);
+            const c = document.createElement("canvas");
+            c.width = dims.w * 2; c.height = dims.h * 2;
+            const ctx = c.getContext("2d");
+            ctx.fillStyle = "#081014"; ctx.fillRect(0, 0, c.width, c.height);
+            ctx.drawImage(img, 0, 0, c.width, c.height);
+            const jb = await new Promise((res) => c.toBlob(res, "image/jpeg", 0.9));
+            jpegs.push({ width: c.width, height: c.height, bytes: new Uint8Array(await jb.arrayBuffer()) });
+          }
+          const pdfBlob = await window.StudioOpsWasm.renderComicJpegPdf(ep.title || "Comic Book", jpegs);
+          L.downloadBlob(`${L.slugify(ep.episodeId)}-${loc}-alien-comic.pdf`, pdfBlob);
+          notify(`Exported Pure-Alien Illustrated %PDF-1.7 (${Math.round(pdfBlob.size / 1024)} KB)!`);
+        } catch (err) {
+          notify(`Illustrated PDF error: ${err.message}`, true);
+        }
+      });
+      $("pro-exp-alien-png")?.addEventListener("click", async () => {
+        if (!window.ComicRasterWasm) return notify("Pure-Alien comic-raster WASM missing.", true);
+        const p = ep.panels?.[0];
+        if (!p) return;
+        notify("Rasterizing Panel 1 via Pure-Alien svg.aln -> png_enc...");
+        try {
+          const dims = P.getDimensions(p);
+          const svg = P.renderProPanelSvg(ep, p, loc, { showSafeZones: false });
+          const pngBlob = await window.ComicRasterWasm.renderSvgToPng(svg, dims.w * 2, dims.h * 2);
+          L.downloadBlob(`${L.slugify(ep.episodeId)}-p1-pure-alien.png`, pngBlob);
+          notify(`Rendered Pure-Alien PNG (${Math.round(pngBlob.size / 1024)} KB via svg.aln + png_enc)!`);
+        } catch (err) {
+          notify(`Pure-Alien PNG error: ${err.message}`, true);
+        }
+      });
+      $("pro-exp-alien-pdf")?.addEventListener("click", async () => {
+        if (!window.StudioOpsWasm) return notify("Pure-Alien studio-ops WASM missing.", true);
+        try {
+          const body = [
+            `Series: ${ep.seriesTitle || ep.seriesSlug} | Locale: ${loc} | Panels: ${(ep.panels || []).length}`,
+            `Logline: ${ep.arc?.logline || ""}`,
+            "",
+            ...(ep.panels || []).flatMap((p) => [
+              `Panel ${p.panelIndex}: ${p.title || ""} (${p.lens || "35mm"} ${p.camera || ""})`,
+              String(p.description || ""),
+              ...((p.bubbles?.[loc] || []).map((b) => `  ${b.speaker || "CHAR"}: ${b.text || ""}`)),
+              ""
+            ])
+          ].join("\n");
+          const pdfBlob = await window.StudioOpsWasm.renderScriptPdf(ep.title || "Comic Script", body);
+          L.downloadBlob(`${L.slugify(ep.episodeId)}-${loc}-alien-script.pdf`, pdfBlob);
+          notify(`Exported Pure-Alien %PDF-1.7 (${pdfBlob.size} B via pdf_write + pdf_layout)!`);
+        } catch (err) {
+          notify(`Pure-Alien PDF error: ${err.message}`, true);
+        }
+      });
+      $("pro-exp-wav")?.addEventListener("click", async () => {
+        if (!window.StudioOpsWasm) return notify("Pure-Alien studio-ops WASM missing.", true);
+        try {
+          const wavBlob = await window.StudioOpsWasm.synthChimeWav((ep.panels || []).length || 3);
+          const url = URL.createObjectURL(wavBlob);
+          new Audio(url).play().catch(() => {});
+          L.downloadBlob(`${L.slugify(ep.episodeId)}-alien-chime.wav`, wavBlob);
+          notify(`Synthesized Pure-Alien RIFF/WAVE (${wavBlob.size} B via audio_pcm + wav)!`);
+        } catch (err) {
+          notify(`Pure-Alien WAV error: ${err.message}`, true);
         }
       });
       $("pro-exp-pdf")?.addEventListener("click", async () => {

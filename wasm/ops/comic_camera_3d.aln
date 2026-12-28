@@ -1,0 +1,69 @@
+;;; wasm/ops/comic_camera_3d.aln -- [LEAF] Pure-Alien (--caps none --strict-types) 3D Camera & Mannequin Rig.
+;;; Inspired by `tuannx/bob-alien` (analytic 3D geometry & camera projection).
+;;; Projects a 3D comic mannequin (10 joints, 9 bones) + horizon floor grid using pinhole perspective
+;;; projection directly inside Pure-Alien WASM, emitting compact 2D coordinates JSON for Step 4.
+
+(module ops.comic_camera_3d
+  (export project-camera-rig-json)
+
+  ;; Approximate sin/cos in millidegrees using Bhaskara-style integer polynomial (zero libm!).
+  (def- wrap-deg ((d i64)) -> i64
+    (let ((r (fxmod d 360)))
+      (cond ((fx> r 180) (fx- r 360)) ((fx< r -180) (fx+ r 360)) (t r))))
+
+  ;; Returns sin(deg) scaled by 1000 via Bhaskara I approximation (error < 0.002).
+  (def- sin-milli ((deg-raw i64)) -> i64
+    (let* ((d (wrap-deg deg-raw))
+           (neg (fx< d 0))
+           (x (if neg (fx- 0 d) d))
+           (p (fx* x (fx- 180 x)))
+           (num (fx* 4000 p))
+           (den (fx- 40500 p))
+           (v (if (fx= den 0) 0 (fx/ num den))))
+      (if neg (fx- 0 v) v)))
+
+  (def- cos-milli ((deg-raw i64)) -> i64
+    (sin-milli (fx+ deg-raw 90)))
+
+  ;; Formats a bare [u,v] JSON coordinate pair.
+  (def- proj-pair-json ((x i64) (y i64) (z i64) (cy i64) (sy i64) (cp i64) (sp i64)
+                        (dist i64) (focal i64) (cx i64) (cy-px i64)) -> str
+    (let* ((rx (fx/ (fx+ (fx* x cy) (fx* z sy)) 1000))
+           (rz0 (fx/ (fx- (fx* z cy) (fx* x sy)) 1000))
+           (ry (fx/ (fx- (fx* y cp) (fx* rz0 sp)) 1000))
+           (rz (fx+ dist (fx/ (fx+ (fx* y sp) (fx* rz0 cp)) 1000)))
+           (safe-z (if (fx< rz 60) 60 rz))
+           (u (fx+ cx (fx/ (fx* rx focal) safe-z)))
+           (v (fx- cy-px (fx/ (fx* ry focal) safe-z))))
+      (cat "[" (number-to-string u) "," (number-to-string v) "]")))
+
+  ;; Projects a 10-joint comic mannequin + 4 floor corners into JSON (viewport 360x220).
+  (def project-camera-rig-json ((yaw-deg i64) (pitch-deg i64) (focal-mm i64) (subject-offset-x i64)) -> str
+    (let* ((cy (cos-milli yaw-deg))
+           (sy (sin-milli yaw-deg))
+           (cp (cos-milli pitch-deg))
+           (sp (sin-milli pitch-deg))
+           (f
+             (fx*
+               (cond
+                 ((fx< focal-mm 14) 14)
+                 ((fx> focal-mm 120) 120)
+                 (t focal-mm))
+               7))
+           (d 340)
+           (sx subject-offset-x))
+      (cat "{\"engine\":\"alien-comic-camera-3d\",\"w\":360,\"h\":220,\"joints\":{"
+           "\"head\":" (proj-pair-json sx 74 0 cy sy cp sp d f 180 120) ","
+           "\"neck\":" (proj-pair-json sx 50 0 cy sy cp sp d f 180 120) ","
+           "\"l_sh\":" (proj-pair-json (fx- sx 24) 44 0 cy sy cp sp d f 180 120) ","
+           "\"r_sh\":" (proj-pair-json (fx+ sx 24) 44 0 cy sy cp sp d f 180 120) ","
+           "\"l_ha\":" (proj-pair-json (fx- sx 36) 2 18 cy sy cp sp d f 180 120) ","
+           "\"r_ha\":" (proj-pair-json (fx+ sx 38) 12 22 cy sy cp sp d f 180 120) ","
+           "\"hip\":" (proj-pair-json sx -6 0 cy sy cp sp d f 180 120) ","
+           "\"l_ft\":" (proj-pair-json (fx- sx 16) -84 6 cy sy cp sp d f 180 120) ","
+           "\"r_ft\":" (proj-pair-json (fx+ sx 16) -84 -6 cy sy cp sp d f 180 120) "},"
+           "\"floor\":["
+           (proj-pair-json -140 -84 -140 cy sy cp sp d f 180 120) ","
+           (proj-pair-json 140 -84 -140 cy sy cp sp d f 180 120) ","
+           (proj-pair-json 140 -84 140 cy sy cp sp d f 180 120) ","
+           (proj-pair-json -140 -84 140 cy sy cp sp d f 180 120) "]}"))))
