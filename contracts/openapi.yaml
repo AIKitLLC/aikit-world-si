@@ -32,6 +32,27 @@ tags:
     description: Pure-Alien MVCC AlienDB (`ADBW` v3 + Castagnoli CRC32C) checkpoints, WAL streams, and FastCDC CAS on Cloudflare R2.
 
 paths:
+  /v1/aliendb/r2/lww-sync:
+    post:
+      tags: [AlienDBR2, ComicStudio]
+      operationId: syncThreeTierLwwReplica
+      summary: Parallel 3-Tier Last-Write-Wins (LWW) reconciliation across In-Memory, Browser LocalStorage, and Server Cloudflare R2
+      x-agul-surface: agul.aliendb.lww
+      x-a2ui-card: aliendb-lww-replica-card
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: Winning LWW replica elected via 60-bit HLC + Castagnoli CRC32C replay; stale tiers repaired
+          content:
+            application/json:
+              schema:
+                type: object
+
   /v1/case-study/generate:
     post:
       tags: [ComicStudio, AlienDBR2]

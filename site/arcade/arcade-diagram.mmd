@@ -6,6 +6,7 @@ graph TD
     DagStateCore["DagStateCore\n(18 entities)"]
     GovernanceGates["GovernanceGates\n(13 entities)"]
     HotApiMcpPlane["HotApiMcpPlane\n(19 entities)"]
+    LwwReplicaSync["LwwReplicaSync\n(19 entities)"]
     MediaRenderWorkers["MediaRenderWorkers\n(11 entities)"]
     TypesettingExportWorker["TypesettingExportWorker\n(9 entities)"]
     UcgIpGraph["UcgIpGraph\n(16 entities)"]
@@ -18,6 +19,7 @@ graph TD
     ComicPipeline --> GovernanceGates
     DagStateCore --> UcgIpGraph
     HotApiMcpPlane --> ComicPipeline
+    LwwReplicaSync --> AliendbR2Store
     MediaRenderWorkers --> AttributionEvals
     MediaRenderWorkers --> DagStateCore
     TypesettingExportWorker --> DagStateCore

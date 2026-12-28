@@ -31,7 +31,7 @@ const alnFiles = fs
   .filter((f) => f.endsWith(".aln"))
   .sort();
 
-check(alnFiles.length === 10, `Expected 10 sovereign Pure-Alien modules in src/world/, found ${alnFiles.length}`);
+check(alnFiles.length === 11, `Expected 11 sovereign Pure-Alien modules in src/world/, found ${alnFiles.length}`);
 
 const testRunnerSrc = fs.readFileSync(path.join(ROOT, "tests", "world_test.aln"), "utf8");
 
@@ -64,7 +64,7 @@ if (fs.existsSync(wasmPath)) {
   const instance = new WebAssembly.Instance(mod, {});
   const e = instance.exports;
   check(typeof e.alien_lib_init === "function" && Number(e.alien_lib_init()) === 0, "alien_lib_init() must return 0");
-  check(e.world_wasm_abi_version() === 2, "world_wasm_abi_version() must equal 2");
+  check(e.world_wasm_abi_version() === 3, "world_wasm_abi_version() must equal 3");
   check(
     e.world_wasm_downstream_stale_mask(2, 127) === 124,
     "world_wasm_downstream_stale_mask(2, 127) must mark steps 3..7 (bitmask 124)"
@@ -125,6 +125,7 @@ check(serverCard.stateless === true && serverCard.sessionManagement === "none", 
 const openapiRaw = fs.readFileSync(path.join(ROOT, "contracts", "openapi.yaml"), "utf8");
 const hotMcpSrc = fs.readFileSync(path.join(ROOT, "src", "world", "hot_api_mcp_plane.aln"), "utf8");
 for (const opId of [
+  "syncThreeTierLwwReplica",
   "generateComicCaseStudyOnR2",
   "getAlienDbR2Snapshot",
   "getUcgAnchorNode",

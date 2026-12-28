@@ -12,6 +12,7 @@
 (import world.hot_api_mcp_plane :as mcp)
 (import world.aliendb_r2_store :as r2db)
 (import world.comic_case_study :as cs)
+(import world.lww_replica_sync :as lww)
 
 ;; Accumulates (passed . failed) test counters and prints failures immediately.
 (def- check ((label str) (ok bool) (pf (pair i64 i64))) -> (pair i64 i64) !io
@@ -241,7 +242,73 @@
               (res/err-p (r2db/replay-verify-r2-bundle "aliendb-cyber-lotus-ep01" (cat b1 w1) tampered))
               pf4)))))
 
-;; Runs the complete zero-orphan Pure-Alien verification suite across all 10 modules.
+;; Tests lww_replica_sync (3-tier parallel LWW election, same-ms HLC counter, >24h skew quarantine, corrupt R2 self-heal, in-memory search).
+(def- test-lww-three-tier-sync ((pf (pair i64 i64))) -> (pair i64 i64) !io
+  (match (cs/run-cyber-lotus-case-study)
+    ((res/Err _) (check "lww-seed-case-study" nil pf))
+    ((res/Ok ex)
+     (let* ((dbs (cs/casestudyexecution-db-state ex))
+            (c2 (r2db/aliendbr2state-gen2-ckpt-adbw dbs))
+            (snap0 (cs/casestudyexecution-recovered-snap ex))
+            (mem0 (lww/make-replicaenvelope 1 1798441001000 0 c2))
+            (pf1 (check "in-memory-search-relay09-and-kael"
+                        (and (fx= (lww/search-in-memory-comic snap0 "Relay-09") 2)
+                             (fx>= (lww/search-in-memory-comic snap0 "Kael") 3))
+                        pf)))
+       (match (lww/apply-lww-stage-switch mem0 2 1798441005000 2 "arc-opt-B")
+         ((res/Err _) (check "lww-local-mutation" nil pf1))
+         ((res/Ok vloc)
+          (let* ((loc-env (lww/make-replicaenvelope 2
+                            (lww/verifiedreplica-write-ms vloc)
+                            (lww/verifiedreplica-hlc-counter vloc)
+                            (lww/verifiedreplica-adbw-bytes vloc)))
+                 (r2-stale (lww/make-replicaenvelope 3 1798441003000 0 c2))
+                 (pf2 (match (lww/resolve-three-tier-lww mem0 loc-env r2-stale 1798441010000)
+                        ((res/Err _) (check "lww-local-wins-res" nil pf1))
+                        ((res/Ok out1)
+                         (check "lww-local-storage-latest-write-wins"
+                                (and (fx= (lww/verifiedreplica-tier-id (lww/lwwresolutionoutcome-winner out1)) 2)
+                                     (fx= (lww/lwwresolutionoutcome-repair-mask out1) 5)
+                                     (fx= (lww/lwwresolutionoutcome-diff-vs-mem out1) 6))
+                                pf1))))
+                 ;; Same-millisecond rapid write on Server R2 advances HLC counter (0 -> 1) and wins LWW!
+                 (pf3 (match (lww/apply-lww-stage-switch loc-env 3 1798441005000 1 "bible-opt-C")
+                        ((res/Err _) (check "lww-same-ms-hlc" nil pf2))
+                        ((res/Ok vr2-same-ms)
+                         (let ((r2-same (lww/make-replicaenvelope 3
+                                          (lww/verifiedreplica-write-ms vr2-same-ms)
+                                          (lww/verifiedreplica-hlc-counter vr2-same-ms)
+                                          (lww/verifiedreplica-adbw-bytes vr2-same-ms))))
+                           (match (lww/resolve-three-tier-lww mem0 loc-env r2-same 1798441010000)
+                             ((res/Err _) (check "lww-same-ms-resolve" nil pf2))
+                             ((res/Ok out2)
+                              (check "lww-same-ms-hlc-counter-wins"
+                                     (and (fx= (lww/verifiedreplica-hlc-counter vr2-same-ms) 1)
+                                          (fx= (lww/verifiedreplica-tier-id (lww/lwwresolutionoutcome-winner out2)) 3))
+                                     pf2)))))))
+                 ;; Corrupt R2 with newer timestamp (+20s) is quarantined; LocalStorage wins & schedules R2 repair!
+                 (bad-bytes (cat (sub c2 0 (fx- (len c2) 1))
+                                 (if (equal (sub c2 (fx- (len c2) 1) (len c2)) "A") "B" "A")))
+                 (r2-corrupt (lww/make-replicaenvelope 3 1798441025000 0 bad-bytes))
+                 (pf4 (match (lww/resolve-three-tier-lww mem0 loc-env r2-corrupt 1798441030000)
+                        ((res/Err _) (check "lww-corrupt-quarantine" nil pf3))
+                        ((res/Ok out3)
+                         (check "lww-corrupt-newer-r2-quarantined-and-repaired"
+                                (and (fx= (lww/verifiedreplica-tier-id (lww/lwwresolutionoutcome-winner out3)) 2)
+                                     (fx= (lww/lwwresolutionoutcome-quarantined-mask out3) 4)
+                                     (fx= (lww/lwwresolutionoutcome-repair-mask out3) 5))
+                                pf3))))
+                 ;; Far-future clock skew (+48h > 24h ceiling) is quarantined and cannot hijack LWW!
+                 (r2-skew (lww/make-replicaenvelope 3 1798614000000 0 c2)))
+            (match (lww/resolve-three-tier-lww mem0 loc-env r2-skew 1798441010000)
+              ((res/Err _) (check "lww-skew-quarantine" nil pf4))
+              ((res/Ok out4)
+               (check "lww-far-future-skew-quarantined"
+                      (and (fx= (lww/verifiedreplica-tier-id (lww/lwwresolutionoutcome-winner out4)) 2)
+                           (fx= (lww/lwwresolutionoutcome-quarantined-mask out4) 4))
+                      pf4))))))))))
+
+;; Runs the complete zero-orphan Pure-Alien verification suite across all 11 modules.
 (def main () -> i64 !io
   (let* ((pf0 (cons 0 0))
          (pf1 (test-ucg-ip-graph pf0))
@@ -249,9 +316,10 @@
          (pf3 (test-dag-state-core pf2))
          (pf4 (test-workers-evals-and-mcp pf3))
          (pf5 (test-aliendb-r2-case-study pf4))
-         (passed (car pf5))
-         (failed (cdr pf5)))
-    (print (cat "[ALIEN-TEST] AIKit-WORLD SI 10-module Pure-Alien + AlienDB-R2 suite: "
+         (pf6 (test-lww-three-tier-sync pf5))
+         (passed (car pf6))
+         (failed (cdr pf6)))
+    (print (cat "[ALIEN-TEST] AIKit-WORLD SI 11-module Pure-Alien + 3-Tier LWW AlienDB suite: "
                 (number-to-string passed) " passed, "
                 (number-to-string failed) " failed"))
     (if (fx= failed 0) 0 1)))

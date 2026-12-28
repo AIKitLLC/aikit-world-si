@@ -17,7 +17,11 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { handleWorldRequest } from "../cloud/aliendb_r2_runtime.mjs";
+import {
+  applyLwwStageSwitchInWasm,
+  bytesToBase64,
+  handleWorldRequest
+} from "../cloud/aliendb_r2_runtime.mjs";
 
 class MemoryR2Bucket {
   constructor() {
@@ -153,8 +157,74 @@ assert.equal(okMcpRes.headers.get("MCP-Protocol-Version"), "2026-07-28");
 const okMcp = await okMcpRes.json();
 assert.equal(okMcp.result.recovered_rows_gen2_checkpoint, 87);
 
-// 5. Ablation / Tamper test: flip 1 bit in R2 gen-2/base.adbw and prove cold-start replay fails closed (HTTP 422)
-const ckptRec = r2.store.get("aliendb/cyber-lotus/ep01/gen-2/base.adbw");
+// 5. 3-Tier Last-Write-Wins (LWW) Parallel Sync Tests (Client LocalStorage newer -> R2 repaired; Stale client -> R2 wins)
+const baseR2Adbw = r2.store.get("aliendb/cyber-lotus/ep01/gen-2/base.adbw").bytes.slice();
+const r2InitWriteMs = Number(genBody.write_ms);
+const clientNewerMs = r2InitWriteMs + 5000;
+
+const clientMut = applyLwwStageSwitchInWasm(wasmMod, {
+  writerTierId: 2,
+  baseWriteMs: r2InitWriteMs,
+  baseHlcCounter: 0,
+  nowMs: clientNewerMs,
+  step: 2,
+  optionId: "arc-opt-B",
+  baseBytes: baseR2Adbw
+});
+
+const lwwClientWinsRes = await handleWorldRequest(
+  new Request("https://api.world.ai-kit.net/v1/aliendb/r2/lww-sync", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      seriesSlug: "cyber-lotus",
+      episodeId: "ep01",
+      nowMs: clientNewerMs + 100,
+      localStorage: {
+        write_ms: clientMut.outcome.write_ms,
+        hlc_counter: clientMut.outcome.hlc_counter,
+        adbw_base64: bytesToBase64(clientMut.nextBytes)
+      }
+    })
+  }),
+  env,
+  ctx,
+  wasmMod
+);
+assert.equal(lwwClientWinsRes.status, 200);
+const lwwClientWins = await lwwClientWinsRes.json();
+assert.equal(lwwClientWins.action, "server_r2_repaired_by_lww_winner");
+assert.equal(lwwClientWins.outcome.winner_tier, "local-storage");
+assert.equal(lwwClientWins.outcome.stages[1].selected, "arc-opt-B");
+
+// Stale second client (write_ms = r2InitWriteMs - 1000) syncs and gets fast-forwarded from Server R2!
+const lwwServerWinsRes = await handleWorldRequest(
+  new Request("https://api.world.ai-kit.net/v1/aliendb/r2/lww-sync", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      seriesSlug: "cyber-lotus",
+      episodeId: "ep01",
+      nowMs: clientNewerMs + 500,
+      inMemory: {
+        write_ms: r2InitWriteMs - 1000,
+        hlc_counter: 0,
+        adbw_base64: bytesToBase64(baseR2Adbw)
+      }
+    })
+  }),
+  env,
+  ctx,
+  wasmMod
+);
+assert.equal(lwwServerWinsRes.status, 200);
+const lwwServerWins = await lwwServerWinsRes.json();
+assert.equal(lwwServerWins.action, "client_tiers_repaired_from_server_r2");
+assert.equal(lwwServerWins.outcome.winner_tier, "server-r2");
+assert.equal(lwwServerWins.outcome.stages[1].selected, "arc-opt-B");
+
+// 6. Ablation / Tamper test: flip 1 bit in active R2 gen-3/base.adbw and prove cold-start replay fails closed (HTTP 422)
+const ckptRec = r2.store.get("aliendb/cyber-lotus/ep01/gen-3/base.adbw");
 ckptRec.bytes[ckptRec.bytes.byteLength - 1] ^= 0xff;
 
 const tamperRes = await handleWorldRequest(
@@ -166,5 +236,5 @@ const tamperRes = await handleWorldRequest(
 assert.equal(tamperRes.status, 422, "Tampered R2 ADBW checkpoint must fail closed with HTTP 422");
 
 console.log(
-  "[CLOUDFLARE-R2-WORKER] PASS | 8 R2 objects persisted | gen-1 WAL & gen-2 ADBW v3 cold-replay = 87/87 rows | MCP 2026-07-28 ok | CRC32C tamper -> HTTP 422"
+  "[CLOUDFLARE-R2-WORKER] PASS | 3-Tier LWW sync (LocalStorage -> R2 & R2 -> Stale Client) | cold-replay = 87/87 rows | MCP 2026-07-28 ok | CRC32C tamper -> HTTP 422"
 );

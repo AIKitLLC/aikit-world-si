@@ -4,14 +4,14 @@
 [![GitHub Pages Architecture Portal](https://github.com/AIKitLLC/aikit-world-si/actions/workflows/pages.yml/badge.svg)](https://aikitllc.github.io/aikit-world-si/)
 [![Language: Pure Alien .aln](https://img.shields.io/badge/Language-100%25_Pure_Alien_(.aln)-14b8a6)](https://github.com/alienlang/alien)
 [![Storage: AlienDB ADBW v3 on R2](https://img.shields.io/badge/Storage-AlienDB_ADBW_v3_on_R2-0f766e)](src/world/aliendb_r2_store.aln)
-[![ARCADE Balanced Score](https://img.shields.io/badge/ARCADE_Balanced_Score-0.8592_PASS-0d9488)](https://aikitllc.github.io/aikit-world-si/arcade/arcade-report.html)
+[![ARCADE Balanced Score](https://img.shields.io/badge/ARCADE_Balanced_Score-0.8648_PASS-0d9488)](https://aikitllc.github.io/aikit-world-si/arcade/arcade-report.html)
 [![MCP 2026-07-28 Stateless](https://img.shields.io/badge/MCP-2026--07--28_Stateless-0f766e)](https://aikitllc.github.io/aikit-world-si/.well-known/mcp/server-card.json)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
 > **Agent-First Onboarding:** Point Claude Code, Antigravity, Codex, or Cursor at **[`https://aikitllc.github.io/aikit-world-si/onboard.md`](https://aikitllc.github.io/aikit-world-si/onboard.md)** or **[`/llms.txt`](https://aikitllc.github.io/aikit-world-si/llms.txt)**.
 > **Live 7-Step Comic Case Study & AlienDB-on-R2 Studio:** **[`https://aikitllc.github.io/aikit-world-si/`](https://aikitllc.github.io/aikit-world-si/)**
 
-`AIKit-WORLD SI` (*The Agentic World Studio*) is a sovereign multi-domain content factory written in **100% Pure Alien (`.aln`, `--caps none --strict-types`)**, utilizing the official **AlienDB** storage engine (`db.types`, `db.store`, `db.branch`, `db.embed_wasm_wal`) persisted directly onto **Cloudflare R2** (`ADBW` v3 Castagnoli CRC32C-sealed checkpoints, consecutive-LSN WAL frames, and FastCDC `cas/sha256/*` media chunks). Everything compiles to native binaries AND an **`81.2 KiB` gzipped (`209,926 B` raw) zero-import `wasm32` WebAssembly kernel** (`site/aikit-world-si.wasm`) running identically inside Cloudflare Workers (`cloud/entry.mjs`) and the browser Studio.
+`AIKit-WORLD SI` (*The Agentic World Studio*) is a sovereign multi-domain content factory written in **100% Pure Alien (`.aln`, `--caps none --strict-types`)**, utilizing the official **AlienDB** storage & local-first sync engine (`db.types`, `db.store`, `db.branch`, `db.embed_wasm_wal`, `db_mobile.registers`) with **parallel fan-out writes and deterministic 60-bit HLC Last-Write-Wins (LWW) convergence across 3 storage places**: **In-Memory (`WASM RAM DbSnap`)**, **Browser `localStorage`**, and **Server Cloudflare R2** (`ADBW` v3 Castagnoli CRC32C-sealed checkpoints, consecutive-LSN WAL frames, and FastCDC `cas/sha256/*` media chunks). Everything compiles to native binaries AND an **`86.3 KiB` gzipped (`224,279 B` raw) zero-import `wasm32` WebAssembly kernel** (`site/aikit-world-si.wasm`, ABI v3) running identically inside Cloudflare Workers (`cloud/entry.mjs`) and the browser Studio.
 
 ---
 
@@ -31,8 +31,8 @@ Implemented end-to-end in Pure Alien (`src/world/comic_case_study.aln` + `src/wo
 
 ## Repository Map
 
-- [`architecture.spec.json`](architecture.spec.json) — Machine-enforced 10-module Pure-Alien layered dependency rules (`BalancedArchitectureScore = 0.8592`, `0` cycles, `0` smells, `100%` coverage across `154` Alien entities).
-- [`src/world/`](src/world/) — 10 `--caps none --strict-types` Alien modules (`aliendb_r2_store.aln`, `comic_case_study.aln`, `ucg_ip_graph.aln`, `governance_gates.aln`, `dag_state_core.aln`, `attribution_evals.aln`, `comic_pipeline.aln`, `media_render_workers.aln`, `typesetting_export_worker.aln`, `hot_api_mcp_plane.aln`).
+- [`architecture.spec.json`](architecture.spec.json) — Machine-enforced 11-module Pure-Alien layered dependency rules (`BalancedArchitectureScore = 0.8648`, `0` cycles, `0` smells, `100%` coverage across `173` Alien entities).
+- [`src/world/`](src/world/) — 11 `--caps none --strict-types` Alien modules (`lww_replica_sync.aln`, `aliendb_r2_store.aln`, `comic_case_study.aln`, `ucg_ip_graph.aln`, `governance_gates.aln`, `dag_state_core.aln`, `attribution_evals.aln`, `comic_pipeline.aln`, `media_render_workers.aln`, `typesetting_export_worker.aln`, `hot_api_mcp_plane.aln`).
 - [`wasm/world_wasm.aln`](wasm/world_wasm.aln) — Zero-import `wasm32` C-ABI kernel (`site/aikit-world-si.wasm`, `81.2 KiB` gzipped) exporting full AlienDB `ADBW` v3 generation, R2 object extraction, and cold-start CRC32C replay verification.
 - [`cloud/`](cloud/) — Cloudflare Worker (`cloud/entry.mjs`, `cloud/aliendb_r2_runtime.mjs`, `cloud/wrangler.jsonc`) binding `env.ALIENDB_R2` and per-episode SQLite Durable Object `EpisodeAlienDbCoordinator`.
 - [`tests/world_test.aln`](tests/world_test.aln) & [`tests/cloudflare_r2_worker_test.mjs`](tests/cloudflare_r2_worker_test.mjs) — Zero-orphan native Alien suite (`29/29` checks) + end-to-end Cloudflare R2 cold-start `ADBW` replay & 1-bit tamper HTTP `422` integration test.

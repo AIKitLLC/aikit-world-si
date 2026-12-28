@@ -1,0 +1,333 @@
+;;; src/world/lww_replica_sync.aln -- Pure-Alien 3-Tier Parallel Replication & Last-Write-Wins (LWW) Engine.
+;;; Coordinates parallel persistence and deterministic Last-Write-Wins convergence across:
+;;;   Tier 1: in-memory     (WASM RAM DbSnap, replica-id = 1)
+;;;   Tier 2: local-storage (Browser window.localStorage ADBW v3 replica, replica-id = 2)
+;;;   Tier 3: server-r2     (Cloudflare Worker + R2 bucket ADBW v3 replica, replica-id = 3)
+;;; Built on official AlienDB db_mobile.registers (60-bit HLC + RegVer total-order LWW + 24h clock-skew
+;;; quarantine), db.branch (exact branch-diff row deltas), and db.embed_wasm_wal (CRC32C ADBW v3 replay).
+;;; Strictly --caps none --strict-types (zero external I/O, zero FFI).
+
+(module world.lww_replica_sync
+  (export ReplicaEnvelope make-replicaenvelope
+          replicaenvelope-tier-id replicaenvelope-write-ms
+          replicaenvelope-hlc-counter replicaenvelope-adbw-bytes
+          VerifiedReplica make-verifiedreplica
+          verifiedreplica-tier-id verifiedreplica-write-ms verifiedreplica-hlc-counter
+          verifiedreplica-reg-ver verifiedreplica-generation verifiedreplica-lsn
+          verifiedreplica-row-count verifiedreplica-crc32c-u32
+          verifiedreplica-snap verifiedreplica-adbw-bytes
+          LwwResolutionOutcome make-lwwresolutionoutcome
+          lwwresolutionoutcome-winner lwwresolutionoutcome-valid-mask
+          lwwresolutionoutcome-repair-mask lwwresolutionoutcome-quarantined-mask
+          lwwresolutionoutcome-diff-vs-mem lwwresolutionoutcome-diff-vs-local
+          lwwresolutionoutcome-diff-vs-r2
+          replica-tier-slug verify-replica-envelope
+          resolve-three-tier-lww apply-lww-stage-switch
+          search-in-memory-comic lww-outcome-json)
+
+  (import result :as res)
+  (import db.types :as dbt)
+  (import db.store :as st)
+  (import db.branch :as br)
+  (import db.embed_wasm_wal :as wal)
+  (import db_mobile.registers :as rg)
+  (import world.aliendb_r2_store :as r2db)
+
+  ;; Untrusted incoming replica state from In-Memory (1), LocalStorage (2), or Server R2 (3).
+  (struct ReplicaEnvelope
+    (tier-id i64)
+    (write-ms i64)
+    (hlc-counter i64)
+    (adbw-bytes str))
+
+  ;; CRC32C-replayed and HLC-validated replica snapshot eligible for Last-Write-Wins election.
+  (struct VerifiedReplica
+    (tier-id i64)
+    (write-ms i64)
+    (hlc-counter i64)
+    (reg-ver rg/RegVer)
+    (generation i64)
+    (lsn i64)
+    (row-count i64)
+    (crc32c-u32 i64)
+    (snap st/DbSnap)
+    (adbw-bytes str))
+
+  ;; Deterministic 3-way LWW resolution pairing the winning replica with parallel repair & quarantine bitmasks.
+  (struct LwwResolutionOutcome
+    (winner VerifiedReplica)
+    (valid-mask i64)
+    (repair-mask i64)
+    (quarantined-mask i64)
+    (diff-vs-mem i64)
+    (diff-vs-local i64)
+    (diff-vs-r2 i64))
+
+  ;; Maps canonical numeric replica tier IDs (1..3) to human-readable storage tier slugs.
+  (def replica-tier-slug ((tier-id i64)) -> str
+    (cond
+      ((fx= tier-id 1) "in-memory")
+      ((fx= tier-id 2) "local-storage")
+      ((fx= tier-id 3) "server-r2")
+      (t "unknown")))
+
+  ;; Sums total committed rows across all 8 Comic Studio tables in snap.
+  (def- total-comic-rows ((snap st/DbSnap) (tid i64) (acc i64)) -> i64
+    (if (fx> tid 8)
+      acc
+      (total-comic-rows snap (fx+ tid 1) (fx+ acc (r2db/snap-table-count snap tid)))))
+
+  ;; Counts exact row changes emitted by db.branch/branch-diff tail-recursively.
+  (def- count-diff-rows ((xs (list br/RowChange)) (acc i64)) -> i64
+    (if (null xs) acc (count-diff-rows (cdr xs) (fx+ acc 1))))
+
+  ;; Validates HLC skew (<= 24h ahead of observer now-ms), replays ADBW bytes, and checks Castagnoli CRC32C.
+  (def verify-replica-envelope ((env ReplicaEnvelope) (now-ms i64))
+    -> (res/Result VerifiedReplica str)
+    (let ((tid (replicaenvelope-tier-id env))
+          (wms (replicaenvelope-write-ms env))
+          (cnt (replicaenvelope-hlc-counter env))
+          (raw (replicaenvelope-adbw-bytes env)))
+      (cond
+        ((or (fx< tid 1) (fx> tid 3)) (res/Err "Invalid replica tier-id (expected 1..3)"))
+        ((fx< (len raw) 36) (res/Err "Empty or truncated ADBW replica payload"))
+        ((or (fx< wms 0) (fx< cnt 0) (fx< now-ms 0)) (res/Err "Negative timestamp or HLC counter"))
+        (t
+         (let ((cand-hlc (rg/make-hlc wms cnt))
+               (obs-hlc (rg/make-hlc now-ms 0)))
+           (match (rg/hlc-receive obs-hlc cand-hlc now-ms (rg/HLC-DEFAULT-MAX-SKEW-MS))
+             ((res/Err e0) (res/Err (rg/reg-err-msg e0)))
+             ((res/Ok rcv)
+              (if (rg/hlcreceiveresult-quarantined rcv)
+                (res/Err "Replica HLC quarantined: write-ms exceeds 24h forward skew ceiling")
+                (match (rg/hlc-pack cand-hlc)
+                  ((res/Err e1) (res/Err (rg/reg-err-msg e1)))
+                  ((res/Ok packed)
+                   (match (dbt/dec-u60 raw 12)
+                     ((res/Err e2) (res/Err (dbt/db-err-msg e2)))
+                     ((res/Ok gen)
+                      (match (r2db/build-empty-comic-template "aliendb-cyber-lotus-ep01")
+                        ((res/Err e3) (res/Err e3))
+                        ((res/Ok tmpl)
+                         (match (wal/wasm-wal-replay tmpl (r2db/comic-aliendb-schema-id) gen raw)
+                           ((res/Err e4) (res/Err e4))
+                           ((res/Ok tup)
+                            (let* ((snap (at tup 0))
+                                   (lsn (at tup 1))
+                                   (rows (total-comic-rows snap 1 0))
+                                   (crc (bytes-crc32c raw 0 (len raw))))
+                              (res/Ok (make-verifiedreplica tid wms cnt (rg/make-regver packed tid)
+                                                            gen lsn rows crc snap raw)))))))))))))))))))
+
+  ;; Total-order Last-Write-Wins comparator over two optional VerifiedReplicas via db_mobile.registers/regver-cmp.
+  (def- pick-newer-replica ((a (? VerifiedReplica)) (b (? VerifiedReplica))) -> (? VerifiedReplica)
+    (cond
+      ((null a) b)
+      ((null b) a)
+      ((fx>= (rg/regver-cmp (verifiedreplica-reg-ver a) (verifiedreplica-reg-ver b)) 0) a)
+      (t b)))
+
+  ;; Computes repair bit (1 << (tier-1)) when candidate is absent/corrupt or differs in CRC/RegVer from winner.
+  (def- tier-needs-repair-bit ((win VerifiedReplica) (cand (? VerifiedReplica)) (bit i64)) -> i64
+    (cond
+      ((null cand) bit)
+      ((and (fx= (verifiedreplica-crc32c-u32 win) (verifiedreplica-crc32c-u32 cand))
+            (fx= (verifiedreplica-write-ms win) (verifiedreplica-write-ms cand))
+            (fx= (verifiedreplica-hlc-counter win) (verifiedreplica-hlc-counter cand)))
+       0)
+      (t bit)))
+
+  ;; Resolves 3 parallel replicas (In-Memory, LocalStorage, Server R2) under strict Last-Write-Wins.
+  (def resolve-three-tier-lww ((mem-env ReplicaEnvelope) (local-env ReplicaEnvelope)
+                               (r2-env ReplicaEnvelope) (now-ms i64))
+    -> (res/Result LwwResolutionOutcome str)
+    (let* ((r-mem (verify-replica-envelope mem-env now-ms))
+           (r-loc (verify-replica-envelope local-env now-ms))
+           (r-r2 (verify-replica-envelope r2-env now-ms))
+           (v-mem (match r-mem ((res/Ok v) v) ((res/Err _) nil)))
+           (v-loc (match r-loc ((res/Ok v) v) ((res/Err _) nil)))
+           (v-r2 (match r-r2 ((res/Ok v) v) ((res/Err _) nil)))
+           (win (pick-newer-replica (pick-newer-replica v-mem v-loc) v-r2)))
+      (if (null win)
+        (res/Err "All 3 replicas (in-memory, local-storage, server-r2) are empty or failed CRC32C/HLC verification")
+        (let* ((vmask (fxor (if (null v-mem) 0 1)
+                            (fxor (if (null v-loc) 0 2) (if (null v-r2) 0 4))))
+               (qmask (fxor (if (and (null v-mem) (fx> (len (replicaenvelope-adbw-bytes mem-env)) 0)) 1 0)
+                            (fxor (if (and (null v-loc) (fx> (len (replicaenvelope-adbw-bytes local-env)) 0)) 2 0)
+                                  (if (and (null v-r2) (fx> (len (replicaenvelope-adbw-bytes r2-env)) 0)) 4 0))))
+               (rmask (fxor (tier-needs-repair-bit win v-mem 1)
+                            (fxor (tier-needs-repair-bit win v-loc 2)
+                                  (tier-needs-repair-bit win v-r2 4))))
+               (wsnap (verifiedreplica-snap win))
+               (d-mem (if (null v-mem) (verifiedreplica-row-count win)
+                        (count-diff-rows (br/branch-diff (verifiedreplica-snap v-mem) wsnap) 0)))
+               (d-loc (if (null v-loc) (verifiedreplica-row-count win)
+                        (count-diff-rows (br/branch-diff (verifiedreplica-snap v-loc) wsnap) 0)))
+               (d-r2 (if (null v-r2) (verifiedreplica-row-count win)
+                       (count-diff-rows (br/branch-diff (verifiedreplica-snap v-r2) wsnap) 0))))
+          (res/Ok (make-lwwresolutionoutcome win vmask rmask qmask d-mem d-loc d-r2))))))
+
+  ;; Reads a text column at idx from a DbRow, returning fallback when absent.
+  (def- row-text-at ((row dbt/DbRow) (idx i64) (fallback str)) -> str
+    (let ((vs (dbt/dbrow-vals row)))
+      (if (or (fx< idx 0) (fx>= idx (len vs)))
+        fallback
+        (match (at vs idx)
+          ((dbt/DbText s) s)
+          (_ fallback)))))
+
+  ;; Propagates upstream_changed across downstream stage_nodes (step+1..7) inside DbSnap Table 4.
+  (def- mark-downstream-stages-snap ((snap st/DbSnap) (cur-step i64) (prev-sel str) (lsn i64))
+    -> (res/Result st/DbSnap str)
+    (if (fx> cur-step 7)
+      (res/Ok snap)
+      (match (st/db-snap-get snap 4 cur-step)
+        ((res/Err _) (mark-downstream-stages-snap snap (fx+ cur-step 1) prev-sel lsn))
+        ((res/Ok row)
+         (let* ((ep (row-text-at row 0 "ep01"))
+                (slug (row-text-at row 2 "stage"))
+                (sel (row-text-at row 4 ""))
+                (old-up (row-text-at row 5 ""))
+                (next-up (if (fx= (len old-up) 0) prev-sel old-up))
+                (upd (dbt/make-dbrow cur-step
+                       (vec (dbt/DbText ep) (dbt/DbInt cur-step) (dbt/DbText slug)
+                            (dbt/DbText "upstream_changed") (dbt/DbText sel)
+                            (dbt/DbText next-up) (dbt/DbInt lsn)))))
+           (match (st/db-snap-put snap 4 upd)
+             ((res/Err e) (res/Err (dbt/db-err-msg e)))
+             ((res/Ok s1) (mark-downstream-stages-snap s1 (fx+ cur-step 1) prev-sel lsn))))))))
+
+  ;; Advances HLC monotonically, applies an O(1) stage option mutation to DbSnap, and seals a new ADBW v3 checkpoint.
+  (def apply-lww-stage-switch ((base ReplicaEnvelope) (writer-tier-id i64) (now-ms i64)
+                               (step i64) (new-option-id str))
+    -> (res/Result VerifiedReplica str)
+    (if (or (fx< step 1) (fx> step 7) (fx= (len new-option-id) 0)
+            (fx< writer-tier-id 1) (fx> writer-tier-id 3))
+      (res/Err "Invalid stage switch step (1..7), empty option-id, or invalid tier-id")
+      (match (verify-replica-envelope base (if (fx> now-ms (replicaenvelope-write-ms base))
+                                             now-ms
+                                             (replicaenvelope-write-ms base)))
+        ((res/Err e0) (res/Err e0))
+        ((res/Ok vbase)
+         (let ((prev-hlc (rg/make-hlc (verifiedreplica-write-ms vbase)
+                                      (verifiedreplica-hlc-counter vbase))))
+           (match (rg/hlc-local-event prev-hlc now-ms)
+             ((res/Err e1) (res/Err (rg/reg-err-msg e1)))
+             ((res/Ok next-hlc)
+              (match (rg/hlc-pack next-hlc)
+                ((res/Err e2) (res/Err (rg/reg-err-msg e2)))
+                ((res/Ok packed)
+                 (let* ((s0 (verifiedreplica-snap vbase))
+                        (next-lsn (fx+ (verifiedreplica-lsn vbase) 1))
+                        (next-gen (fx+ (verifiedreplica-generation vbase) 1)))
+                   (match (st/db-snap-get s0 4 step)
+                     ((res/Err e3) (res/Err (dbt/db-err-msg e3)))
+                     ((res/Ok cur-row)
+                      (let* ((prev-sel (row-text-at cur-row 4 ""))
+                             (slug (row-text-at cur-row 2 "stage"))
+                             (self-row (dbt/make-dbrow step
+                                         (vec (dbt/DbText "ep01") (dbt/DbInt step) (dbt/DbText slug)
+                                              (dbt/DbText "ready") (dbt/DbText new-option-id)
+                                              (dbt/DbText "") (dbt/DbInt next-lsn)))))
+                        (match (st/db-snap-put s0 4 self-row)
+                          ((res/Err e4) (res/Err (dbt/db-err-msg e4)))
+                          ((res/Ok s1)
+                           (match (if (equal prev-sel new-option-id)
+                                    (res/Ok s1)
+                                    (mark-downstream-stages-snap s1 (fx+ step 1) prev-sel next-lsn))
+                             ((res/Err e5) (res/Err e5))
+                             ((res/Ok s2)
+                              (let ((stamped (st/make-dbsnap (st/dbsnap-db-uuid s2) next-lsn next-lsn
+                                                             (st/dbsnap-tables s2) (st/dbsnap-name-to-id s2))))
+                                (match (wal/wasm-wal-checkpoint stamped (r2db/comic-aliendb-schema-id) next-gen)
+                                  ((res/Err e6) (res/Err e6))
+                                  ((res/Ok ckpt)
+                                   (res/Ok (make-verifiedreplica
+                                             writer-tier-id
+                                             (rg/hlc-ms next-hlc)
+                                             (rg/hlc-counter next-hlc)
+                                             (rg/make-regver packed writer-tier-id)
+                                             next-gen
+                                             next-lsn
+                                             (total-comic-rows stamped 1 0)
+                                             (bytes-crc32c ckpt 0 (len ckpt))
+                                             stamped
+                                             ckpt))))))))))))))))))))))
+
+  ;; Case-insensitive ASCII substring matcher used for fast in-memory DbSnap dialogue/bible search.
+  (def- ascii-ci-match-at ((hay str) (needle str) (pos i64) (idx i64) (nlen i64)) -> bool
+    (if (fx>= idx nlen)
+      t
+      (let* ((bh (byte hay (fx+ pos idx)))
+             (bn (byte needle idx))
+             (lh (if (and (fx>= bh 65) (fx<= bh 90)) (fx+ bh 32) bh))
+             (ln (if (and (fx>= bn 65) (fx<= bn 90)) (fx+ bn 32) bn)))
+        (if (fx= lh ln)
+          (ascii-ci-match-at hay needle pos (fx+ idx 1) nlen)
+          nil))))
+
+  ;; Scans hay for needle case-insensitively in O(|hay| * |needle|).
+  (def- str-contains-ci ((hay str) (needle str) (pos i64) (limit i64) (nlen i64)) -> bool
+    (cond
+      ((fx= nlen 0) t)
+      ((fx> pos limit) nil)
+      ((ascii-ci-match-at hay needle pos 0 nlen) t)
+      (t (str-contains-ci hay needle (fx+ pos 1) limit nlen))))
+
+  ;; Scans Table 7 (vector_bubbles_locales) rows in-memory and counts matching localized bubbles/SFX.
+  (def- search-bubbles-loop ((rows (list dbt/DbRow)) (q str) (qlen i64) (acc i64)) -> i64
+    (if (null rows)
+      acc
+      (let* ((r (car rows))
+             (txt (row-text-at r 7 ""))
+             (sfx (row-text-at r 8 ""))
+             (spk (row-text-at r 5 ""))
+             (hit (or (str-contains-ci txt q 0 (fx- (len txt) qlen) qlen)
+                      (str-contains-ci sfx q 0 (fx- (len sfx) qlen) qlen)
+                      (str-contains-ci spk q 0 (fx- (len spk) qlen) qlen))))
+        (search-bubbles-loop (cdr rows) q qlen (if hit (fx+ acc 1) acc)))))
+
+  ;; Executes an instant in-memory search across Table 7 (24 VI/EN/JP/KR speech bubbles) in DbSnap.
+  (def search-in-memory-comic ((snap st/DbSnap) (query str)) -> i64
+    (let ((qlen (len query)))
+      (if (fx= qlen 0)
+        (r2db/snap-table-count snap 7)
+        (search-bubbles-loop (st/db-snap-all-rows snap 7) query qlen 0))))
+
+  ;; Formats the 7 stage_nodes rows from winning DbSnap as JSON objects [{step,status,selected_option_id}].
+  (def- stages-json-loop ((snap st/DbSnap) (step i64) (acc str)) -> str
+    (if (fx> step 7)
+      acc
+      (let* ((sep (if (fx= step 1) "" ","))
+             (entry (match (st/db-snap-get snap 4 step)
+                      ((res/Err _)
+                       (cat sep "{\"step\":" (number-to-string step) ",\"status\":\"pending\",\"selected\":\"\"}"))
+                      ((res/Ok r)
+                       (cat sep "{\"step\":" (number-to-string step)
+                            ",\"status\":\"" (row-text-at r 3 "ready")
+                            "\",\"selected\":\"" (row-text-at r 4 "")
+                            "\",\"upstream_snapshot\":\"" (row-text-at r 5 "") "\"}")))))
+        (stages-json-loop snap (fx+ step 1) (cat acc entry)))))
+
+  ;; Serializes LwwResolutionOutcome to JSON (emitting packed_hlc_str as decimal string to preserve >2^53 precision).
+  (def lww-outcome-json ((out LwwResolutionOutcome)) -> str
+    (let* ((win (lwwresolutionoutcome-winner out))
+           (ver (verifiedreplica-reg-ver win))
+           (tid (verifiedreplica-tier-id win)))
+      (cat "{\"winner_tier\":\"" (replica-tier-slug tid)
+           "\",\"winner_tier_id\":" (number-to-string tid)
+           ",\"write_ms\":" (number-to-string (verifiedreplica-write-ms win))
+           ",\"hlc_counter\":" (number-to-string (verifiedreplica-hlc-counter win))
+           ",\"packed_hlc_str\":\"" (number-to-string (rg/regver-hlc ver))
+           "\",\"generation\":" (number-to-string (verifiedreplica-generation win))
+           ",\"lsn\":" (number-to-string (verifiedreplica-lsn win))
+           ",\"row_count\":" (number-to-string (verifiedreplica-row-count win))
+           ",\"crc32c\":" (number-to-string (verifiedreplica-crc32c-u32 win))
+           ",\"adbw_bytes\":" (number-to-string (len (verifiedreplica-adbw-bytes win)))
+           ",\"valid_mask\":" (number-to-string (lwwresolutionoutcome-valid-mask out))
+           ",\"repair_mask\":" (number-to-string (lwwresolutionoutcome-repair-mask out))
+           ",\"quarantined_mask\":" (number-to-string (lwwresolutionoutcome-quarantined-mask out))
+           ",\"diff_rows\":{\"in_memory\":" (number-to-string (lwwresolutionoutcome-diff-vs-mem out))
+           ",\"local_storage\":" (number-to-string (lwwresolutionoutcome-diff-vs-local out))
+           ",\"server_r2\":" (number-to-string (lwwresolutionoutcome-diff-vs-r2 out)) "}"
+           ",\"stages\":[" (stages-json-loop (verifiedreplica-snap win) 1 "") "]}"))))

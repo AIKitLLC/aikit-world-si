@@ -100,15 +100,15 @@
 
     <div class="stats">
         <div class="stat-card">
-            <div class="number">154</div>
+            <div class="number">173</div>
             <div class="label">Entities</div>
         </div>
         <div class="stat-card">
-            <div class="number">284</div>
+            <div class="number">318</div>
             <div class="label">Dependencies</div>
         </div>
         <div class="stat-card">
-            <div class="number">10</div>
+            <div class="number">11</div>
             <div class="label">Components</div>
         </div>
         <div class="stat-card">
@@ -126,27 +126,27 @@
     <div>
     
         <div class="metric-card">
-            <div class="value">0.771</div>
+            <div class="value">0.780</div>
             <div class="name">RCI</div>
         </div>
     
         <div class="metric-card">
-            <div class="value">7.820</div>
+            <div class="value">8.685</div>
             <div class="name">TurboMQ</div>
         </div>
     
         <div class="metric-card">
-            <div class="value">0.782</div>
+            <div class="value">0.790</div>
             <div class="name">BasicMQ</div>
         </div>
     
         <div class="metric-card">
-            <div class="value">0.101</div>
+            <div class="value">0.100</div>
             <div class="name">IntraConnectivity</div>
         </div>
     
         <div class="metric-card">
-            <div class="value">0.022</div>
+            <div class="value">0.021</div>
             <div class="name">InterConnectivity</div>
         </div>
     
@@ -161,27 +161,27 @@
     <div>
     
         <div class="metric-card">
-            <div class="value">0.988</div>
+            <div class="value">0.989</div>
             <div class="name">DependencyHealth</div>
         </div>
     
         <div class="metric-card">
-            <div class="value">0.877</div>
+            <div class="value">0.880</div>
             <div class="name">ComponentBalance</div>
         </div>
     
         <div class="metric-card">
-            <div class="value">0.556</div>
+            <div class="value">0.600</div>
             <div class="name">HubBalance</div>
         </div>
     
         <div class="metric-card">
-            <div class="value">0.944</div>
+            <div class="value">0.955</div>
             <div class="name">BoundaryClarity</div>
         </div>
     
         <div class="metric-card">
-            <div class="value">0.731</div>
+            <div class="value">0.714</div>
             <div class="name">DependencyDistribution</div>
         </div>
     
@@ -191,12 +191,12 @@
         </div>
     
         <div class="metric-card">
-            <div class="value">0.915</div>
+            <div class="value">0.919</div>
             <div class="name">PrincipleAlignmentScore</div>
         </div>
     
         <div class="metric-card">
-            <div class="value">0.859</div>
+            <div class="value">0.865</div>
             <div class="name">BalancedArchitectureScore</div>
         </div>
     
@@ -216,6 +216,7 @@
     DagStateCore[&#34;DagStateCore\n(18 entities)&#34;]
     GovernanceGates[&#34;GovernanceGates\n(13 entities)&#34;]
     HotApiMcpPlane[&#34;HotApiMcpPlane\n(19 entities)&#34;]
+    LwwReplicaSync[&#34;LwwReplicaSync\n(19 entities)&#34;]
     MediaRenderWorkers[&#34;MediaRenderWorkers\n(11 entities)&#34;]
     TypesettingExportWorker[&#34;TypesettingExportWorker\n(9 entities)&#34;]
     UcgIpGraph[&#34;UcgIpGraph\n(16 entities)&#34;]
@@ -228,6 +229,7 @@
     ComicPipeline --&gt; GovernanceGates
     DagStateCore --&gt; UcgIpGraph
     HotApiMcpPlane --&gt; ComicPipeline
+    LwwReplicaSync --&gt; AliendbR2Store
     MediaRenderWorkers --&gt; AttributionEvals
     MediaRenderWorkers --&gt; DagStateCore
     TypesettingExportWorker --&gt; DagStateCore
@@ -257,6 +259,7 @@ graph TD
     DagStateCore[&#34;DagStateCore\n(18 entities)&#34;]
     GovernanceGates[&#34;GovernanceGates\n(13 entities)&#34;]
     HotApiMcpPlane[&#34;HotApiMcpPlane\n(19 entities)&#34;]
+    LwwReplicaSync[&#34;LwwReplicaSync\n(19 entities)&#34;]
     MediaRenderWorkers[&#34;MediaRenderWorkers\n(11 entities)&#34;]
     TypesettingExportWorker[&#34;TypesettingExportWorker\n(9 entities)&#34;]
     UcgIpGraph[&#34;UcgIpGraph\n(16 entities)&#34;]
@@ -269,6 +272,7 @@ graph TD
     ComicPipeline --&gt; GovernanceGates
     DagStateCore --&gt; UcgIpGraph
     HotApiMcpPlane --&gt; ComicPipeline
+    LwwReplicaSync --&gt; AliendbR2Store
     MediaRenderWorkers --&gt; AttributionEvals
     MediaRenderWorkers --&gt; DagStateCore
     TypesettingExportWorker --&gt; DagStateCore
@@ -350,6 +354,14 @@ graph TD
             </tr>
         
             <tr>
+                <td><strong>LwwReplicaSync</strong></td>
+                <td>Entities in lww_replica_sync</td>
+                <td>19</td>
+                
+                <td class="entity-list">world.lww_replica_sync.LwwResolutionOutcome, world.lww_replica_sync.ReplicaEnvelope, world.lww_replica_sync.VerifiedReplica, world.lww_replica_sync.apply-lww-stage-switch, world.lww_replica_sync.ascii-ci-match-at, world.lww_replica_sync.count-diff-rows, world.lww_replica_sync.lww-outcome-json, world.lww_replica_sync.mark-downstream-stages-snap, ... (+11 more)</td>
+            </tr>
+        
+            <tr>
                 <td><strong>MediaRenderWorkers</strong></td>
                 <td>Entities in media_render_workers</td>
                 <td>11</td>
@@ -396,6 +408,11 @@ graph TD
             
                 <tr>
                     <td><code>world.hot_api_mcp_plane</code></td>
+                    <td>19</td>
+                </tr>
+            
+                <tr>
+                    <td><code>world.lww_replica_sync</code></td>
                     <td>19</td>
                 </tr>
             

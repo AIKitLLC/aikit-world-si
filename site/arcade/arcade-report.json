@@ -1,13 +1,13 @@
 {
   "graph": {
-    "num_entities": 154,
-    "num_edges": 284,
-    "class_count": 40,
-    "function_count": 114,
+    "num_entities": 173,
+    "num_edges": 318,
+    "class_count": 43,
+    "function_count": 130,
     "method_count": 0,
     "entity_kind_counts": {
-      "class": 40,
-      "function": 114
+      "class": 43,
+      "function": 130
     },
     "entities": {
       "world.aliendb_r2_store.R2ObjectEntry": {
@@ -835,6 +835,139 @@
         "kind": "function",
         "language": "alien",
         "file_path": "world/hot_api_mcp_plane.aln"
+      },
+      "world.lww_replica_sync.ReplicaEnvelope": {
+        "name": "ReplicaEnvelope",
+        "package": "world.lww_replica_sync",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/lww_replica_sync.aln"
+      },
+      "world.lww_replica_sync.VerifiedReplica": {
+        "name": "VerifiedReplica",
+        "package": "world.lww_replica_sync",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/lww_replica_sync.aln"
+      },
+      "world.lww_replica_sync.LwwResolutionOutcome": {
+        "name": "LwwResolutionOutcome",
+        "package": "world.lww_replica_sync",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/lww_replica_sync.aln"
+      },
+      "world.lww_replica_sync.replica-tier-slug": {
+        "name": "replica-tier-slug",
+        "package": "world.lww_replica_sync",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/lww_replica_sync.aln"
+      },
+      "world.lww_replica_sync.total-comic-rows": {
+        "name": "total-comic-rows",
+        "package": "world.lww_replica_sync",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/lww_replica_sync.aln"
+      },
+      "world.lww_replica_sync.count-diff-rows": {
+        "name": "count-diff-rows",
+        "package": "world.lww_replica_sync",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/lww_replica_sync.aln"
+      },
+      "world.lww_replica_sync.verify-replica-envelope": {
+        "name": "verify-replica-envelope",
+        "package": "world.lww_replica_sync",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/lww_replica_sync.aln"
+      },
+      "world.lww_replica_sync.pick-newer-replica": {
+        "name": "pick-newer-replica",
+        "package": "world.lww_replica_sync",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/lww_replica_sync.aln"
+      },
+      "world.lww_replica_sync.tier-needs-repair-bit": {
+        "name": "tier-needs-repair-bit",
+        "package": "world.lww_replica_sync",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/lww_replica_sync.aln"
+      },
+      "world.lww_replica_sync.resolve-three-tier-lww": {
+        "name": "resolve-three-tier-lww",
+        "package": "world.lww_replica_sync",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/lww_replica_sync.aln"
+      },
+      "world.lww_replica_sync.row-text-at": {
+        "name": "row-text-at",
+        "package": "world.lww_replica_sync",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/lww_replica_sync.aln"
+      },
+      "world.lww_replica_sync.mark-downstream-stages-snap": {
+        "name": "mark-downstream-stages-snap",
+        "package": "world.lww_replica_sync",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/lww_replica_sync.aln"
+      },
+      "world.lww_replica_sync.apply-lww-stage-switch": {
+        "name": "apply-lww-stage-switch",
+        "package": "world.lww_replica_sync",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/lww_replica_sync.aln"
+      },
+      "world.lww_replica_sync.ascii-ci-match-at": {
+        "name": "ascii-ci-match-at",
+        "package": "world.lww_replica_sync",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/lww_replica_sync.aln"
+      },
+      "world.lww_replica_sync.str-contains-ci": {
+        "name": "str-contains-ci",
+        "package": "world.lww_replica_sync",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/lww_replica_sync.aln"
+      },
+      "world.lww_replica_sync.search-bubbles-loop": {
+        "name": "search-bubbles-loop",
+        "package": "world.lww_replica_sync",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/lww_replica_sync.aln"
+      },
+      "world.lww_replica_sync.search-in-memory-comic": {
+        "name": "search-in-memory-comic",
+        "package": "world.lww_replica_sync",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/lww_replica_sync.aln"
+      },
+      "world.lww_replica_sync.stages-json-loop": {
+        "name": "stages-json-loop",
+        "package": "world.lww_replica_sync",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/lww_replica_sync.aln"
+      },
+      "world.lww_replica_sync.lww-outcome-json": {
+        "name": "lww-outcome-json",
+        "package": "world.lww_replica_sync",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/lww_replica_sync.aln"
       },
       "world.media_render_workers.PanelLayerEntry": {
         "name": "PanelLayerEntry",
@@ -2251,6 +2384,176 @@
         "relation": "calls"
       },
       {
+        "source": "world.lww_replica_sync.LwwResolutionOutcome",
+        "target": "world.lww_replica_sync.VerifiedReplica",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.total-comic-rows",
+        "target": "world.aliendb_r2_store.snap-table-count",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.verify-replica-envelope",
+        "target": "world.lww_replica_sync.ReplicaEnvelope",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.verify-replica-envelope",
+        "target": "world.lww_replica_sync.VerifiedReplica",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.verify-replica-envelope",
+        "target": "world.aliendb_r2_store.build-empty-comic-template",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.verify-replica-envelope",
+        "target": "world.aliendb_r2_store.comic-aliendb-schema-id",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.verify-replica-envelope",
+        "target": "world.lww_replica_sync.total-comic-rows",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.pick-newer-replica",
+        "target": "world.lww_replica_sync.VerifiedReplica",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.tier-needs-repair-bit",
+        "target": "world.lww_replica_sync.VerifiedReplica",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.resolve-three-tier-lww",
+        "target": "world.lww_replica_sync.LwwResolutionOutcome",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.resolve-three-tier-lww",
+        "target": "world.lww_replica_sync.ReplicaEnvelope",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.resolve-three-tier-lww",
+        "target": "world.lww_replica_sync.count-diff-rows",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.resolve-three-tier-lww",
+        "target": "world.lww_replica_sync.pick-newer-replica",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.resolve-three-tier-lww",
+        "target": "world.lww_replica_sync.tier-needs-repair-bit",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.resolve-three-tier-lww",
+        "target": "world.lww_replica_sync.VerifiedReplica",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.resolve-three-tier-lww",
+        "target": "world.lww_replica_sync.verify-replica-envelope",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.mark-downstream-stages-snap",
+        "target": "world.lww_replica_sync.row-text-at",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.apply-lww-stage-switch",
+        "target": "world.lww_replica_sync.ReplicaEnvelope",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.apply-lww-stage-switch",
+        "target": "world.lww_replica_sync.VerifiedReplica",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.apply-lww-stage-switch",
+        "target": "world.lww_replica_sync.mark-downstream-stages-snap",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.apply-lww-stage-switch",
+        "target": "world.aliendb_r2_store.comic-aliendb-schema-id",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.apply-lww-stage-switch",
+        "target": "world.lww_replica_sync.row-text-at",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.apply-lww-stage-switch",
+        "target": "world.lww_replica_sync.total-comic-rows",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.apply-lww-stage-switch",
+        "target": "world.lww_replica_sync.verify-replica-envelope",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.str-contains-ci",
+        "target": "world.lww_replica_sync.ascii-ci-match-at",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.search-bubbles-loop",
+        "target": "world.lww_replica_sync.row-text-at",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.search-bubbles-loop",
+        "target": "world.lww_replica_sync.str-contains-ci",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.search-in-memory-comic",
+        "target": "world.aliendb_r2_store.snap-table-count",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.search-in-memory-comic",
+        "target": "world.lww_replica_sync.search-bubbles-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.stages-json-loop",
+        "target": "world.lww_replica_sync.row-text-at",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.lww-outcome-json",
+        "target": "world.lww_replica_sync.LwwResolutionOutcome",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.lww-outcome-json",
+        "target": "world.lww_replica_sync.replica-tier-slug",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.lww-outcome-json",
+        "target": "world.lww_replica_sync.stages-json-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.lww-outcome-json",
+        "target": "world.lww_replica_sync.VerifiedReplica",
+        "relation": "calls"
+      },
+      {
         "source": "world.media_render_workers.LayeredPanelAsset",
         "target": "world.media_render_workers.PanelLayerEntry",
         "relation": "calls"
@@ -2644,6 +2947,27 @@
         "world.hot_api_mcp_plane.find-surface-for-operation",
         "world.hot_api_mcp_plane.dispatch-stage-enqueue"
       ],
+      "world.lww_replica_sync": [
+        "world.lww_replica_sync.ReplicaEnvelope",
+        "world.lww_replica_sync.VerifiedReplica",
+        "world.lww_replica_sync.LwwResolutionOutcome",
+        "world.lww_replica_sync.replica-tier-slug",
+        "world.lww_replica_sync.total-comic-rows",
+        "world.lww_replica_sync.count-diff-rows",
+        "world.lww_replica_sync.verify-replica-envelope",
+        "world.lww_replica_sync.pick-newer-replica",
+        "world.lww_replica_sync.tier-needs-repair-bit",
+        "world.lww_replica_sync.resolve-three-tier-lww",
+        "world.lww_replica_sync.row-text-at",
+        "world.lww_replica_sync.mark-downstream-stages-snap",
+        "world.lww_replica_sync.apply-lww-stage-switch",
+        "world.lww_replica_sync.ascii-ci-match-at",
+        "world.lww_replica_sync.str-contains-ci",
+        "world.lww_replica_sync.search-bubbles-loop",
+        "world.lww_replica_sync.search-in-memory-comic",
+        "world.lww_replica_sync.stages-json-loop",
+        "world.lww_replica_sync.lww-outcome-json"
+      ],
       "world.media_render_workers": [
         "world.media_render_workers.PanelLayerEntry",
         "world.media_render_workers.LayeredPanelAsset",
@@ -2727,6 +3051,10 @@
       {
         "source": "HotApiMcpPlane",
         "target": "ComicPipeline"
+      },
+      {
+        "source": "LwwReplicaSync",
+        "target": "AliendbR2Store"
       },
       {
         "source": "MediaRenderWorkers",
@@ -2963,6 +3291,39 @@
         ]
       },
       {
+        "name": "LwwReplicaSync",
+        "responsibility": "Entities in lww_replica_sync",
+        "num_entities": 19,
+        "class_count": 3,
+        "function_count": 16,
+        "method_count": 0,
+        "entity_kind_counts": {
+          "class": 3,
+          "function": 16
+        },
+        "entities": [
+          "world.lww_replica_sync.LwwResolutionOutcome",
+          "world.lww_replica_sync.ReplicaEnvelope",
+          "world.lww_replica_sync.VerifiedReplica",
+          "world.lww_replica_sync.apply-lww-stage-switch",
+          "world.lww_replica_sync.ascii-ci-match-at",
+          "world.lww_replica_sync.count-diff-rows",
+          "world.lww_replica_sync.lww-outcome-json",
+          "world.lww_replica_sync.mark-downstream-stages-snap",
+          "world.lww_replica_sync.pick-newer-replica",
+          "world.lww_replica_sync.replica-tier-slug",
+          "world.lww_replica_sync.resolve-three-tier-lww",
+          "world.lww_replica_sync.row-text-at",
+          "world.lww_replica_sync.search-bubbles-loop",
+          "world.lww_replica_sync.search-in-memory-comic",
+          "world.lww_replica_sync.stages-json-loop",
+          "world.lww_replica_sync.str-contains-ci",
+          "world.lww_replica_sync.tier-needs-repair-bit",
+          "world.lww_replica_sync.total-comic-rows",
+          "world.lww_replica_sync.verify-replica-envelope"
+        ]
+      },
+      {
         "name": "MediaRenderWorkers",
         "responsibility": "Entities in media_render_workers",
         "num_entities": 11,
@@ -3045,42 +3406,43 @@
   "metrics": [
     {
       "name": "RCI",
-      "value": 0.7711,
+      "value": 0.7799,
       "details": {
-        "intra_edges": 219,
-        "inter_edges": 65,
-        "total_edges": 284
+        "intra_edges": 248,
+        "inter_edges": 70,
+        "total_edges": 318
       }
     },
     {
       "name": "TurboMQ",
-      "value": 7.8202,
+      "value": 8.6854,
       "details": {
         "cluster_factors": {
-          "AliendbR2Store": 0.7879,
+          "AliendbR2Store": 0.7324,
           "AttributionEvals": 0.8772,
           "ComicCaseStudy": 0.6849,
           "ComicPipeline": 0.5333,
           "DagStateCore": 0.809,
           "GovernanceGates": 0.8571,
           "HotApiMcpPlane": 0.9286,
+          "LwwReplicaSync": 0.9206,
           "MediaRenderWorkers": 0.8333,
           "TypesettingExportWorker": 0.7333,
           "UcgIpGraph": 0.7755
         },
-        "num_components": 10,
-        "raw_sum": 7.8202,
-        "normalized": 0.782
+        "num_components": 11,
+        "raw_sum": 8.6854,
+        "normalized": 0.7896
       }
     },
     {
       "name": "BasicMQ",
-      "value": 0.782,
+      "value": 0.7896,
       "details": {}
     },
     {
       "name": "IntraConnectivity",
-      "value": 0.1013,
+      "value": 0.0998,
       "details": {
         "per_component": {
           "AliendbR2Store": 0.0684,
@@ -3090,6 +3452,7 @@
           "DagStateCore": 0.1176,
           "GovernanceGates": 0.1346,
           "HotApiMcpPlane": 0.076,
+          "LwwReplicaSync": 0.0848,
           "MediaRenderWorkers": 0.0909,
           "TypesettingExportWorker": 0.1528,
           "UcgIpGraph": 0.0792
@@ -3098,9 +3461,9 @@
     },
     {
       "name": "InterConnectivity",
-      "value": 0.0217,
+      "value": 0.021,
       "details": {
-        "num_connected_pairs": 13
+        "num_connected_pairs": 14
       }
     },
     {
@@ -3108,12 +3471,12 @@
       "value": 0.0,
       "details": {
         "bidirectional_pairs": 0,
-        "total_pairs": 13
+        "total_pairs": 14
       }
     },
     {
       "name": "DependencyHealth",
-      "value": 0.9881,
+      "value": 0.9885,
       "details": {
         "group": "Balanced / Principle-aligned Scores",
         "higher_is_better": true,
@@ -3122,7 +3485,7 @@
     },
     {
       "name": "ComponentBalance",
-      "value": 0.8766,
+      "value": 0.8802,
       "details": {
         "group": "Balanced / Principle-aligned Scores",
         "higher_is_better": true,
@@ -3131,7 +3494,7 @@
     },
     {
       "name": "HubBalance",
-      "value": 0.5556,
+      "value": 0.6,
       "details": {
         "group": "Balanced / Principle-aligned Scores",
         "higher_is_better": true,
@@ -3140,7 +3503,7 @@
     },
     {
       "name": "BoundaryClarity",
-      "value": 0.9444,
+      "value": 0.9545,
       "details": {
         "group": "Balanced / Principle-aligned Scores",
         "higher_is_better": true,
@@ -3149,7 +3512,7 @@
     },
     {
       "name": "DependencyDistribution",
-      "value": 0.7308,
+      "value": 0.7143,
       "details": {
         "group": "Balanced / Principle-aligned Scores",
         "higher_is_better": true,
@@ -3167,20 +3530,20 @@
     },
     {
       "name": "PrincipleAlignmentScore",
-      "value": 0.9146,
+      "value": 0.9191,
       "details": {
         "group": "Balanced / Principle-aligned Scores",
         "higher_is_better": true,
         "formula": "weighted average of principle-oriented normalized signals (see PRINCIPLE_SIGNAL_WEIGHTS)",
         "signals": {
           "AcyclicDependencies": 1.0,
-          "LayeringHealth": 0.991,
+          "LayeringHealth": 0.9913,
           "ResponsibilityFocus": 1.0,
           "InterfaceSegregation": 1.0,
-          "ComponentBalance": 0.8766,
-          "HubBalance": 0.5556,
-          "BoundaryClarity": 0.9444,
-          "DependencyDistribution": 0.7308,
+          "ComponentBalance": 0.8802,
+          "HubBalance": 0.6,
+          "BoundaryClarity": 0.9545,
+          "DependencyDistribution": 0.7143,
           "SmellDiscipline": 1.0
         },
         "weights": {
@@ -3197,7 +3560,7 @@
     },
     {
       "name": "BalancedArchitectureScore",
-      "value": 0.8592,
+      "value": 0.8648,
       "details": {
         "group": "Balanced / Principle-aligned Scores",
         "higher_is_better": true,

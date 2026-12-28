@@ -59,6 +59,22 @@
       ]
     },
     {
+      "name": "lww-replica-sync",
+      "match": "**/world/lww_replica_sync.aln",
+      "layer": "application",
+      "keywords": [
+        "lww",
+        "last-write-wins",
+        "hlc",
+        "replica",
+        "in-memory",
+        "local-storage",
+        "server-r2",
+        "convergence",
+        "search"
+      ]
+    },
+    {
       "name": "comic-case-study",
       "match": "**/world/comic_case_study.aln",
       "layer": "application",
@@ -180,6 +196,10 @@
     {
       "from": "hot-api-mcp-plane",
       "to": "comic-pipeline"
+    },
+    {
+      "from": "lww-replica-sync",
+      "to": "aliendb-r2-store"
     },
     {
       "from": "comic-case-study",

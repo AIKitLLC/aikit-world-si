@@ -1,16 +1,18 @@
-;;; wasm/world_wasm.aln -- Zero-import WebAssembly (wasm32) C-ABI kernel for AIKit-WORLD SI & AlienDB-on-R2.
-;;; Compiles Pure-Alien domain modules + official AlienDB (db.types, db.store, db.branch, db.embed_wasm_wal)
-;;; into a single 0-import .wasm binary powering both Cloudflare Workers (R2 bucket persistence & cold-start
-;;; ADBW replay) and the interactive GitHub Pages Comic Studio.
+;;; wasm/world_wasm.aln -- Zero-import WebAssembly (wasm32) C-ABI kernel for AIKit-WORLD SI & 3-Tier LWW AlienDB.
+;;; Compiles Pure-Alien domain modules + official AlienDB (db.types, db.store, db.branch, db.embed_wasm_wal,
+;;; db_mobile.registers) into a single 0-import .wasm binary (ABI v3) powering parallel persistence and
+;;; deterministic Last-Write-Wins convergence across In-Memory, Browser LocalStorage, and Server Cloudflare R2.
 
 (import result :as res)
+(import db.types :as dbt)
 (import db.store :as st)
 (import db.embed_wasm_wal :as wal)
 (import world.aliendb_r2_store :as r2db)
 (import world.comic_case_study :as cs)
+(import world.lww_replica_sync :as lww)
 
-;; Returns the AIKit-WORLD SI + AlienDB-on-R2 WebAssembly ABI version (2).
-(def world-wasm-abi-version () -> i64 2)
+;; Returns the AIKit-WORLD SI + 3-Tier LWW AlienDB WebAssembly ABI version (3).
+(def world-wasm-abi-version () -> i64 3)
 
 ;; Bounded linear-memory byte writer returning exact byte length written, or -1 on null/overflow.
 (def- write-bytes-fit ((dst int) (cap i64) (payload str)) -> i64 !ffi
@@ -34,6 +36,12 @@
   (if (fx> tid 8)
     acc
     (sum-8-tables snap (fx+ tid 1) (fx+ acc (r2db/snap-table-count snap tid)))))
+
+;; Decodes a validated unsigned 60-bit little-endian integer at byte offset off in raw, or -1 on overflow.
+(def- u60-at-or-neg1 ((raw str) (off i64)) -> i64
+  (match (dbt/dec-u60 raw off)
+    ((res/Err _) -1)
+    ((res/Ok v) v)))
 
 ;; Computes the downstream stale bitmask (bits 0..6 for steps 1..7) when upstream step (1..7) switches option.
 (def world-wasm-downstream-stale-mask ((changed-step i64) (ready-mask i64)) -> i64
@@ -100,7 +108,7 @@
          -1
          (write-bytes-fit out-ptr out-cap (r2db/r2objectentry-body-bytes (pvec-ref objs obj-idx))))))))
 
-;; Cold-start verifier: replays raw R2 ADBW bytes at generation (1 or 2) and returns total recovered rows (87) or -1.
+;; Cold-start verifier: replays raw R2 ADBW bytes at generation (>= 1) and returns total recovered rows (87) or -1.
 (def world-wasm-verify-r2-adbw ((generation i64) (in-ptr int) (in-len i64)) -> i64 !ffi
   (let ((raw (read-bytes-bounded in-ptr in-len 16777216)))
     (if (null raw)
@@ -111,6 +119,88 @@
          (match (wal/wasm-wal-replay tmpl (r2db/comic-aliendb-schema-id) generation raw)
            ((res/Err _) -1)
            ((res/Ok tup) (sum-8-tables (at tup 0) 1 0))))))))
+
+;; Resolves 3 parallel replicas (In-Memory=1, LocalStorage=2, ServerR2=3) packed in in-ptr[0..in-len) (56B header +
+;; 3 ADBW blobs), writes winning LWW JSON to out-json-ptr and winning ADBW v3 bytes to out-adbw-ptr; returns json_len.
+(def world-wasm-resolve-lww-3way ((in-ptr int) (in-len i64)
+                                  (out-json-ptr int) (out-json-cap i64)
+                                  (out-adbw-ptr int) (out-adbw-cap i64)) -> i64 !ffi
+  (let ((pkt (read-bytes-bounded in-ptr in-len 16777216)))
+    (if (or (null pkt) (fx< (len pkt) 56))
+      -1
+      (let* ((now-ms (u60-at-or-neg1 pkt 0))
+             (mem-ms (u60-at-or-neg1 pkt 8))
+             (mem-cnt (bytes-u32-at pkt 16))
+             (mem-len (bytes-u32-at pkt 20))
+             (loc-ms (u60-at-or-neg1 pkt 24))
+             (loc-cnt (bytes-u32-at pkt 32))
+             (loc-len (bytes-u32-at pkt 36))
+             (r2-ms (u60-at-or-neg1 pkt 40))
+             (r2-cnt (bytes-u32-at pkt 48))
+             (r2-len (bytes-u32-at pkt 52))
+             (end-mem (fx+ 56 mem-len))
+             (end-loc (fx+ end-mem loc-len))
+             (end-r2 (fx+ end-loc r2-len)))
+        (if (or (fx< now-ms 0) (fx< mem-ms 0) (fx< loc-ms 0) (fx< r2-ms 0)
+                (not (fx= end-r2 (len pkt))))
+          -1
+          (let ((mem-env (lww/make-replicaenvelope 1 mem-ms mem-cnt (sub pkt 56 end-mem)))
+                (loc-env (lww/make-replicaenvelope 2 loc-ms loc-cnt (sub pkt end-mem end-loc)))
+                (r2-env (lww/make-replicaenvelope 3 r2-ms r2-cnt (sub pkt end-loc end-r2))))
+            (match (lww/resolve-three-tier-lww mem-env loc-env r2-env now-ms)
+              ((res/Err _) -1)
+              ((res/Ok out)
+               (let* ((win (lww/lwwresolutionoutcome-winner out))
+                      (wbytes (lww/verifiedreplica-adbw-bytes win))
+                      (wres (write-bytes-fit out-adbw-ptr out-adbw-cap wbytes)))
+                 (if (fx< wres 0)
+                   -1
+                   (write-bytes-fit out-json-ptr out-json-cap (lww/lww-outcome-json out))))))))))))
+
+;; Advances 60-bit HLC, mutates stage (1..7) option inside ADBW DbSnap, seals a new ADBW v3 checkpoint for parallel
+;; fan-out to In-Memory + LocalStorage + Server R2, and writes LWW JSON + new ADBW bytes into the output buffers.
+(def world-wasm-apply-lww-stage-switch ((writer-tier-id i64) (step i64)
+                                        (in-ptr int) (in-len i64)
+                                        (out-json-ptr int) (out-json-cap i64)
+                                        (out-adbw-ptr int) (out-adbw-cap i64)) -> i64 !ffi
+  (let ((pkt (read-bytes-bounded in-ptr in-len 16777216)))
+    (if (or (null pkt) (fx< (len pkt) 28))
+      -1
+      (let* ((base-ms (u60-at-or-neg1 pkt 0))
+             (now-ms (u60-at-or-neg1 pkt 8))
+             (base-cnt (bytes-u32-at pkt 16))
+             (opt-len (bytes-u32-at pkt 20))
+             (adbw-len (bytes-u32-at pkt 24))
+             (end-opt (fx+ 28 opt-len))
+             (end-adbw (fx+ end-opt adbw-len)))
+        (if (or (fx< base-ms 0) (fx< now-ms 0) (not (fx= end-adbw (len pkt))))
+          -1
+          (let ((opt-id (sub pkt 28 end-opt))
+                (base-env (lww/make-replicaenvelope writer-tier-id base-ms base-cnt (sub pkt end-opt end-adbw))))
+            (match (lww/apply-lww-stage-switch base-env writer-tier-id now-ms step opt-id)
+              ((res/Err _) -1)
+              ((res/Ok vnext)
+               (let* ((as-out (lww/make-lwwresolutionoutcome vnext 7 7 0 0 0 0))
+                      (wres (write-bytes-fit out-adbw-ptr out-adbw-cap (lww/verifiedreplica-adbw-bytes vnext))))
+                 (if (fx< wres 0)
+                   -1
+                   (write-bytes-fit out-json-ptr out-json-cap (lww/lww-outcome-json as-out))))))))))))
+
+;; Instant in-memory search across all 24 localized VI/EN/JP/KR speech bubbles & SFX inside an active ADBW snapshot.
+(def world-wasm-search-in-memory ((adbw-ptr int) (adbw-len i64) (query-ptr int) (query-len i64)) -> i64 !ffi
+  (let ((raw (read-bytes-bounded adbw-ptr adbw-len 16777216))
+        (q (read-bytes-bounded query-ptr query-len 4096)))
+    (if (or (null raw) (null q) (fx< (len raw) 36))
+      -1
+      (match (dbt/dec-u60 raw 12)
+        ((res/Err _) -1)
+        ((res/Ok gen)
+         (match (r2db/build-empty-comic-template "aliendb-cyber-lotus-ep01")
+           ((res/Err _) -1)
+           ((res/Ok tmpl)
+            (match (wal/wasm-wal-replay tmpl (r2db/comic-aliendb-schema-id) gen raw)
+              ((res/Err _) -1)
+              ((res/Ok tup) (lww/search-in-memory-comic (at tup 0) q))))))))))
 
 (export-c "world_wasm_abi_version" world-wasm-abi-version () -> i32 :on-error -1)
 (export-c "world_wasm_downstream_stale_mask" world-wasm-downstream-stale-mask
@@ -131,3 +221,12 @@
           ((obj-idx i32) (out-ptr c-ptr) (out-cap i32)) -> i32 :on-error -1)
 (export-c "world_wasm_verify_r2_adbw" world-wasm-verify-r2-adbw
           ((generation i32) (in-ptr c-ptr) (in-len i32)) -> i32 :on-error -1)
+(export-c "world_wasm_resolve_lww_3way" world-wasm-resolve-lww-3way
+          ((in-ptr c-ptr) (in-len i32) (out-json-ptr c-ptr) (out-json-cap i32)
+           (out-adbw-ptr c-ptr) (out-adbw-cap i32)) -> i32 :on-error -1)
+(export-c "world_wasm_apply_lww_stage_switch" world-wasm-apply-lww-stage-switch
+          ((writer-tier-id i32) (step i32) (in-ptr c-ptr) (in-len i32)
+           (out-json-ptr c-ptr) (out-json-cap i32) (out-adbw-ptr c-ptr) (out-adbw-cap i32))
+          -> i32 :on-error -1)
+(export-c "world_wasm_search_in_memory" world-wasm-search-in-memory
+          ((adbw-ptr c-ptr) (adbw-len i32) (query-ptr c-ptr) (query-len i32)) -> i32 :on-error -1)

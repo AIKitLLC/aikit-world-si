@@ -76,24 +76,24 @@
       </div>
       <div class="hero-kpis">
         <div class="kpi-box">
-          <div class="kpi-label">AlienDB-on-R2 State</div>
-          <div class="kpi-val" id="kpi-db-rows">87 rows</div>
-          <div class="kpi-note">8 MVCC tables &middot; 8 R2 objects (ADBW + CAS)</div>
+          <div class="kpi-label">3-Tier Parallel LWW</div>
+          <div class="kpi-val" id="kpi-lww-winner">3 / 3 Synced</div>
+          <div class="kpi-note">In-Memory + LocalStorage + Server R2</div>
         </div>
         <div class="kpi-box">
           <div class="kpi-label">Balanced Arch Score</div>
-          <div class="kpi-val" id="kpi-balanced">0.8592</div>
-          <div class="kpi-note">0 cycles &middot; 0 smells (10 .aln modules)</div>
+          <div class="kpi-val" id="kpi-balanced">0.8648</div>
+          <div class="kpi-note">0 cycles &middot; 0 smells (11 .aln modules)</div>
         </div>
         <div class="kpi-box">
           <div class="kpi-label">0-Import AlienDB WASM</div>
-          <div class="kpi-val">81.2 KiB</div>
-          <div class="kpi-note">gzip9 (205 KiB raw &middot; 0 host imports)</div>
+          <div class="kpi-val">86.3 KiB</div>
+          <div class="kpi-note">gzip9 (ABI v3 &middot; 0 host imports)</div>
         </div>
         <div class="kpi-box">
-          <div class="kpi-label">db.branch Fork / Diff</div>
-          <div class="kpi-val">O(1)</div>
-          <div class="kpi-note">6-row exact delta &middot; 0 sibling loss</div>
+          <div class="kpi-label">AlienDB State</div>
+          <div class="kpi-val" id="kpi-db-rows">87 rows</div>
+          <div class="kpi-note">8 MVCC tables &middot; 60-bit HLC LWW</div>
         </div>
       </div>
     </section>
@@ -231,6 +231,32 @@
         </div>
       </div>
 
+      <!-- LIVE 3-REPLICA PARALLEL WRITE & LAST-WRITE-WINS (LWW) CONTROL PANEL -->
+      <div class="card" style="margin-top:1rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.6rem;margin-bottom:0.65rem;">
+          <div>
+            <h3 style="margin:0;">3-Replica Parallel Persistence &amp; Last-Write-Wins (LWW) Convergence Lab</h3>
+            <p style="margin-top:0.2rem;">Every stage edit fans out an identical CRC32C-sealed <code>ADBW</code> v3 binary snapshot in parallel (<code>Promise.allSettled</code>) to <strong>In-Memory WASM</strong>, <strong>Browser <code>localStorage</code></strong>, and <strong>Server R2</strong>. Conflicts resolve deterministically via Pure-Alien 60-bit HLC <code>world_wasm_resolve_lww_3way</code> (latest verified write wins; corrupt or &gt;24h future-skewed clocks are quarantined).</p>
+          </div>
+          <span class="pill pill-pass mono" id="lww-status-pill">LWW Winner: initializing...</span>
+        </div>
+
+        <div class="grid-3" id="lww-replica-cards" style="margin-bottom:0.8rem;"></div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;justify-content:space-between;">
+          <div style="display:flex;flex-wrap:wrap;gap:0.4rem;">
+            <button class="btn btn-primary btn-sm mono" id="btn-lww-reconcile" type="button">Run 3-Way LWW Reconcile Now</button>
+            <button class="btn btn-sm mono" id="btn-sim-local-newer" type="button">Simulate Newer LocalStorage Write (+5s, Step 2 &rarr; Opt B)</button>
+            <button class="btn btn-sm mono" id="btn-sim-r2-newer" type="button">Simulate Newer Server R2 Write (+10s, Step 1 &rarr; Opt C)</button>
+            <button class="btn btn-sm mono" id="btn-sim-r2-corrupt" type="button">Simulate Corrupt R2 (+20s, 1-Bit Flip)</button>
+            <button class="btn btn-sm mono" id="btn-lww-reset" type="button">Reset All 3 Replicas</button>
+          </div>
+          <div style="display:flex;gap:0.4rem;align-items:center;flex:1;min-width:250px;justify-content:flex-end;">
+            <input id="r2-endpoint-input" class="select-input" style="max-width:270px;width:100%;" type="text" placeholder="Optional Worker R2 URL (https://...)" aria-label="Optional Cloudflare Worker R2 Endpoint" />
+          </div>
+        </div>
+      </div>
+
       <!-- LIVE ALIENDB-ON-R2 STORAGE & ADBW INSPECTOR -->
       <div class="grid-2" style="margin-top:1rem;">
         <div class="card">
@@ -238,7 +264,11 @@
             <h3 style="margin:0;">AlienDB Relational MVCC Tables (<code>schema_id: 20261228</code>)</h3>
             <span class="pill pill-pass mono" id="aliendb-replay-badge">Cold R2 Replay: verifying...</span>
           </div>
-          <p style="margin-bottom:0.65rem;">Every entity of the 7-step comic studio lives in pure <code>db.store/DbSnap</code> with hash &amp; B+Tree secondary indexes and <code>O(1)</code> <code>db.branch</code> snapshots:</p>
+          <div style="display:flex;gap:0.45rem;margin-bottom:0.65rem;align-items:center;">
+            <input id="inmem-search-input" class="select-input" style="flex:1;" type="text" value="Relay-09" aria-label="In-memory AlienDB dialogue search" />
+            <button class="btn btn-primary btn-sm mono" id="inmem-search-btn" type="button">In-Memory Search</button>
+            <span class="pill mono" id="inmem-search-pill">Hits: --</span>
+          </div>
           <div class="table-scroll">
             <table class="arch-table">
               <thead>
@@ -370,13 +400,13 @@
     <!-- LEVEL 3 -->
     <section class="level-panel" id="panel-level-3">
       <div class="section-head">
-        <h2>Level 3 &mdash; 10-Module Pure-Alien Boundaries, Live ARCADE Scorecard &amp; AGUL Contracts</h2>
-        <p>Deterministic static S-expression AST verification from <code>arcade-agent v0.7.0</code> against <code>architecture.spec.json</code> (<code>154</code> Alien entities, <code>0</code> unmapped, <code>0</code> smells).</p>
+        <h2>Level 3 &mdash; 11-Module Pure-Alien Boundaries, Live ARCADE Scorecard &amp; AGUL Contracts</h2>
+        <p>Deterministic static S-expression AST verification from <code>arcade-agent v0.7.0</code> against <code>architecture.spec.json</code> (<code>173</code> Alien entities, <code>0</code> unmapped, <code>0</code> smells).</p>
       </div>
 
       <div class="grid-2">
         <div class="card">
-          <h3>10-Module Alien Architecture Dependency Graph (Click Any Module)</h3>
+          <h3>11-Module Alien Architecture Dependency Graph (Click Any Module)</h3>
           <div class="graph-wrap" id="crate-graph-container"></div>
           <div id="crate-inspector-box" class="kpi-box" style="margin-top:0.75rem;"></div>
         </div>
@@ -414,6 +444,13 @@
               </tr>
             </thead>
             <tbody>
+              <tr>
+                <td class="mono">aliendb.lww.sync</td>
+                <td class="mono">syncThreeTierLwwReplica</td>
+                <td class="mono">POST /v1/aliendb/r2/lww-sync</td>
+                <td class="mono">agul.aliendb.lww (A2UI 0.8)</td>
+                <td>Parallel 3-tier Last-Write-Wins (60-bit HLC + CRC32C replay across RAM, LocalStorage &amp; R2)</td>
+              </tr>
               <tr>
                 <td class="mono">comic.casestudy.generate</td>
                 <td class="mono">generateComicCaseStudyOnR2</td>

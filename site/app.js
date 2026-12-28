@@ -8,43 +8,438 @@
     verdict: "PASS",
     errors: 0,
     warnings: 0,
-    num_entities: 154,
+    num_entities: 173,
     unmapped_entities: 0,
     spec_coverage: 1.0,
     smells_total: 0,
-    cohesion_family: 0.7782,
+    cohesion_family: 0.7862,
     metrics: {
-      BalancedArchitectureScore: 0.8592,
-      PrincipleAlignmentScore: 0.9146,
+      BalancedArchitectureScore: 0.8648,
+      PrincipleAlignmentScore: 0.9191,
       SmellDiscipline: 1.0,
-      RCI: 0.7711,
-      TurboMQ: 7.8202,
-      BasicMQ: 0.782,
-      IntraConnectivity: 0.1013,
-      InterConnectivity: 0.0217,
+      RCI: 0.7799,
+      TurboMQ: 8.6854,
+      BasicMQ: 0.7896,
+      IntraConnectivity: 0.0998,
+      InterConnectivity: 0.021,
       TwoWayPairRatio: 0.0
     }
   };
 
+  const TE = new TextEncoder();
   const TD = new TextDecoder("utf-8");
-  const WASM_SCRATCH_CAP = 131072;
+  const WASM_SCRATCH_CAP = 262144;
+  const WASM_JSON_CAP = 32768;
+  const WASM_ADBW_CAP = 98304;
+
+  const LS_KEY = "aikit_world_si:lww_local_storage:cyber-lotus:ep01";
+  const R2_EDGE_SIM_KEY = "aikit_world_si:lww_server_r2_mirror:cyber-lotus:ep01";
+  const WORKER_URL_KEY = "aikit_world_si:worker_r2_url";
+
   let alienWasmExports = null;
   let liveCaseStudyReport = null;
   let liveR2Payloads = [];
-  let walCommitSeq = 5;
+  let syntheticClockOffsetMs = 0;
 
-  function withWasmScratch(fn) {
+  // Live 3-Replica State: Tier 1 (in-memory), Tier 2 (local-storage), Tier 3 (server-r2)
+  const replicas = {
+    inMemory: { tierId: 1, slug: "in-memory", writeMs: 0, hlcCounter: 0, generation: 2, lsn: 5, crc32c: 0, bytes: new Uint8Array(0), mode: "WASM RAM DbSnap" },
+    localStorage: { tierId: 2, slug: "local-storage", writeMs: 0, hlcCounter: 0, generation: 0, lsn: 0, crc32c: 0, bytes: new Uint8Array(0), mode: "window.localStorage" },
+    serverR2: { tierId: 3, slug: "server-r2", writeMs: 0, hlcCounter: 0, generation: 0, lsn: 0, crc32c: 0, bytes: new Uint8Array(0), mode: "Worker R2 Mirror" }
+  };
+
+  function nowPhysicalMs() {
+    return Date.now() + syntheticClockOffsetMs;
+  }
+
+  function bytesToBase64(bytes) {
+    let bin = "";
+    const step = 0x8000;
+    for (let i = 0; i < bytes.length; i += step) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+    }
+    return btoa(bin);
+  }
+
+  function base64ToBytes(b64) {
+    if (!b64 || typeof b64 !== "string") return new Uint8Array(0);
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function withWasmSpans(caps, fn) {
     if (!alienWasmExports) return null;
-    const ptr = Number(alienWasmExports.alien_wasm_alloc(WASM_SCRATCH_CAP)) >>> 0;
-    if (!ptr) return null;
+    const allocs = [];
     try {
-      return fn(alienWasmExports, ptr);
+      for (let i = 0; i < caps.length; i++) {
+        const cap = caps[i];
+        const ptr = Number(alienWasmExports.alien_wasm_alloc(cap)) >>> 0;
+        if (!ptr) return null;
+        allocs.push([ptr, cap]);
+      }
+      return fn(alienWasmExports, allocs.map((a) => a[0]));
     } finally {
+      for (let i = allocs.length - 1; i >= 0; i--) {
+        try {
+          new Uint8Array(alienWasmExports.memory.buffer, allocs[i][0], allocs[i][1]).fill(0);
+          alienWasmExports.alien_wasm_free(allocs[i][0], allocs[i][1]);
+        } catch (_) {}
+      }
+    }
+  }
+
+  function loadStoredEnvelope(storage, key) {
+    try {
+      const raw = storage.getItem(key);
+      if (!raw) return null;
+      const doc = JSON.parse(raw);
+      return {
+        writeMs: Number(doc.write_ms || 0),
+        hlcCounter: Number(doc.hlc_counter || 0),
+        generation: Number(doc.generation || 2),
+        lsn: Number(doc.lsn || 5),
+        crc32c: Number(doc.crc32c || 0),
+        bytes: base64ToBytes(doc.adbw_base64 || "")
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function saveStoredEnvelope(storage, key, envObj) {
+    const doc = {
+      engine: "aliendb-adbw-v3-lww",
+      schema_id: 20261228,
+      write_ms: envObj.writeMs,
+      hlc_counter: envObj.hlcCounter,
+      generation: envObj.generation,
+      lsn: envObj.lsn,
+      crc32c: envObj.crc32c,
+      adbw_bytes: envObj.bytes.byteLength,
+      adbw_base64: bytesToBase64(envObj.bytes)
+    };
+    storage.setItem(key, JSON.stringify(doc));
+  }
+
+  function configuredWorkerEndpoint() {
+    const input = document.getElementById("r2-endpoint-input");
+    const val = (input && input.value ? input.value.trim() : "").replace(/\/+$/, "");
+    if (val) return val;
+    if (location.pathname.startsWith("/v1/") || location.hostname.endsWith(".workers.dev")) {
+      return location.origin;
+    }
+    return "";
+  }
+
+  async function writeReplicaInMemory(snapState) {
+    replicas.inMemory = {
+      ...replicas.inMemory,
+      writeMs: snapState.writeMs,
+      hlcCounter: snapState.hlcCounter,
+      generation: snapState.generation,
+      lsn: snapState.lsn,
+      crc32c: snapState.crc32c,
+      bytes: snapState.bytes.slice()
+    };
+    return "in-memory";
+  }
+
+  async function writeReplicaLocalStorage(snapState) {
+    saveStoredEnvelope(window.localStorage, LS_KEY, snapState);
+    replicas.localStorage = {
+      ...replicas.localStorage,
+      writeMs: snapState.writeMs,
+      hlcCounter: snapState.hlcCounter,
+      generation: snapState.generation,
+      lsn: snapState.lsn,
+      crc32c: snapState.crc32c,
+      bytes: snapState.bytes.slice()
+    };
+    return "local-storage";
+  }
+
+  async function writeReplicaServerR2(snapState) {
+    const workerBase = configuredWorkerEndpoint();
+    if (workerBase) {
       try {
-        new Uint8Array(alienWasmExports.memory.buffer, ptr, WASM_SCRATCH_CAP).fill(0);
-        alienWasmExports.alien_wasm_free(ptr, WASM_SCRATCH_CAP);
+        const res = await fetch(`${workerBase}/v1/aliendb/r2/lww-sync`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            seriesSlug: "cyber-lotus",
+            episodeId: "ep01",
+            nowMs: nowPhysicalMs(),
+            localStorage: {
+              write_ms: snapState.writeMs,
+              hlc_counter: snapState.hlcCounter,
+              adbw_base64: bytesToBase64(snapState.bytes)
+            }
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const winBytes = base64ToBytes(data.winning_adbw_base64);
+          replicas.serverR2 = {
+            ...replicas.serverR2,
+            mode: "Live Cloudflare R2",
+            writeMs: data.outcome.write_ms,
+            hlcCounter: data.outcome.hlc_counter,
+            generation: data.outcome.generation,
+            lsn: data.outcome.lsn,
+            crc32c: data.outcome.crc32c,
+            bytes: winBytes
+          };
+          saveStoredEnvelope(window.sessionStorage, R2_EDGE_SIM_KEY, replicas.serverR2);
+          return "server-r2(remote)";
+        }
       } catch (_) {}
     }
+    replicas.serverR2 = {
+      ...replicas.serverR2,
+      mode: workerBase ? "R2 Offline Mirror" : "R2 Edge Bucket Sim",
+      writeMs: snapState.writeMs,
+      hlcCounter: snapState.hlcCounter,
+      generation: snapState.generation,
+      lsn: snapState.lsn,
+      crc32c: snapState.crc32c,
+      bytes: snapState.bytes.slice()
+    };
+    saveStoredEnvelope(window.sessionStorage, R2_EDGE_SIM_KEY, replicas.serverR2);
+    return "server-r2";
+  }
+
+  // Parallel Fan-Out Write across all 3 storage places (Promise.allSettled)
+  async function fanoutParallelWriteAllThree(snapState, reasonLabel) {
+    const t0 = performance.now();
+    const results = await Promise.allSettled([
+      writeReplicaInMemory(snapState),
+      writeReplicaLocalStorage(snapState),
+      writeReplicaServerR2(snapState)
+    ]);
+    const okTiers = results
+      .filter((r) => r.status === "fulfilled")
+      .map((r) => r.value);
+    const dt = (performance.now() - t0).toFixed(2);
+    liveR2Payloads[3] = snapState.bytes.slice();
+    appendLog(
+      `Parallel Fan-Out Write (${dt} ms) -> [${okTiers.join(" + ")}] | LSN=${snapState.lsn}, gen=${snapState.generation}, write_ms=${snapState.writeMs}, hlc=${snapState.hlcCounter} (${reasonLabel})`
+    );
+  }
+
+  // Pure-Alien WASM 3-Way Last-Write-Wins Resolver across In-Memory, LocalStorage, and Server R2
+  async function reconcileThreeWayLww(triggerLabel) {
+    if (!alienWasmExports) return;
+    const nowMs = nowPhysicalMs();
+    const memB = replicas.inMemory.bytes;
+    const locB = replicas.localStorage.bytes;
+    const r2B = replicas.serverR2.bytes;
+    const pktLen = 56 + memB.byteLength + locB.byteLength + r2B.byteLength;
+
+    const resolved = withWasmSpans(
+      [Math.max(WASM_SCRATCH_CAP, pktLen), WASM_JSON_CAP, WASM_ADBW_CAP],
+      (e, ptrs) => {
+        const [pIn, pJson, pAdbw] = ptrs;
+        const pkt = new Uint8Array(pktLen);
+        const dv = new DataView(pkt.buffer);
+        dv.setBigUint64(0, BigInt(Math.max(0, Math.trunc(nowMs))), true);
+        dv.setBigUint64(8, BigInt(Math.max(0, Math.trunc(replicas.inMemory.writeMs))), true);
+        dv.setUint32(16, replicas.inMemory.hlcCounter >>> 0, true);
+        dv.setUint32(20, memB.byteLength >>> 0, true);
+        dv.setBigUint64(24, BigInt(Math.max(0, Math.trunc(replicas.localStorage.writeMs))), true);
+        dv.setUint32(32, replicas.localStorage.hlcCounter >>> 0, true);
+        dv.setUint32(36, locB.byteLength >>> 0, true);
+        dv.setBigUint64(40, BigInt(Math.max(0, Math.trunc(replicas.serverR2.writeMs))), true);
+        dv.setUint32(48, replicas.serverR2.hlcCounter >>> 0, true);
+        dv.setUint32(52, r2B.byteLength >>> 0, true);
+        pkt.set(memB, 56);
+        pkt.set(locB, 56 + memB.byteLength);
+        pkt.set(r2B, 56 + memB.byteLength + locB.byteLength);
+
+        new Uint8Array(e.memory.buffer, pIn, pktLen).set(pkt);
+        const jLen = e.world_wasm_resolve_lww_3way(pIn, pktLen, pJson, WASM_JSON_CAP, pAdbw, WASM_ADBW_CAP);
+        if (jLen <= 0) return null;
+        const outcome = JSON.parse(TD.decode(new Uint8Array(e.memory.buffer, pJson, jLen)));
+        const winBytes = new Uint8Array(e.memory.buffer, pAdbw, outcome.adbw_bytes).slice();
+        return { outcome, winBytes };
+      }
+    );
+
+    if (!resolved) return;
+    const { outcome, winBytes } = resolved;
+    const winSnap = {
+      writeMs: outcome.write_ms,
+      hlcCounter: outcome.hlc_counter,
+      generation: outcome.generation,
+      lsn: outcome.lsn,
+      crc32c: outcome.crc32c,
+      bytes: winBytes
+    };
+
+    // Repair only stale or quarantined replicas in parallel so all 3 places converge!
+    const repairs = [];
+    const repairedNames = [];
+    if ((outcome.repair_mask & 1) !== 0) {
+      repairs.push(writeReplicaInMemory(winSnap));
+      repairedNames.push("in-memory");
+    }
+    if ((outcome.repair_mask & 2) !== 0) {
+      repairs.push(writeReplicaLocalStorage(winSnap));
+      repairedNames.push("local-storage");
+    }
+    if ((outcome.repair_mask & 4) !== 0) {
+      repairs.push(writeReplicaServerR2(winSnap));
+      repairedNames.push("server-r2");
+    }
+    if (repairs.length > 0) {
+      await Promise.allSettled(repairs);
+    }
+    liveR2Payloads[3] = winBytes.slice();
+
+    hydrateStagesFromWinningDbSnap(outcome.stages);
+    renderLwwReplicaCards(outcome, repairedNames);
+    runInMemorySearch();
+
+    const qNote =
+      outcome.quarantined_mask !== 0
+        ? ` [QUARANTINED corrupt/skewed mask=${outcome.quarantined_mask}]`
+        : "";
+    appendLog(
+      `LWW Winner (${triggerLabel}): ${outcome.winner_tier.toUpperCase()} @ write_ms=${outcome.write_ms} (hlc=${outcome.hlc_counter}, LSN=${outcome.lsn})${qNote} -> repaired [${repairedNames.join(", ") || "none (all 3 converged)"}]`
+    );
+  }
+
+  function optionKeyFromOptionId(stepIdx, optionId) {
+    const opts = comicStages[stepIdx].options;
+    for (const k of ["A", "B", "C"]) {
+      if (opts[k].id === optionId) return k;
+    }
+    return "A";
+  }
+
+  function hydrateStagesFromWinningDbSnap(dbStages) {
+    if (!Array.isArray(dbStages)) return;
+    dbStages.forEach((row) => {
+      const idx = row.step - 1;
+      if (idx >= 0 && idx < comicStages.length) {
+        comicStages[idx].selected = optionKeyFromOptionId(idx, row.selected);
+        comicStages[idx].status = row.status || "ready";
+        comicStages[idx].staleFrom = row.upstream_snapshot || null;
+      }
+    });
+    readerMode = comicStages[3].selected === "C" ? "webtoon" : "page";
+    syncReaderModeButtons();
+    renderComicStages();
+    renderSixPanelComic();
+  }
+
+  function renderLwwReplicaCards(outcome, repairedNames) {
+    const container = document.getElementById("lww-replica-cards");
+    const statusPill = document.getElementById("lww-status-pill");
+    const kpiWinner = document.getElementById("kpi-lww-winner");
+    statusPill.className = outcome.quarantined_mask ? "pill pill-amber mono" : "pill pill-pass mono";
+    statusPill.textContent = `LWW Winner: ${outcome.winner_tier} · LSN ${outcome.lsn} · 3/3 Converged`;
+    kpiWinner.textContent = `${outcome.winner_tier}`;
+
+    const items = [
+      { key: "inMemory", label: "1. In-Memory (WASM RAM)", bit: 1, diff: outcome.diff_rows.in_memory, r: replicas.inMemory },
+      { key: "localStorage", label: "2. Browser LocalStorage", bit: 2, diff: outcome.diff_rows.local_storage, r: replicas.localStorage },
+      { key: "serverR2", label: "3. Server R2 Storage", bit: 4, diff: outcome.diff_rows.server_r2, r: replicas.serverR2 }
+    ];
+
+    container.innerHTML = items
+      .map((it) => {
+        const isWin = outcome.winner_tier === it.r.slug;
+        const wasQuarantined = (outcome.quarantined_mask & it.bit) !== 0;
+        const wasRepaired = repairedNames.includes(it.r.slug);
+        const crcHex = "0x" + Number(it.r.crc32c >>> 0).toString(16).padStart(8, "0");
+        const tsIso = it.r.writeMs > 0 ? new Date(it.r.writeMs).toISOString().slice(11, 23) + "Z" : "--";
+        let badge = '<span class="pill pill-pass mono">CONVERGED</span>';
+        if (isWin) badge = '<span class="pill pill-pass mono">LWW WINNER</span>';
+        else if (wasQuarantined) badge = '<span class="pill pill-amber mono">QUARANTINED -> REPAIRED</span>';
+        else if (wasRepaired) badge = `<span class="pill mono">FAST-FORWARDED (${it.diff} rows)</span>`;
+
+        return `
+          <div class="kpi-box" style="border-color:${isWin ? "var(--accent)" : "var(--border)"};">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;">
+              <strong>${it.label}</strong>
+              ${badge}
+            </div>
+            <div class="mono" style="font-size:0.75rem;color:var(--text-muted);margin-top:0.35rem;">
+              Backend: <code>${it.r.mode}</code><br/>
+              write_ms: <code>${it.r.writeMs}</code> (${tsIso}) &middot; hlc: <code>${it.r.hlcCounter}</code><br/>
+              gen/LSN: <code>gen-${it.r.generation} / LSN ${it.r.lsn}</code> &middot; CRC32C: <code>${crcHex}</code> (${it.r.bytes.byteLength.toLocaleString()} B)
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  function mutateReplicaViaWasm(writerTierId, baseRep, nowMs, step, optionId) {
+    const optUtf8 = TE.encode(optionId);
+    const baseBytes = baseRep.bytes;
+    const pktLen = 28 + optUtf8.byteLength + baseBytes.byteLength;
+    return withWasmSpans(
+      [Math.max(WASM_SCRATCH_CAP, pktLen), WASM_JSON_CAP, WASM_ADBW_CAP],
+      (e, ptrs) => {
+        const [pIn, pJson, pAdbw] = ptrs;
+        const pkt = new Uint8Array(pktLen);
+        const dv = new DataView(pkt.buffer);
+        dv.setBigUint64(0, BigInt(Math.max(0, Math.trunc(baseRep.writeMs))), true);
+        dv.setBigUint64(8, BigInt(Math.max(0, Math.trunc(nowMs))), true);
+        dv.setUint32(16, baseRep.hlcCounter >>> 0, true);
+        dv.setUint32(20, optUtf8.byteLength >>> 0, true);
+        dv.setUint32(24, baseBytes.byteLength >>> 0, true);
+        pkt.set(optUtf8, 28);
+        pkt.set(baseBytes, 28 + optUtf8.byteLength);
+        new Uint8Array(e.memory.buffer, pIn, pktLen).set(pkt);
+
+        const jLen = e.world_wasm_apply_lww_stage_switch(
+          writerTierId,
+          step,
+          pIn,
+          pktLen,
+          pJson,
+          WASM_JSON_CAP,
+          pAdbw,
+          WASM_ADBW_CAP
+        );
+        if (jLen <= 0) return null;
+        const outcome = JSON.parse(TD.decode(new Uint8Array(e.memory.buffer, pJson, jLen)));
+        const nextBytes = new Uint8Array(e.memory.buffer, pAdbw, outcome.adbw_bytes).slice();
+        return {
+          outcome,
+          snapState: {
+            writeMs: outcome.write_ms,
+            hlcCounter: outcome.hlc_counter,
+            generation: outcome.generation,
+            lsn: outcome.lsn,
+            crc32c: outcome.crc32c,
+            bytes: nextBytes
+          }
+        };
+      }
+    );
+  }
+
+  function runInMemorySearch() {
+    if (!alienWasmExports || !replicas.inMemory.bytes.byteLength) return;
+    const qStr = (document.getElementById("inmem-search-input").value || "").trim();
+    const qUtf8 = TE.encode(qStr);
+    const adbw = replicas.inMemory.bytes;
+    const hits = withWasmSpans([adbw.byteLength + 16, Math.max(64, qUtf8.byteLength + 16)], (e, ptrs) => {
+      const [pAdbw, pQ] = ptrs;
+      new Uint8Array(e.memory.buffer, pAdbw, adbw.byteLength).set(adbw);
+      if (qUtf8.byteLength > 0) {
+        new Uint8Array(e.memory.buffer, pQ, qUtf8.byteLength).set(qUtf8);
+      }
+      return e.world_wasm_search_in_memory(pAdbw, adbw.byteLength, pQ, qUtf8.byteLength);
+    });
+    const pill = document.getElementById("inmem-search-pill");
+    pill.className = hits > 0 ? "pill pill-pass mono" : "pill mono";
+    pill.textContent = `Hits: ${hits} / 24 bubbles`;
   }
 
   function formatHexDump(bytes, maxBytes) {
@@ -74,9 +469,10 @@
     return lines.join("\n");
   }
 
-  function executeLiveWasmCaseStudy() {
+  async function bootLiveWasmCaseStudyAndReconcile() {
     if (!alienWasmExports) return;
-    const out = withWasmScratch((e, ptr) => {
+    const out = withWasmSpans([WASM_SCRATCH_CAP], (e, ptrs) => {
+      const ptr = ptrs[0];
       const jsonLen = e.world_wasm_run_case_study_json(ptr, WASM_SCRATCH_CAP);
       if (jsonLen <= 0) return null;
       const report = JSON.parse(TD.decode(new Uint8Array(e.memory.buffer, ptr, jsonLen)));
@@ -86,7 +482,6 @@
         const raw = bLen >= 0 ? new Uint8Array(e.memory.buffer, ptr, bLen).slice() : new Uint8Array(0);
         payloads.push(raw);
       }
-      // Verify cold-start ADBW v3 replay directly from exported gen-2/base.adbw bytes
       const ckptBytes = payloads[3];
       new Uint8Array(e.memory.buffer, ptr, ckptBytes.length).set(ckptBytes);
       const recoveredRows = e.world_wasm_verify_r2_adbw(2, ptr, ckptBytes.length);
@@ -95,12 +490,41 @@
     if (!out) return;
     liveCaseStudyReport = out.report;
     liveR2Payloads = out.payloads;
+
+    // Seed Tier 1 (In-Memory baseline at t_boot - 1000ms so any persisted LocalStorage or Server R2 write wins!)
+    const seedMs = Date.now() - 1000;
+    replicas.inMemory = {
+      ...replicas.inMemory,
+      writeMs: seedMs,
+      hlcCounter: 0,
+      generation: 2,
+      lsn: out.report.head_lsn,
+      crc32c: out.report.r2_objects[3].crc32c,
+      bytes: out.payloads[3].slice()
+    };
+
+    const savedLocal = loadStoredEnvelope(window.localStorage, LS_KEY);
+    if (savedLocal && savedLocal.bytes.byteLength > 0) {
+      replicas.localStorage = { ...replicas.localStorage, ...savedLocal };
+    }
+    const savedR2 = loadStoredEnvelope(window.sessionStorage, R2_EDGE_SIM_KEY);
+    if (savedR2 && savedR2.bytes.byteLength > 0) {
+      replicas.serverR2 = { ...replicas.serverR2, ...savedR2 };
+    }
+
     renderAlienDbAndR2Inspector(out.report, out.recoveredRows);
+    await reconcileThreeWayLww("boot-reconcile");
     inspectR2Object(3);
-    appendLog(
-      `Executed Pure-Alien Cyber-Lotus Ep.01 on AlienDB WASM: ${out.recoveredRows} rows across 8 tables, gen-2/base.adbw=${out.report.adbw_bytes.gen2_checkpoint} B (CRC32C replay PASS), branch-diff=${out.report.branch_fork_diff_rows} rows.`
-    );
   }
+
+  // Restore saved Worker URL if set
+  const r2UrlInput = document.getElementById("r2-endpoint-input");
+  const savedWorkerUrl = window.localStorage.getItem(WORKER_URL_KEY) || "";
+  if (savedWorkerUrl) r2UrlInput.value = savedWorkerUrl;
+  r2UrlInput.addEventListener("change", () => {
+    window.localStorage.setItem(WORKER_URL_KEY, r2UrlInput.value.trim());
+    reconcileThreeWayLww("worker-endpoint-updated");
+  });
 
   fetch("./aikit-world-si.wasm")
     .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("HTTP " + r.status))))
@@ -114,8 +538,9 @@
       const ooda = alienWasmExports.world_wasm_weighted_ooda_bps(9580, 9420, 9500, 9460);
       const pill = document.getElementById("header-wasm-pill");
       pill.className = "pill pill-pass mono";
-      pill.textContent = `AlienDB WASM v${abi} · 0 imports · OODA ${ooda} bps`;
-      executeLiveWasmCaseStudy();
+      pill.textContent = `AlienDB WASM v${abi} · 0 imports · LWW HLC`;
+      appendLog(`Loaded 0-import Pure-Alien kernel aikit-world-si.wasm (ABI v${abi}, OODA=${ooda} bps).`);
+      bootLiveWasmCaseStudyAndReconcile();
       updateComputeRouterSim();
     })
     .catch(() => {
@@ -136,10 +561,9 @@
     localStorage.setItem("aikit-world-theme", next);
   });
 
-  // Multi-level navigation (defaults to Level 1 Case Study unless URL hash overrides)
+  // Multi-level navigation
   const tabs = Array.from(document.querySelectorAll(".level-tab"));
   const panels = Array.from(document.querySelectorAll(".level-panel"));
-
   function activateLevel(lvl) {
     const target = String(lvl);
     tabs.forEach((t) => t.classList.toggle("active", t.dataset.level === target));
@@ -167,10 +591,10 @@
     },
     {
       id: "L1",
-      name: "Stateless MCP 2026-07-28 & Case Study Orchestrator",
-      module: "src/world/hot_api_mcp_plane.aln + comic_pipeline.aln + comic_case_study.aln",
-      bus: "Control / MCP Bus <-> AlienDB State",
-      summary: "Stateless Dual-Era MCP `2026-07-28` (`/mcp/v2`, `-32022` guard), 9 progressive MCP verbs, OpenAPI 3.1 -> AGUL/A2UI v0.8 surfaces, and full 7-step Cyber-Lotus Ep.01 execution."
+      name: "Stateless MCP 2026-07-28 & 3-Tier LWW Sync Coordinator",
+      module: "src/world/hot_api_mcp_plane.aln + lww_replica_sync.aln + comic_case_study.aln",
+      bus: "In-Memory <-> LocalStorage <-> Server R2",
+      summary: "Parallel fan-out writes (`Promise.allSettled`) + deterministic 60-bit HLC Last-Write-Wins reconciliation across WASM RAM, Browser LocalStorage, and Cloudflare Worker R2."
     },
     {
       id: "L2",
@@ -395,67 +819,62 @@
     return `<span class="pill mono">${st.toUpperCase()}</span>`;
   }
 
-  function selectStageOption(stageIdx, optKey) {
+  async function selectStageOption(stageIdx, optKey) {
     const st = comicStages[stageIdx];
+    const targetOptionId = st.options[optKey].id;
+    if (alienWasmExports && replicas.inMemory.bytes.byteLength > 0) {
+      const mut = mutateReplicaViaWasm(1, replicas.inMemory, nowPhysicalMs(), st.step, targetOptionId);
+      if (mut) {
+        await fanoutParallelWriteAllThree(mut.snapState, `Step ${st.step} -> ${targetOptionId}`);
+        hydrateStagesFromWinningDbSnap(mut.outcome.stages);
+        renderLwwReplicaCards(
+          {
+            ...mut.outcome,
+            quarantined_mask: 0,
+            diff_rows: { in_memory: 0, local_storage: 0, server_r2: 0 }
+          },
+          []
+        );
+        inspectR2Object(3);
+        return;
+      }
+    }
+
+    // Fallback when WASM is still loading
     const prev = st.selected;
-    if (prev === optKey && st.status === "ready") return;
     st.selected = optKey;
     st.status = "ready";
     st.staleFrom = null;
-
-    let readyMask = 0;
-    for (let i = 0; i < comicStages.length; i++) {
-      if (comicStages[i].selected) readyMask |= 1 << i;
-    }
-    const staleMask = alienWasmExports
-      ? alienWasmExports.world_wasm_downstream_stale_mask(st.step, readyMask)
-      : readyMask & ~((1 << st.step) - 1);
-
-    const impacted = [];
     for (let i = stageIdx + 1; i < comicStages.length; i++) {
-      if ((staleMask & (1 << i)) !== 0) {
-        if (!comicStages[i].staleFrom) {
-          comicStages[i].staleFrom = `${st.options[prev].id}`;
-        }
-        comicStages[i].status = "upstream_changed";
-        impacted.push("S" + comicStages[i].step);
-      }
-    }
-    walCommitSeq += 1;
-    appendLog(
-      `db.branch/branch-fork O(1) Step ${st.step}: ${st.options[prev].id} -> ${st.options[optKey].id} [WASM mask=${staleMask}; LSN=${walCommitSeq}; marked ${impacted.join(", ") || "none"} upstream_changed]`
-    );
-    if (st.step === 4) {
-      readerMode = optKey === "C" ? "webtoon" : "page";
-      syncReaderModeButtons();
+      comicStages[i].status = "upstream_changed";
+      comicStages[i].staleFrom = st.options[prev].id;
     }
     renderComicStages();
     renderSixPanelComic();
   }
 
-  function reconcileStage(stageIdx, mode) {
+  async function reconcileStage(stageIdx, mode) {
     const st = comicStages[stageIdx];
-    if (mode === "keep") {
-      st.status = "ready";
-      st.staleFrom = null;
-      walCommitSeq += 1;
-      appendLog(`AlienDB WAL LSN=${walCommitSeq}: Step ${st.step} keep_current -> READY (0 GPU cycles spent)`);
-      renderComicStages();
-      return;
+    const curOptId = st.options[st.selected].id;
+    if (alienWasmExports && replicas.inMemory.bytes.byteLength > 0) {
+      const mut = mutateReplicaViaWasm(1, replicas.inMemory, nowPhysicalMs(), st.step, curOptId);
+      if (mut) {
+        await fanoutParallelWriteAllThree(mut.snapState, `Reconcile Step ${st.step} (${mode})`);
+        hydrateStagesFromWinningDbSnap(mut.outcome.stages);
+        renderLwwReplicaCards(
+          {
+            ...mut.outcome,
+            quarantined_mask: 0,
+            diff_rows: { in_memory: 0, local_storage: 0, server_r2: 0 }
+          },
+          []
+        );
+        return;
+      }
     }
-    st.status = "queued";
+    st.status = "ready";
+    st.staleFrom = null;
     renderComicStages();
-    appendLog(`Async lease recorded in leases_suggestions_receipts for Step ${st.step} (${mode})...`);
-    setTimeout(() => {
-      st.status = "ready";
-      st.staleFrom = null;
-      walCommitSeq += 1;
-      const digestSuffix = walCommitSeq.toString(16).padStart(8, "0");
-      appendLog(
-        `Worker sealed ADBW WAL frame LSN=${walCommitSeq} -> Step ${st.step} READY (calc_receipt_v2 sha256:9f4c2a1b${digestSuffix}...)`
-      );
-      renderComicStages();
-    }, 360);
   }
 
   function renderComicStages() {
@@ -515,7 +934,6 @@
         </g>
       `;
     }
-
     let propSvg = "";
     if (layerState.prop) {
       if (idx === 2 || idx === 3) {
@@ -533,7 +951,6 @@
         `;
       }
     }
-
     let charSvg = "";
     if (layerState.char) {
       if (idx === 4) {
@@ -574,7 +991,6 @@
         `;
       }
     }
-
     let fxSvg = "";
     if (layerState.fx) {
       fxSvg = `
@@ -586,7 +1002,6 @@
         </g>
       `;
     }
-
     let bubbleSvg = "";
     if (layerState.bubble) {
       const isShout = p.panel >= 5;
@@ -606,7 +1021,6 @@
         </g>
       `;
     }
-
     return `
       <svg viewBox="0 0 360 220" width="100%" height="auto" role="img" aria-label="Panel ${idx}">
         <rect x="1" y="1" width="358" height="218" rx="8" fill="#081014" stroke="#2a3d48" stroke-width="2" />
@@ -671,11 +1085,6 @@
     surgicalInpaintOn = !surgicalInpaintOn;
     p4Btn.classList.toggle("btn-primary", surgicalInpaintOn);
     p4Btn.textContent = surgicalInpaintOn ? "P4 Surgical Inpaint: ON" : "P4 Surgical Inpaint: OFF";
-    appendLog(
-      `Toggled Panel 4 character layer -> ${
-        surgicalInpaintOn ? "cas/sha256/ep01-p4-character-inpaint-v2.svg (background/prop/fx untouched)" : "v1 base character layer"
-      }`
-    );
     renderSixPanelComic();
   });
 
@@ -697,14 +1106,85 @@
     surgicalInpaintOn = true;
     p4Btn.classList.add("btn-primary");
     p4Btn.textContent = "P4 Surgical Inpaint: ON";
-    appendLog(`ucg.suggest -> ucg://cyber-lotus/comic/ep01-p04#char-linh ("${val}") -> appended ADBW WAL batch on Step 5`);
     reconcileStage(4, "surgical-layer-inpaint");
     renderSixPanelComic();
   });
 
   document.getElementById("run-wasm-casestudy-btn").addEventListener("click", () => {
-    executeLiveWasmCaseStudy();
+    reconcileThreeWayLww("manual-verify");
   });
+
+  // 3-Replica LWW Simulation Lab Buttons
+  document.getElementById("btn-lww-reconcile").addEventListener("click", () => {
+    reconcileThreeWayLww("manual-3way-reconcile");
+  });
+
+  document.getElementById("btn-sim-local-newer").addEventListener("click", async () => {
+    if (!alienWasmExports || !replicas.inMemory.bytes.byteLength) return;
+    syntheticClockOffsetMs += 5000;
+    const futureMs = nowPhysicalMs();
+    const mut = mutateReplicaViaWasm(2, replicas.localStorage.bytes.byteLength ? replicas.localStorage : replicas.inMemory, futureMs, 2, "arc-opt-B");
+    if (!mut) return;
+    // Write ONLY to LocalStorage first (simulating an offline browser tab edit!)
+    await writeReplicaLocalStorage(mut.snapState);
+    appendLog(
+      `Simulated offline LocalStorage write (+5s -> write_ms=${mut.snapState.writeMs}, Step 2 -> arc-opt-B). Running 3-Way LWW Reconcile...`
+    );
+    await reconcileThreeWayLww("local-storage-newer-write");
+  });
+
+  document.getElementById("btn-sim-r2-newer").addEventListener("click", async () => {
+    if (!alienWasmExports || !replicas.inMemory.bytes.byteLength) return;
+    syntheticClockOffsetMs += 10000;
+    const futureMs = nowPhysicalMs();
+    const mut = mutateReplicaViaWasm(3, replicas.serverR2.bytes.byteLength ? replicas.serverR2 : replicas.inMemory, futureMs, 1, "bible-opt-C");
+    if (!mut) return;
+    // Write ONLY to Server R2 first (simulating a remote worker/collaborator commit on Cloudflare R2!)
+    replicas.serverR2 = {
+      ...replicas.serverR2,
+      writeMs: mut.snapState.writeMs,
+      hlcCounter: mut.snapState.hlcCounter,
+      generation: mut.snapState.generation,
+      lsn: mut.snapState.lsn,
+      crc32c: mut.snapState.crc32c,
+      bytes: mut.snapState.bytes.slice()
+    };
+    saveStoredEnvelope(window.sessionStorage, R2_EDGE_SIM_KEY, replicas.serverR2);
+    appendLog(
+      `Simulated remote Server R2 write (+10s -> write_ms=${mut.snapState.writeMs}, Step 1 -> bible-opt-C). Running 3-Way LWW Reconcile...`
+    );
+    await reconcileThreeWayLww("server-r2-newer-write");
+  });
+
+  document.getElementById("btn-sim-r2-corrupt").addEventListener("click", async () => {
+    if (!alienWasmExports || !replicas.serverR2.bytes.byteLength) return;
+    const corrupted = replicas.serverR2.bytes.slice();
+    corrupted[corrupted.length - 1] ^= 0xff;
+    replicas.serverR2 = {
+      ...replicas.serverR2,
+      writeMs: nowPhysicalMs() + 20000,
+      bytes: corrupted
+    };
+    appendLog(
+      `Injected 1-bit corruption into Server R2 with forged +20s newer timestamp. Verifying Pure-Alien CRC32C quarantine & LWW self-heal...`
+    );
+    await reconcileThreeWayLww("corrupt-r2-self-heal");
+  });
+
+  document.getElementById("btn-lww-reset").addEventListener("click", async () => {
+    window.localStorage.removeItem(LS_KEY);
+    window.sessionStorage.removeItem(R2_EDGE_SIM_KEY);
+    syntheticClockOffsetMs = 0;
+    replicas.localStorage.bytes = new Uint8Array(0);
+    replicas.localStorage.writeMs = 0;
+    replicas.serverR2.bytes = new Uint8Array(0);
+    replicas.serverR2.writeMs = 0;
+    await bootLiveWasmCaseStudyAndReconcile();
+    appendLog("Reset all 3 replicas (In-Memory, LocalStorage, Server R2) back to clean Cyber-Lotus Ep.01 baseline.");
+  });
+
+  document.getElementById("inmem-search-btn").addEventListener("click", runInMemorySearch);
+  document.getElementById("inmem-search-input").addEventListener("input", runInMemorySearch);
 
   // AlienDB Tables & R2 Objects Live Inspector
   const TABLE_META = [
@@ -794,7 +1274,7 @@
     const meta = liveCaseStudyReport.r2_objects[idx];
     const bytes = liveR2Payloads[idx];
     document.getElementById("r2-hex-title").textContent =
-      `${meta.key} (${meta.bytes} B · ${meta.content_type})`;
+      `${meta.key} (${bytes.byteLength} B · ${meta.content_type})`;
     const isText = meta.content_type.includes("json") || meta.content_type.includes("svg");
     document.getElementById("r2-hex-preview").textContent = isText
       ? TD.decode(bytes)
@@ -819,21 +1299,21 @@
     if (!alienWasmExports || !liveR2Payloads[3]) return;
     const corrupted = liveR2Payloads[3].slice();
     corrupted[corrupted.length - 1] ^= 0xff;
-    const res = withWasmScratch((e, ptr) => {
+    const res = withWasmSpans([corrupted.length + 16], (e, ptrs) => {
+      const ptr = ptrs[0];
       new Uint8Array(e.memory.buffer, ptr, corrupted.length).set(corrupted);
-      return e.world_wasm_verify_r2_adbw(2, ptr, corrupted.length);
+      return e.world_wasm_verify_r2_adbw(replicas.inMemory.generation, ptr, corrupted.length);
     });
     const badge = document.getElementById("aliendb-replay-badge");
     badge.className = "pill pill-amber mono";
     badge.textContent = `Tamper Guard PASS: 1-bit flip rejected (${res})`;
     appendLog(
-      `Castagnoli CRC32C tamper check on aliendb/cyber-lotus/ep01/gen-2/base.adbw: flipped last byte -> world_wasm_verify_r2_adbw returned ${res} (fail-closed!).`
+      `Castagnoli CRC32C tamper check on active base.adbw: flipped last byte -> world_wasm_verify_r2_adbw returned ${res} (fail-closed!).`
     );
   });
 
   renderComicStages();
   renderSixPanelComic();
-  appendLog("Initialized Cyber-Lotus Ep.01 7-Step Studio (6 panels x 4 SVG layers + 4 locale branches on AlienDB-R2).");
 
   // LEVEL 2: L3 Compute Router Simulator
   function updateComputeRouterSim() {
@@ -886,22 +1366,24 @@
   });
   updateComputeRouterSim();
 
-  // LEVEL 3: 10-Module Pure-Alien Architecture Graph & preview_impact Guard
+  // LEVEL 3: 11-Module Pure-Alien Architecture Graph & preview_impact Guard
   const MODULES = [
-    { id: "hot-api-mcp-plane", file: "hot_api_mcp_plane.aln", layer: "presentation", x: 268, y: 18, entities: 19 },
-    { id: "media-render-workers", file: "media_render_workers.aln", layer: "infrastructure", x: 32, y: 92, entities: 11 },
-    { id: "typesetting-export-worker", file: "typesetting_export_worker.aln", layer: "infrastructure", x: 504, y: 92, entities: 9 },
-    { id: "comic-case-study", file: "comic_case_study.aln", layer: "application", x: 182, y: 92, entities: 17 },
-    { id: "comic-pipeline", file: "comic_pipeline.aln", layer: "application", x: 350, y: 92, entities: 14 },
-    { id: "aliendb-r2-store", file: "aliendb_r2_store.aln", layer: "domain", x: 52, y: 176, entities: 19 },
-    { id: "attribution-evals", file: "attribution_evals.aln", layer: "domain", x: 268, y: 176, entities: 17 },
-    { id: "dag-state-core", file: "dag_state_core.aln", layer: "domain", x: 484, y: 176, entities: 18 },
-    { id: "ucg-ip-graph", file: "ucg_ip_graph.aln", layer: "foundation", x: 182, y: 258, entities: 16 },
-    { id: "governance-gates", file: "governance_gates.aln", layer: "foundation", x: 398, y: 258, entities: 13 }
+    { id: "hot-api-mcp-plane", file: "hot_api_mcp_plane.aln", layer: "presentation", x: 268, y: 16, entities: 19 },
+    { id: "media-render-workers", file: "media_render_workers.aln", layer: "infrastructure", x: 14, y: 90, entities: 11 },
+    { id: "typesetting-export-worker", file: "typesetting_export_worker.aln", layer: "infrastructure", x: 526, y: 90, entities: 9 },
+    { id: "lww-replica-sync", file: "lww_replica_sync.aln", layer: "application", x: 184, y: 90, entities: 19 },
+    { id: "comic-case-study", file: "comic_case_study.aln", layer: "application", x: 354, y: 90, entities: 17 },
+    { id: "comic-pipeline", file: "comic_pipeline.aln", layer: "application", x: 268, y: 150, entities: 14 },
+    { id: "aliendb-r2-store", file: "aliendb_r2_store.aln", layer: "domain", x: 52, y: 214, entities: 19 },
+    { id: "attribution-evals", file: "attribution_evals.aln", layer: "domain", x: 268, y: 214, entities: 17 },
+    { id: "dag-state-core", file: "dag_state_core.aln", layer: "domain", x: 484, y: 214, entities: 18 },
+    { id: "ucg-ip-graph", file: "ucg_ip_graph.aln", layer: "foundation", x: 182, y: 276, entities: 16 },
+    { id: "governance-gates", file: "governance_gates.aln", layer: "foundation", x: 398, y: 276, entities: 13 }
   ];
 
   const ALLOWED_EDGES = [
     ["hot-api-mcp-plane", "comic-pipeline"],
+    ["lww-replica-sync", "aliendb-r2-store"],
     ["comic-case-study", "comic-pipeline"],
     ["comic-case-study", "aliendb-r2-store"],
     ["comic-pipeline", "dag-state-core"],
@@ -916,7 +1398,7 @@
     ["attribution-evals", "ucg-ip-graph"]
   ];
 
-  let selectedModId = "aliendb-r2-store";
+  let selectedModId = "lww-replica-sync";
 
   function renderModuleGraph() {
     const byId = Object.fromEntries(MODULES.map((c) => [c.id, c]));
@@ -927,7 +1409,7 @@
       const highlight = src === selectedModId || dst === selectedModId;
       const stroke = highlight ? "var(--accent)" : "var(--border-strong)";
       const width = highlight ? "2.6" : "1.4";
-      edgesSvg += `<line x1="${a.x + 78}" y1="${a.y + 38}" x2="${b.x + 78}" y2="${b.y}" stroke="${stroke}" stroke-width="${width}" />`;
+      edgesSvg += `<line x1="${a.x + 76}" y1="${a.y + 36}" x2="${b.x + 76}" y2="${b.y}" stroke="${stroke}" stroke-width="${width}" />`;
     });
 
     let nodesSvg = "";
@@ -937,15 +1419,15 @@
       const stroke = active ? "var(--accent)" : "var(--border-strong)";
       nodesSvg += `
         <g class="crate-node" data-mod="${c.id}" style="cursor:pointer;">
-          <rect x="${c.x}" y="${c.y}" width="156" height="38" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="${active ? 2.4 : 1.3}" />
-          <text x="${c.x + 78}" y="${c.y + 17}" text-anchor="middle" fill="var(--text)" font-size="9.6" font-weight="700" font-family="monospace">${c.id}</text>
-          <text x="${c.x + 78}" y="${c.y + 30}" text-anchor="middle" fill="var(--text-muted)" font-size="8.4" font-family="sans-serif">${c.layer} (${c.entities} .aln)</text>
+          <rect x="${c.x}" y="${c.y}" width="152" height="36" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="${active ? 2.4 : 1.3}" />
+          <text x="${c.x + 76}" y="${c.y + 16}" text-anchor="middle" fill="var(--text)" font-size="9.3" font-weight="700" font-family="monospace">${c.id}</text>
+          <text x="${c.x + 76}" y="${c.y + 28}" text-anchor="middle" fill="var(--text-muted)" font-size="8.2" font-family="sans-serif">${c.layer} (${c.entities} .aln)</text>
         </g>
       `;
     });
 
     const container = document.getElementById("crate-graph-container");
-    container.innerHTML = `<svg class="dep-svg" viewBox="0 0 692 312" role="img" aria-label="10-Module Pure-Alien Architecture Graph">${edgesSvg}${nodesSvg}</svg>`;
+    container.innerHTML = `<svg class="dep-svg" viewBox="0 0 696 326" role="img" aria-label="11-Module Pure-Alien Architecture Graph">${edgesSvg}${nodesSvg}</svg>`;
     container.querySelectorAll("[data-mod]").forEach((el) => {
       el.addEventListener("click", () => {
         selectedModId = el.dataset.mod;
