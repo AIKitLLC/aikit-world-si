@@ -28,6 +28,10 @@ class MemoryR2Bucket {
     this.store = new Map();
   }
 
+  async delete(key) {
+    return this.store.delete(key);
+  }
+
   async head(key) {
     const rec = this.store.get(key);
     if (!rec) return null;
@@ -35,7 +39,12 @@ class MemoryR2Bucket {
   }
 
   async put(key, value, options = {}) {
-    const bytes = value instanceof Uint8Array ? value.slice() : new Uint8Array(value);
+    const bytes =
+      value instanceof Uint8Array
+        ? value.slice()
+        : typeof value === "string"
+          ? new TextEncoder().encode(value)
+          : new Uint8Array(value);
     if (options.onlyIf?.etagMatches) {
       const cur = this.store.get(key);
       if (!cur || cur.etag !== options.onlyIf.etagMatches) {
@@ -124,38 +133,152 @@ assert.equal(svgRes.headers.get("content-type"), "image/svg+xml");
 const svgText = await svgRes.text();
 assert.ok(svgText.includes("<svg"), "Expected valid SVG body from R2 CAS");
 
-// 4. Stateless MCP 2026-07-28 negotiation + -32022 unknown protocol guard
+// 4. Stateless Dual-Era MCP 2026-07-28 server card, discovery, era guards, batch, and full 16-tool agent workflow
+const cardRes = await handleWorldRequest(
+  new Request("https://api.world.ai-kit.net/.well-known/mcp/server-card.json"),
+  env, ctx, wasmMod
+);
+assert.equal(cardRes.status, 200);
+const card = await cardRes.json();
+assert.equal(card.stateless, true);
+assert.equal(card.supportedVersions[0], "2026-07-28");
+assert.equal(card.toolCount, 16);
+
 const badMcpRes = await handleWorldRequest(
   new Request("https://api.world.ai-kit.net/mcp/v2", {
     method: "POST",
     headers: { "content-type": "application/json", "MCP-Protocol-Version": "2024-01-01" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "server/discover" })
   }),
-  env,
-  ctx,
-  wasmMod
+  env, ctx, wasmMod
 );
 const badMcp = await badMcpRes.json();
 assert.equal(badMcp.error.code, -32022);
 
-const okMcpRes = await handleWorldRequest(
+const discoverRes = await handleWorldRequest(
   new Request("https://api.world.ai-kit.net/mcp/v2", {
     method: "POST",
     headers: { "content-type": "application/json", "MCP-Protocol-Version": "2026-07-28" },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: 2,
-      method: "tools/call",
-      params: { name: "aliendb.r2.snapshot" }
-    })
+    body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "server/discover" })
   }),
-  env,
-  ctx,
-  wasmMod
+  env, ctx, wasmMod
 );
-assert.equal(okMcpRes.headers.get("MCP-Protocol-Version"), "2026-07-28");
-const okMcp = await okMcpRes.json();
-assert.equal(okMcp.result.recovered_rows_gen2_checkpoint, 87);
+assert.equal(discoverRes.headers.get("MCP-Protocol-Version"), "2026-07-28");
+const discover = await discoverRes.json();
+assert.equal(discover.result.resultType, "complete");
+assert.equal(discover.result.cacheScope, "public");
+assert.equal(discover.result.ttlMs, 60000);
+assert.equal(discover.result.tools.length, 16);
+
+// ping removed in 2026-07-28 (-32601); initialize fallback kept for 2025-11-25
+const pingRes = await handleWorldRequest(
+  new Request("https://api.world.ai-kit.net/mcp/v2", {
+    method: "POST",
+    headers: { "content-type": "application/json", "MCP-Protocol-Version": "2026-07-28" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 3, method: "ping" })
+  }),
+  env, ctx, wasmMod
+);
+assert.equal((await pingRes.json()).error.code, -32601);
+
+const init2025Res = await handleWorldRequest(
+  new Request("https://api.world.ai-kit.net/mcp/v2", {
+    method: "POST",
+    headers: { "content-type": "application/json", "MCP-Protocol-Version": "2025-11-25" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 4, method: "initialize", params: { protocolVersion: "2025-11-25" } })
+  }),
+  env, ctx, wasmMod
+);
+assert.equal(init2025Res.headers.get("MCP-Protocol-Version"), "2025-11-25");
+assert.equal((await init2025Res.json()).result.protocolVersion, "2025-11-25");
+
+const callMcpTool = async (name, args = {}) => {
+  const r = await handleWorldRequest(
+    new Request("https://api.world.ai-kit.net/mcp/v2", {
+      method: "POST",
+      headers: { "content-type": "application/json", "MCP-Protocol-Version": "2026-07-28" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 10, method: "tools/call", params: { name, arguments: args } })
+    }),
+    env, ctx, wasmMod
+  );
+  assert.equal(r.headers.get("MCP-Protocol-Version"), "2026-07-28");
+  const j = await r.json();
+  assert.equal(j.result.isError, false, `MCP tool ${name} failed: ${j.result?.content?.[0]?.text}`);
+  return j.result.structuredContent;
+};
+
+const snapTool = await callMcpTool("aliendb.r2.snapshot");
+assert.equal(snapTool.recovered_rows_gen2_checkpoint, 87);
+
+// Full agent comic production workflow over stateless MCP 2026-07-28
+const created = await callMcpTool("studio.episode.create", {
+  episodeId: "agent-demo-ep01", seriesSlug: "agent-demo", title: "Agent Signal Ep.01", locale: "vi-VN", panelCount: 3
+});
+assert.equal(created.episode.episodeId, "agent-demo-ep01");
+await callMcpTool("studio.bible.upsert", {
+  episodeId: "agent-demo-ep01",
+  world: { setting: "Orbital Dock 4" },
+  characters: [{ characterId: "c1", name: "Minh", role: "Pilot", primaryHex: "#0f766e", secondaryHex: "#ccfbf1" }]
+});
+await callMcpTool("studio.stage.option.upsert", {
+  episodeId: "agent-demo-ep01", step: 2, optionId: "s2-opt-b", label: "Option B", summary: "Stealth infiltration"
+});
+const swRes = await callMcpTool("studio.stage.option.select", { episodeId: "agent-demo-ep01", step: 2, optionId: "s2-opt-b" });
+assert.deepEqual(swRes.impactedSteps, [3, 4, 5, 6, 7]);
+await callMcpTool("studio.panel.upsert", { episodeId: "agent-demo-ep01", panelIndex: 1, title: "Airlock Open", consistencyBps: 9400, layers: { character: { pose: "action" } } });
+await callMcpTool("studio.bubble.upsert", { episodeId: "agent-demo-ep01", panelIndex: 1, locale: "en-US", speaker: "MINH", style: "shout", text: "Latch open!", sfx: "CLANK" });
+const qcRes = await callMcpTool("studio.qc.evaluate", { episodeId: "agent-demo-ep01" });
+assert.ok(qcRes.weightedOodaBps >= 8400);
+assert.equal(qcRes.eligibleToPublish, false, "Must block publish without ownerApproved");
+const blockedPub = await callMcpTool("studio.episode.publish", { episodeId: "agent-demo-ep01", ownerApproved: false });
+assert.equal(blockedPub.published, false);
+const okPub = await callMcpTool("studio.episode.publish", { episodeId: "agent-demo-ep01", ownerApproved: true, note: "Agent test release" });
+assert.equal(okPub.published, true);
+const expXml = await callMcpTool("studio.episode.export", { episodeId: "agent-demo-ep01", format: "comicinfo_xml" });
+assert.ok(expXml.body.includes("<ComicInfo>"));
+const searchRes = await callMcpTool("comic.search", { query: "Latch open", episodeId: "agent-demo-ep01" });
+assert.ok(searchRes.count >= 1);
+
+// JSON-RPC batch array execution
+const batchRes = await handleWorldRequest(
+  new Request("https://api.world.ai-kit.net/mcp/v2", {
+    method: "POST",
+    headers: { "content-type": "application/json", "MCP-Protocol-Version": "2026-07-28" },
+    body: JSON.stringify([
+      { jsonrpc: "2.0", id: "b1", method: "tools/list" },
+      { jsonrpc: "2.0", id: "b2", method: "resources/list" }
+    ])
+  }),
+  env, ctx, wasmMod
+);
+const batchJson = await batchRes.json();
+assert.equal(batchJson.length, 2);
+
+// REST asset upload + download + LWW stale write guard + delete cleanup
+const assetUp = await handleWorldRequest(
+  new Request("https://api.world.ai-kit.net/v1/studio/assets", {
+    method: "POST",
+    headers: { "content-type": "image/svg+xml" },
+    body: "<svg xmlns='http://www.w3.org/2000/svg'><rect width='4' height='4'/></svg>"
+  }),
+  env, ctx, wasmMod
+);
+assert.equal(assetUp.status, 201);
+const assetJson = await assetUp.json();
+const assetGet = await handleWorldRequest(new Request(`https://api.world.ai-kit.net${assetJson.asset.url}`), env, ctx, wasmMod);
+assert.equal(assetGet.status, 200);
+
+const stalePut = await handleWorldRequest(
+  new Request("https://api.world.ai-kit.net/v1/studio/episodes/agent-demo-ep01", {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ...okPub.release, episodeId: "agent-demo-ep01", title: "STALE OVERWRITE", lww: { writeMs: 1000, hlcCounter: 0, writerTier: 2 } })
+  }),
+  env, ctx, wasmMod
+);
+assert.equal((await stalePut.json()).action, "server_r2_kept_newer");
+const delRes = await callMcpTool("studio.episode.delete", { episodeId: "agent-demo-ep01", confirm: true });
+assert.equal(delRes.deleted, true);
 
 // 5. 3-Tier Last-Write-Wins (LWW) Parallel Sync Tests (Client LocalStorage newer -> R2 repaired; Stale client -> R2 wins)
 const baseR2Adbw = r2.store.get("aliendb/cyber-lotus/ep01/gen-2/base.adbw").bytes.slice();

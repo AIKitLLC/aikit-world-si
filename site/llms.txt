@@ -5,8 +5,10 @@
 ## Canonical Entry Points
 
 - [Agent-First Onboarding Router](https://aikitllc.github.io/aikit-world-si/onboard.md): Task-based routing across all 10 Pure-Alien modules (`src/world/*.aln`), Cloudflare R2 Worker runtime (`cloud/`), ARCADE guard commands, and multi-tier verification gates.
-- [Interactive 7-Step Comic Case Study & AlienDB-R2 Explorer](https://aikitllc.github.io/aikit-world-si/): 6-panel multi-layer Manga/Webtoon reader + live AlienDB 8-table & R2 `ADBW` binary inspector powered by `aikit-world-si.wasm` (`81.2 KiB` gzipped, `0` imports).
-- [Stateless MCP 2026-07-28 Server Card](https://aikitllc.github.io/aikit-world-si/.well-known/mcp/server-card.json): `stateless: true`, `sessionManagement: "none"`, dual-era negotiation (`-32022` on unknown versions), AlienDB-on-R2 metadata.
+- [Live Production Comic Studio & 7-Step Wizard (Cloudflare Workers + R2)](https://aikit-world-si.tony-6ab.workers.dev/): Real studio manager & 7-step comic creation wizard with 3-tier LWW sync (In-Memory WASM, `localStorage`, Cloudflare R2) and embedded live MCP `2026-07-28` runner.
+- [Stateless MCP `2026-07-28` Endpoint (`16` tools)](https://aikit-world-si.tony-6ab.workers.dev/mcp/v2): Zero-session Streamable HTTP endpoint (`server/discover`, `tools/list`, `tools/call`, `resources/*`, `prompts/*`, batch JSON-RPC arrays) backed by Cloudflare R2 + SQLite Durable Object + Pure-Alien WASM.
+- [5-Level Architecture Explorer & ARCADE Dashboard](https://aikitllc.github.io/aikit-world-si/architecture.html): Preserved interactive multi-level architecture explorer and module dependency graphs.
+- [Stateless MCP 2026-07-28 Server Card](https://aikit-world-si.tony-6ab.workers.dev/.well-known/mcp/server-card.json): `stateless: true`, `sessionManagement: "none"`, `16` executable Comic Studio + AlienDB-on-R2 tools, dual-era negotiation (`-32022` on unknown versions).
 - [Zero-Import AlienDB WebAssembly Kernel (`aikit-world-si.wasm`)](https://aikitllc.github.io/aikit-world-si/aikit-world-si.wasm): `209,926 B` raw (`81.2 KiB` gzip9), `0` host imports, compiled from `wasm/world_wasm.aln` + `src/world/*.aln` + `lib/db/*`.
 
 ## Machine-Verified Contracts & Scorecards

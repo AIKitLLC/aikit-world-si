@@ -32,6 +32,140 @@ tags:
     description: Pure-Alien MVCC AlienDB (`ADBW` v3 + Castagnoli CRC32C) checkpoints, WAL streams, and FastCDC CAS on Cloudflare R2.
 
 paths:
+  /v1/studio/episodes:
+    get:
+      tags: [ComicStudio]
+      operationId: listStudioEpisodes
+      summary: List all comic series and episodes persisted in Cloudflare R2 with LWW timestamps
+      x-agul-surface: agul.studio.manager
+      responses:
+        "200":
+          description: Studio episode index
+    post:
+      tags: [ComicStudio]
+      operationId: createStudioEpisode
+      summary: Create a blank comic episode or clone the Cyber-Lotus starter template in R2
+      responses:
+        "201":
+          description: Newly created episode
+
+  /v1/studio/episodes/{episodeId}:
+    get:
+      tags: [ComicStudio]
+      operationId: getStudioEpisode
+      summary: Fetch complete structured comic episode state and LWW HLC clock
+      parameters:
+        - $ref: "#/components/parameters/EpisodeId"
+      responses:
+        "200":
+          description: Full comic episode state
+    put:
+      tags: [ComicStudio]
+      operationId: putStudioEpisodeLww
+      summary: Persist episode edits using Last-Write-Wins (HLC) conflict resolution against R2
+      parameters:
+        - $ref: "#/components/parameters/EpisodeId"
+      responses:
+        "200":
+          description: Accepted LWW winner
+    delete:
+      tags: [ComicStudio]
+      operationId: deleteStudioEpisode
+      summary: Delete an episode from Cloudflare R2
+      parameters:
+        - $ref: "#/components/parameters/EpisodeId"
+      responses:
+        "200":
+          description: Deleted confirmation
+
+  /v1/studio/episodes/{episodeId}/panels:
+    post:
+      tags: [ComicStudio]
+      operationId: upsertComicPanel
+      summary: Create or surgically update one panel or single SVG/image layer
+      x-agul-surface: agul.comic.panel
+      parameters:
+        - $ref: "#/components/parameters/EpisodeId"
+      responses:
+        "200":
+          description: Updated panel
+
+  /v1/studio/episodes/{episodeId}/bubbles:
+    post:
+      tags: [ComicStudio]
+      operationId: upsertSpeechBubble
+      summary: Add or edit a vector speech bubble and SFX cue in VI/EN/JP/KR
+      x-agul-surface: agul.comic.bubbles
+      parameters:
+        - $ref: "#/components/parameters/EpisodeId"
+      responses:
+        "200":
+          description: Updated bubble list
+
+  /v1/studio/episodes/{episodeId}/stages/{step}/options:
+    post:
+      tags: [ComicStudio]
+      operationId: upsertStageOptionBranch
+      summary: Add or update a non-destructive A/B/C option branch at Step 1..7
+      parameters:
+        - $ref: "#/components/parameters/EpisodeId"
+        - $ref: "#/components/parameters/StageStep"
+      responses:
+        "200":
+          description: Updated stage option catalog
+
+  /v1/studio/episodes/{episodeId}/qc:
+    get:
+      tags: [ComicStudio]
+      operationId: evaluateEpisodeQc
+      summary: Compute 4-axis OODA Continuity QC through Pure-Alien WASM
+      parameters:
+        - $ref: "#/components/parameters/EpisodeId"
+      responses:
+        "200":
+          description: QC scorecard
+
+  /v1/studio/episodes/{episodeId}/export/{format}:
+    get:
+      tags: [ComicStudio]
+      operationId: exportStudioEpisode
+      summary: Export Webtoon HTML, Print HTML, Layered SVG JSON, ComicInfo XML, OTIO 9:16, or Markdown Script
+      x-agul-surface: agul.comic.export
+      parameters:
+        - $ref: "#/components/parameters/EpisodeId"
+        - name: format
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Rendered comic export bundle
+
+  /v1/studio/search:
+    get:
+      tags: [ComicStudio]
+      operationId: searchStudioContent
+      summary: Search characters, panels, dialogue bubbles, and SFX across studio episodes
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Matching hits
+
+  /v1/studio/assets:
+    post:
+      tags: [ComicStudio, AlienDBR2]
+      operationId: uploadStudioAsset
+      summary: Upload PNG/JPEG/WEBP/SVG panel artwork to Cloudflare R2 CAS
+      responses:
+        "201":
+          description: Stored CAS asset metadata
+
   /v1/aliendb/r2/lww-sync:
     post:
       tags: [AlienDBR2, ComicStudio]

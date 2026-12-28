@@ -78,57 +78,55 @@
   (def canonical-server-card () -> McpServerCard
     (make-mcpservercard "aikit-world-si-mcp" "/mcp/v2" t "none" "2026-07-28"))
 
-  ;; Builds the compact 10-verb progressive MCP tool catalog including 3-tier LWW sync & AlienDB-on-R2 verbs.
+  ;; Builds the compact 16-verb progressive MCP 2026-07-28 tool catalog for full Comic Studio execution + AlienDB-on-R2.
   (def- default-tool-catalog () -> (pvec McpToolEntry)
-    (pvec-push
-      (pvec-push
-        (pvec-push
-          (pvec-push
-            (pvec-push
-              (pvec-push
-                (pvec-push
-                  (pvec-push
-                    (pvec-push
-                      (pvec-push (pvec-empty)
-                                 (make-mcptoolentry "ucg.read" "getUcgAnchorNode" t
-                                                    "Read minimal neighborhood around ucg:// anchor"))
-                      (make-mcptoolentry "ucg.suggest" "createAnchorSuggestion" nil
-                                         "Attach Suggestion-First prompt to ucg:// anchor"))
-                    (make-mcptoolentry "comic.bible.upsert" "upsertCharacterBible" nil
-                                       "Upsert model-agnostic Stage-1 Character Bible"))
-                  (make-mcptoolentry "comic.stage.enqueue" "enqueueComicStageJob" nil
-                                     "Enqueue async 7-stage comic IntentPacket"))
-                (make-mcptoolentry "comic.option.select" "selectStageOptionBranch" nil
-                                   "O(1) non-destructive multi-option A/B/C switch"))
-              (make-mcptoolentry "ucg.verify" "getEpisodeOptionDag" t
-                                 "Inspect 7-stage Multi-Option DAG and lineage"))
-            (make-mcptoolentry "ucg.accept" "acceptOptionAndPublish" nil
-                               "Verify L4 OODA gates and publish release"))
-          (make-mcptoolentry "aliendb.r2.snapshot" "getAlienDbR2Snapshot" t
-                             "Inspect AlienDB MVCC tables, branch-diff, and R2 ADBW manifest"))
-        (make-mcptoolentry "comic.casestudy.generate" "generateComicCaseStudyOnR2" nil
-                           "Execute full 7-step comic case study and persist ADBW + CAS to R2"))
-      (make-mcptoolentry "aliendb.lww.sync" "syncThreeTierLwwReplica" nil
-                         "Parallel Last-Write-Wins sync across In-Memory, LocalStorage, and Server R2")))
+    (let* ((c0 (pvec-empty))
+           (c1 (pvec-push c0 (make-mcptoolentry "studio.projects.list" "listStudioEpisodes" t
+                                                "List comic series and episodes persisted on R2")))
+           (c2 (pvec-push c1 (make-mcptoolentry "studio.episode.create" "createStudioEpisode" nil
+                                                "Create a new comic episode or clone starter template")))
+           (c3 (pvec-push c2 (make-mcptoolentry "studio.episode.get" "getStudioEpisode" t
+                                                "Read full structured comic episode state and LWW clock")))
+           (c4 (pvec-push c3 (make-mcptoolentry "studio.episode.delete" "deleteStudioEpisode" nil
+                                                "Delete or archive an episode from R2 (confirm=true)")))
+           (c5 (pvec-push c4 (make-mcptoolentry "studio.bible.upsert" "upsertCharacterBible" nil
+                                                "Upsert World setting and Stage-1 Character Bible entries")))
+           (c6 (pvec-push c5 (make-mcptoolentry "studio.stage.option.upsert" "upsertStageOptionBranch" nil
+                                                "Create or update non-destructive A/B/C option at steps 1..7")))
+           (c7 (pvec-push c6 (make-mcptoolentry "studio.stage.option.select" "selectStageOptionBranch" nil
+                                                "O(1) multi-option switch with WASM upstream_changed propagation")))
+           (c8 (pvec-push c7 (make-mcptoolentry "studio.stage.reconcile" "reconcileStaleStage" nil
+                                                "Reconcile upstream_changed stage (keep_current / selective_resync)")))
+           (c9 (pvec-push c8 (make-mcptoolentry "studio.panel.upsert" "upsertComicPanel" nil
+                                                "Create or surgically update one panel and 4 SVG/image layers")))
+           (c10 (pvec-push c9 (make-mcptoolentry "studio.bubble.upsert" "upsertSpeechBubble" nil
+                                                 "Upsert editable vector speech bubbles and SFX for VI/EN/JP/KR")))
+           (c11 (pvec-push c10 (make-mcptoolentry "studio.qc.evaluate" "evaluateEpisodeQc" t
+                                                  "Compute 4-axis OODA continuity QC via Pure-Alien WASM")))
+           (c12 (pvec-push c11 (make-mcptoolentry "studio.episode.export" "exportStudioEpisode" t
+                                                  "Export Webtoon HTML, Print HTML, Layered SVG, ComicInfo, or OTIO")))
+           (c13 (pvec-push c12 (make-mcptoolentry "studio.episode.publish" "acceptOptionAndPublish" nil
+                                                  "Verify L0 Owner + L4 OODA gates and publish release to R2")))
+           (c14 (pvec-push c13 (make-mcptoolentry "comic.search" "searchStudioContent" t
+                                                  "Search dialogue, SFX, characters, and panels in-memory and R2")))
+           (c15 (pvec-push c14 (make-mcptoolentry "aliendb.r2.snapshot" "getAlienDbR2Snapshot" t
+                                                  "Cold-replay verify AlienDB ADBW v3 + CRC32C on R2"))))
+      (pvec-push c15 (make-mcptoolentry "aliendb.lww.sync" "syncThreeTierLwwReplica" nil
+                                        "Parallel 3-tier Last-Write-Wins sync (RAM, LocalStorage, R2)"))))
 
-  ;; Builds the 8 declarative OpenAPI 3.1 -> AGUL / A2UI v0.8 surface bindings.
+  ;; Builds the 10 declarative OpenAPI 3.1 -> AGUL / A2UI v0.8 surface bindings.
   (def- default-a2ui-surfaces () -> (pvec A2UiSurfaceDescriptor)
-    (pvec-push
-      (pvec-push
-        (pvec-push
-          (pvec-push
-            (pvec-push
-              (pvec-push
-                (pvec-push
-                  (pvec-push (pvec-empty)
-                             (make-a2uisurfacedescriptor "agul.comic.bible" "0.8" "upsertCharacterBible"))
-                  (make-a2uisurfacedescriptor "agul.comic.switcher" "0.8" "selectStageOptionBranch"))
-                (make-a2uisurfacedescriptor "agul.ucg.consumer" "0.8" "getUcgAnchorNode"))
-              (make-a2uisurfacedescriptor "agul.ucg.review" "0.8" "createAnchorSuggestion"))
-            (make-a2uisurfacedescriptor "agul.comic.qc" "0.8" "acceptOptionAndPublish"))
-          (make-a2uisurfacedescriptor "agul.aliendb.r2" "0.8" "getAlienDbR2Snapshot"))
-        (make-a2uisurfacedescriptor "agul.comic.casestudy" "0.8" "generateComicCaseStudyOnR2"))
-      (make-a2uisurfacedescriptor "agul.aliendb.lww" "0.8" "syncThreeTierLwwReplica")))
+    (let* ((s0 (pvec-empty))
+           (s1 (pvec-push s0 (make-a2uisurfacedescriptor "agul.studio.manager" "0.8" "listStudioEpisodes")))
+           (s2 (pvec-push s1 (make-a2uisurfacedescriptor "agul.comic.bible" "0.8" "upsertCharacterBible")))
+           (s3 (pvec-push s2 (make-a2uisurfacedescriptor "agul.comic.switcher" "0.8" "selectStageOptionBranch")))
+           (s4 (pvec-push s3 (make-a2uisurfacedescriptor "agul.comic.panel" "0.8" "upsertComicPanel")))
+           (s5 (pvec-push s4 (make-a2uisurfacedescriptor "agul.comic.bubbles" "0.8" "upsertSpeechBubble")))
+           (s6 (pvec-push s5 (make-a2uisurfacedescriptor "agul.comic.qc" "0.8" "acceptOptionAndPublish")))
+           (s7 (pvec-push s6 (make-a2uisurfacedescriptor "agul.comic.export" "0.8" "exportStudioEpisode")))
+           (s8 (pvec-push s7 (make-a2uisurfacedescriptor "agul.aliendb.r2" "0.8" "getAlienDbR2Snapshot")))
+           (s9 (pvec-push s8 (make-a2uisurfacedescriptor "agul.aliendb.lww" "0.8" "syncThreeTierLwwReplica"))))
+      (pvec-push s9 (make-a2uisurfacedescriptor "agul.ucg.consumer" "0.8" "getUcgAnchorNode"))))
 
   ;; Constructs a fresh Stateless HotMcpGateway instance.
   (def new-hot-mcp-gateway () -> HotMcpGateway

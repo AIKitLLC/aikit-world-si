@@ -8,8 +8,9 @@
 [![MCP 2026-07-28 Stateless](https://img.shields.io/badge/MCP-2026--07--28_Stateless-0f766e)](https://aikitllc.github.io/aikit-world-si/.well-known/mcp/server-card.json)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
-> **Agent-First Onboarding:** Point Claude Code, Antigravity, Codex, or Cursor at **[`https://aikitllc.github.io/aikit-world-si/onboard.md`](https://aikitllc.github.io/aikit-world-si/onboard.md)** or **[`/llms.txt`](https://aikitllc.github.io/aikit-world-si/llms.txt)**.
-> **Live 7-Step Comic Case Study & AlienDB-on-R2 Studio:** **[`https://aikitllc.github.io/aikit-world-si/`](https://aikitllc.github.io/aikit-world-si/)**
+> **Live Production Comic Studio & 7-Step Wizard (Cloudflare Workers + R2 + Stateless MCP `2026-07-28`):** **[`https://aikit-world-si.tony-6ab.workers.dev/`](https://aikit-world-si.tony-6ab.workers.dev/)**
+> **Live Stateless MCP Endpoint:** **`https://aikit-world-si.tony-6ab.workers.dev/mcp/v2`** ([server-card.json](https://aikit-world-si.tony-6ab.workers.dev/.well-known/mcp/server-card.json))
+> **Architecture Portal (GitHub Pages):** **[`https://aikitllc.github.io/aikit-world-si/architecture.html`](https://aikitllc.github.io/aikit-world-si/architecture.html)** | **[`/onboard.md`](https://aikitllc.github.io/aikit-world-si/onboard.md)** | **[`/llms.txt`](https://aikitllc.github.io/aikit-world-si/llms.txt)**
 
 `AIKit-WORLD SI` (*The Agentic World Studio*) is a sovereign multi-domain content factory written in **100% Pure Alien (`.aln`, `--caps none --strict-types`)**, utilizing the official **AlienDB** storage & local-first sync engine (`db.types`, `db.store`, `db.branch`, `db.embed_wasm_wal`, `db_mobile.registers`) with **parallel fan-out writes and deterministic 60-bit HLC Last-Write-Wins (LWW) convergence across 3 storage places**: **In-Memory (`WASM RAM DbSnap`)**, **Browser `localStorage`**, and **Server Cloudflare R2** (`ADBW` v3 Castagnoli CRC32C-sealed checkpoints, consecutive-LSN WAL frames, and FastCDC `cas/sha256/*` media chunks). Everything compiles to native binaries AND an **`86.3 KiB` gzipped (`224,279 B` raw) zero-import `wasm32` WebAssembly kernel** (`site/aikit-world-si.wasm`, ABI v3) running identically inside Cloudflare Workers (`cloud/entry.mjs`) and the browser Studio.
 
@@ -36,7 +37,7 @@ Implemented end-to-end in Pure Alien (`src/world/comic_case_study.aln` + `src/wo
 - [`wasm/world_wasm.aln`](wasm/world_wasm.aln) — Zero-import `wasm32` C-ABI kernel (`site/aikit-world-si.wasm`, `81.2 KiB` gzipped) exporting full AlienDB `ADBW` v3 generation, R2 object extraction, and cold-start CRC32C replay verification.
 - [`cloud/`](cloud/) — Cloudflare Worker (`cloud/entry.mjs`, `cloud/aliendb_r2_runtime.mjs`, `cloud/wrangler.jsonc`) binding `env.ALIENDB_R2` and per-episode SQLite Durable Object `EpisodeAlienDbCoordinator`.
 - [`tests/world_test.aln`](tests/world_test.aln) & [`tests/cloudflare_r2_worker_test.mjs`](tests/cloudflare_r2_worker_test.mjs) — Zero-orphan native Alien suite (`29/29` checks) + end-to-end Cloudflare R2 cold-start `ADBW` replay & 1-bit tamper HTTP `422` integration test.
-- [`site/`](site/) — Interactive Vanilla HTML/CSS/JS 6-Panel Multi-Layer Comic Reader & Live AlienDB-on-R2 Binary Inspector.
+- [`site/`](site/) — Production Comic Studio Manager & 7-Step Wizard (`index.html`, `app.js`, `studio_client_lib.js`, `studio.css`), Stateless MCP Console & Guide (`mcp.html`), and preserved 5-level Architecture Explorer (`architecture.html`, `architecture.js`).
 
 ---
 

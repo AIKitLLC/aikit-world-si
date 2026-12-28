@@ -121,19 +121,28 @@ const serverCard = JSON.parse(
 );
 check(serverCard.supportedVersions[0] === "2026-07-28", "MCP server card must put 2026-07-28 first");
 check(serverCard.stateless === true && serverCard.sessionManagement === "none", "MCP server card must be stateless");
+check(serverCard.toolCount === 16, "MCP server card must declare 16 executable tools");
 
 const openapiRaw = fs.readFileSync(path.join(ROOT, "contracts", "openapi.yaml"), "utf8");
 const hotMcpSrc = fs.readFileSync(path.join(ROOT, "src", "world", "hot_api_mcp_plane.aln"), "utf8");
 for (const opId of [
-  "syncThreeTierLwwReplica",
-  "generateComicCaseStudyOnR2",
-  "getAlienDbR2Snapshot",
-  "getUcgAnchorNode",
-  "createAnchorSuggestion",
+  "listStudioEpisodes",
+  "createStudioEpisode",
+  "getStudioEpisode",
+  "deleteStudioEpisode",
   "upsertCharacterBible",
-  "enqueueComicStageJob",
+  "upsertStageOptionBranch",
   "selectStageOptionBranch",
-  "acceptOptionAndPublish"
+  "reconcileStaleStage",
+  "upsertComicPanel",
+  "upsertSpeechBubble",
+  "evaluateEpisodeQc",
+  "exportStudioEpisode",
+  "acceptOptionAndPublish",
+  "searchStudioContent",
+  "getAlienDbR2Snapshot",
+  "syncThreeTierLwwReplica",
+  "getUcgAnchorNode"
 ]) {
   check(openapiRaw.includes(`operationId: ${opId}`), `OpenAPI 3.1 missing operationId ${opId}`);
   check(hotMcpSrc.includes(`"${opId}"`), `hot_api_mcp_plane.aln out of sync with OpenAPI operationId ${opId}`);
@@ -155,6 +164,11 @@ for (const rel of [
   "tests/cloudflare_r2_worker_test.mjs",
   "site/index.html",
   "site/app.js",
+  "site/studio.css",
+  "site/studio_client_lib.js",
+  "site/architecture.html",
+  "site/architecture.js",
+  "site/mcp.html",
   "site/llms.txt",
   "site/onboard.md",
   "site/arcade/scorecard.json",

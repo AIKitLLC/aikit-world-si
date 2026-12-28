@@ -1,8 +1,9 @@
 {
   "name": "aikit-world-si-mcp",
-  "title": "AIKit-WORLD SI — Pure-Alien 7-Step Comic Studio with 3-Tier Parallel LWW AlienDB (In-Memory + LocalStorage + Cloudflare R2)",
-  "version": "0.3.0-lww-3tier",
+  "title": "AIKit-WORLD SI — Pure-Alien Comic Studio MCP",
+  "version": "1.0.0-mcp-2026-07-28",
   "endpoint": "/mcp/v2",
+  "transport": "streamable-http",
   "stateless": true,
   "sessionManagement": "none",
   "supportedVersions": [
@@ -11,14 +12,16 @@
     "2025-06-18",
     "2025-03-26"
   ],
-  "storage": {
-    "engine": "AlienDB (db.store + db.branch + db.embed_wasm_wal + db_mobile.registers)",
-    "format": "ADBW v3 + Castagnoli CRC32C + 60-bit HLC RegVer",
-    "replication": "Parallel 3-Tier Last-Write-Wins (in-memory, local-storage, server-r2)"
+  "capabilities": {
+    "tools": { "listChanged": false },
+    "resources": { "listChanged": false, "subscribe": false },
+    "prompts": { "listChanged": false }
   },
   "discovery": {
     "method": "server/discover",
     "cacheScope": "public",
     "ttlMs": 60000
-  }
+  },
+  "toolCount": 16,
+  "storageEngine": "AlienDB ADBW v3 + R2 LWW (In-Memory, LocalStorage, Server R2)"
 }

@@ -1,21 +1,30 @@
 /**
- * Pure-Alien (.aln -> 0-import wasm32 ABI v3) + 3-Tier LWW AlienDB-on-R2 Edge Runtime.
- * Coordinates parallel writes and deterministic Last-Write-Wins (LWW) convergence across:
- *   1. in-memory     (WASM RAM DbSnap)
- *   2. local-storage (Browser window.localStorage ADBW v3 replica)
- *   3. server-r2     (Cloudflare Worker + R2 bucket env.ALIENDB_R2)
+ * Pure-Alien (.aln -> 0-import wasm32 ABI v3) + Comic Studio Manager + 3-Tier LWW AlienDB-on-R2 Edge Runtime.
+ * Exposes:
+ *   - Latest Stateless Dual-Era MCP 2026-07-28 (`/mcp/v2`, `/mcp`, `/.well-known/mcp/server-card.json`)
+ *   - Full Comic Studio REST API (`/v1/studio/episodes*`, `/v1/studio/assets*`) backed by R2 + DO + LWW
+ *   - AlienDB ADBW v3 & 3-Tier LWW endpoints (`/v1/aliendb/r2/*`, `/v1/case-study/generate`)
  * Zero module-level mutable request state.
  */
 
+import { exportEpisode, evaluateEpisodeQc, searchEpisodeContent } from "./studio_schema.mjs";
+import {
+  createStudioEpisode,
+  deleteStudioEpisode,
+  getStudioAsset,
+  getStudioEpisode,
+  listStudioEpisodes,
+  publishEpisodeRelease,
+  putStudioAsset,
+  putStudioEpisodeLww,
+  selectStageOptionWithWasm
+} from "./studio_store.mjs";
+import { buildServerCard, handleMcpRequest, SUPPORTED_MCP_VERSIONS } from "./studio_mcp_server.mjs";
+
+export { SUPPORTED_MCP_VERSIONS };
+
 const TE = new TextEncoder();
 const TD = new TextDecoder("utf-8", { fatal: true });
-
-export const SUPPORTED_MCP_VERSIONS = Object.freeze([
-  "2026-07-28",
-  "2025-11-25",
-  "2025-06-18",
-  "2025-03-26"
-]);
 
 const REQUIRED_EXPORTS = Object.freeze([
   "memory",
@@ -40,6 +49,7 @@ const REQUIRED_EXPORTS = Object.freeze([
 const SCRATCH_CAP = 262144;
 const JSON_OUT_CAP = 32768;
 const ADBW_OUT_CAP = 98304;
+const MAX_JSON_BODY_BYTES = 5 * 1024 * 1024;
 
 export function bytesToBase64(bytes) {
   let binary = "";
@@ -292,7 +302,7 @@ export async function syncLwwReplicaWithR2(
         };
       }
     } catch {
-      // Corrupt manifest falls through to empty/quarantined r2State and gets repaired by LWW winner
+      // Corrupt manifest gets repaired by valid LWW winner
     }
   }
 
@@ -425,19 +435,9 @@ export async function verifyColdStartReplayFromR2(wasmSource, r2Bucket, seriesSl
   });
 }
 
-function negotiateMcpVersion(request, body) {
-  const headerVer = request.headers.get("MCP-Protocol-Version") || "";
-  const metaVer = body?.params?._meta?.["io.modelcontextprotocol/protocolVersion"] || "";
-  const declared = metaVer || headerVer || "2026-07-28";
-  if (!SUPPORTED_MCP_VERSIONS.includes(declared)) {
-    return { ok: false, declared };
-  }
-  return { ok: true, version: declared };
-}
-
 const CORS_HEADERS = Object.freeze({
   "access-control-allow-origin": "*",
-  "access-control-allow-methods": "GET, POST, PUT, OPTIONS",
+  "access-control-allow-methods": "GET, POST, PUT, DELETE, OPTIONS",
   "access-control-allow-headers": "content-type, idempotency-key, mcp-protocol-version"
 });
 
@@ -453,6 +453,18 @@ function jsonResponse(payload, status = 200, extraHeaders = {}) {
   });
 }
 
+async function readJsonBounded(request) {
+  const lenHeader = Number(request.headers.get("content-length") || 0);
+  if (lenHeader > MAX_JSON_BODY_BYTES) {
+    throw Object.assign(new Error("Payload exceeds 5 MiB limit"), { status: 413 });
+  }
+  const text = await request.text();
+  if (text.length > MAX_JSON_BODY_BYTES) {
+    throw Object.assign(new Error("Payload exceeds 5 MiB limit"), { status: 413 });
+  }
+  return JSON.parse(text);
+}
+
 export async function handleWorldRequest(request, env, ctx, wasmSource) {
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -461,180 +473,238 @@ export async function handleWorldRequest(request, env, ctx, wasmSource) {
   const url = new URL(request.url);
   const traceId = crypto.randomUUID();
 
-  if (url.pathname === "/.well-known/mcp/server-card.json" && request.method === "GET") {
-    return jsonResponse({
-      name: "aikit-world-si-mcp",
-      version: "0.3.0-lww-3tier",
-      endpoint: "/mcp/v2",
-      stateless: true,
-      sessionManagement: "none",
-      supportedVersions: SUPPORTED_MCP_VERSIONS,
-      storageEngine: "AlienDB ADBW v3 Parallel LWW (In-Memory + LocalStorage + Cloudflare R2)"
-    });
-  }
+  try {
+    // 1. Stateless Dual-Era MCP 2026-07-28 Discovery & Execution
+    if (url.pathname === "/.well-known/mcp/server-card.json" && request.method === "GET") {
+      return jsonResponse(buildServerCard(url.origin), 200, { "x-trace-id": traceId });
+    }
 
-  if (url.pathname === "/mcp/v2" && request.method === "POST") {
-    const body = await request.json();
-    const neg = negotiateMcpVersion(request, body);
-    if (!neg.ok) {
-      return jsonResponse(
-        {
-          jsonrpc: "2.0",
-          id: body?.id ?? null,
-          error: {
-            code: -32022,
-            message: `UnsupportedProtocolVersionError: ${neg.declared}`,
-            data: { supportedVersions: SUPPORTED_MCP_VERSIONS }
-          }
-        },
-        200,
-        { "MCP-Protocol-Version": "2026-07-28", "x-trace-id": traceId }
+    if ((url.pathname === "/mcp/v2" || url.pathname === "/mcp") && request.method === "GET") {
+      return jsonResponse(buildServerCard(url.origin), 200, {
+        "MCP-Protocol-Version": "2026-07-28",
+        "x-trace-id": traceId
+      });
+    }
+
+    if ((url.pathname === "/mcp/v2" || url.pathname === "/mcp") && request.method === "POST") {
+      const kernel = instantiateAlienDbKernel(wasmSource);
+      const syncLwwFn = (args) =>
+        env.EPISODE_DB_COORDINATOR
+          ? env.EPISODE_DB_COORDINATOR.getByName(`${args.seriesSlug || "cyber-lotus"}:${args.episodeId || "ep01"}`).syncLwwReplica(args)
+          : syncLwwReplicaWithR2(wasmSource, env.ALIENDB_R2, args);
+      const verifyR2Fn = (series, episode) =>
+        verifyColdStartReplayFromR2(wasmSource, env.ALIENDB_R2, series, episode);
+
+      return handleMcpRequest(
+        request,
+        { env, wasmExports: kernel.exports, syncLwwFn, verifyR2Fn },
+        { corsHeaders: CORS_HEADERS, traceId }
       );
     }
 
-    if (body.method === "server/discover") {
-      return jsonResponse(
-        {
-          jsonrpc: "2.0",
-          id: body.id ?? null,
-          result: {
-            resultType: "complete",
-            cacheScope: "public",
-            ttlMs: 60000,
-            _meta: { serverInfo: { name: "aikit-world-si-mcp", storage: "aliendb-lww-3tier" } },
-            tools: [
-              { name: "aliendb.lww.sync", operationId: "syncThreeTierLwwReplica", readOnly: false },
-              { name: "comic.casestudy.generate", operationId: "generateComicCaseStudyOnR2", readOnly: false },
-              { name: "aliendb.r2.snapshot", operationId: "getAlienDbR2Snapshot", readOnly: true },
-              { name: "comic.option.select", operationId: "selectStageOptionBranch", readOnly: false }
-            ]
-          }
-        },
-        200,
-        { "MCP-Protocol-Version": neg.version, "x-trace-id": traceId }
-      );
+    // 2. Comic Studio Manager & 7-Step Wizard REST API (R2 + LWW + Pure-Alien WASM)
+    if (url.pathname === "/v1/studio/episodes" && request.method === "GET") {
+      const episodes = await listStudioEpisodes(env.ALIENDB_R2);
+      return jsonResponse({ traceId, episodes, count: episodes.length }, 200, { "x-trace-id": traceId });
     }
 
-    if (body.method === "tools/call" && body.params?.name === "aliendb.lww.sync") {
-      const args = body.params?.arguments || {};
+    if (url.pathname === "/v1/studio/episodes" && request.method === "POST") {
+      const body = await readJsonBounded(request);
+      const episode = await createStudioEpisode(env.ALIENDB_R2, body);
+      console.log(JSON.stringify({ level: "info", event: "studio_episode_created", traceId, episodeId: episode.episodeId }));
+      return jsonResponse({ traceId, episode }, 201, { "x-trace-id": traceId });
+    }
+
+    const epSearchMatch = url.pathname.match(/^\/v1\/studio\/search$/);
+    if (epSearchMatch && request.method === "GET") {
+      const q = url.searchParams.get("q") || "";
+      const epId = url.searchParams.get("episodeId") || "";
+      const hits = [];
+      if (epId) {
+        const ep = await getStudioEpisode(env.ALIENDB_R2, epId);
+        if (ep) hits.push(...searchEpisodeContent(ep, q));
+      } else {
+        const list = await listStudioEpisodes(env.ALIENDB_R2);
+        for (const s of list) {
+          const ep = await getStudioEpisode(env.ALIENDB_R2, s.episodeId);
+          if (ep) hits.push(...searchEpisodeContent(ep, q));
+        }
+      }
+      return jsonResponse({ traceId, hits, count: hits.length }, 200, { "x-trace-id": traceId });
+    }
+
+    const epPublishMatch = url.pathname.match(/^\/v1\/studio\/episodes\/([^/]+)\/publish$/);
+    if (epPublishMatch && request.method === "POST") {
+      const body = await readJsonBounded(request);
+      const kernel = instantiateAlienDbKernel(wasmSource);
+      const res = await publishEpisodeRelease(env.ALIENDB_R2, kernel.exports, epPublishMatch[1], body);
+      if (!res.found) return jsonResponse({ traceId, error: "NotFound" }, 404, { "x-trace-id": traceId });
+      return jsonResponse({ traceId, ...res }, res.published ? 200 : 422, { "x-trace-id": traceId });
+    }
+
+    const epExportMatch = url.pathname.match(/^\/v1\/studio\/episodes\/([^/]+)\/export\/([^/]+)$/);
+    if (epExportMatch && request.method === "GET") {
+      const ep = await getStudioEpisode(env.ALIENDB_R2, epExportMatch[1]);
+      if (!ep) return jsonResponse({ traceId, error: "NotFound" }, 404, { "x-trace-id": traceId });
+      const loc = url.searchParams.get("locale") || ep.activeLocale || ep.defaultLocale;
+      const out = exportEpisode(ep, epExportMatch[2], loc);
+      return new Response(out.body, {
+        status: 200,
+        headers: {
+          "content-type": out.contentType,
+          "content-disposition": `attachment; filename="${out.filename}"`,
+          "x-trace-id": traceId,
+          ...CORS_HEADERS
+        }
+      });
+    }
+
+    const epQcMatch = url.pathname.match(/^\/v1\/studio\/episodes\/([^/]+)\/qc$/);
+    if (epQcMatch && request.method === "GET") {
+      const ep = await getStudioEpisode(env.ALIENDB_R2, epQcMatch[1]);
+      if (!ep) return jsonResponse({ traceId, error: "NotFound" }, 404, { "x-trace-id": traceId });
+      const kernel = instantiateAlienDbKernel(wasmSource);
+      return jsonResponse({ traceId, qc: evaluateEpisodeQc(ep, kernel.exports) }, 200, { "x-trace-id": traceId });
+    }
+
+    const epSelectMatch = url.pathname.match(/^\/v1\/studio\/episodes\/([^/]+)\/stages\/([1-7])\/select$/);
+    if (epSelectMatch && request.method === "POST") {
+      const body = await readJsonBounded(request);
+      const kernel = instantiateAlienDbKernel(wasmSource);
+      const res = await selectStageOptionWithWasm(
+        env.ALIENDB_R2,
+        kernel.exports,
+        epSelectMatch[1],
+        Number(epSelectMatch[2]),
+        String(body.optionId || "")
+      );
+      if (!res.found) return jsonResponse({ traceId, error: "NotFound" }, 404, { "x-trace-id": traceId });
+      return jsonResponse({ traceId, ...res }, 200, { "x-trace-id": traceId });
+    }
+
+    const epItemMatch = url.pathname.match(/^\/v1\/studio\/episodes\/([^/]+)$/);
+    if (epItemMatch) {
+      const epId = decodeURIComponent(epItemMatch[1]);
+      if (request.method === "GET") {
+        const ep = await getStudioEpisode(env.ALIENDB_R2, epId);
+        if (!ep) return jsonResponse({ traceId, error: "NotFound" }, 404, { "x-trace-id": traceId });
+        return jsonResponse({ traceId, episode: ep }, 200, { "x-trace-id": traceId });
+      }
+      if (request.method === "PUT") {
+        const body = await readJsonBounded(request);
+        const saved = await putStudioEpisodeLww(env.ALIENDB_R2, { ...body, episodeId: epId }, { writerTier: 3 });
+        console.log(JSON.stringify({ level: "info", event: "studio_episode_put_lww", traceId, epId, action: saved.action }));
+        return jsonResponse({ traceId, ...saved }, 200, { "x-trace-id": traceId });
+      }
+      if (request.method === "DELETE") {
+        const del = await deleteStudioEpisode(env.ALIENDB_R2, epId);
+        return jsonResponse({ traceId, ...del }, del.deleted ? 200 : 404, { "x-trace-id": traceId });
+      }
+    }
+
+    if (url.pathname === "/v1/studio/assets" && request.method === "POST") {
+      const buf = new Uint8Array(await request.arrayBuffer());
+      const asset = await putStudioAsset(env.ALIENDB_R2, buf, request.headers.get("content-type") || "application/octet-stream");
+      return jsonResponse({ traceId, asset }, 201, { "x-trace-id": traceId });
+    }
+
+    const assetGetMatch = url.pathname.match(/^\/v1\/studio\/assets\/([0-9a-f]{64})$/i);
+    if (assetGetMatch && request.method === "GET") {
+      const item = await getStudioAsset(env.ALIENDB_R2, assetGetMatch[1]);
+      if (!item) return jsonResponse({ traceId, error: "AssetNotFound" }, 404, { "x-trace-id": traceId });
+      return new Response(item.body, {
+        status: 200,
+        headers: {
+          "content-type": item.httpMetadata?.contentType || "application/octet-stream",
+          "cache-control": "public, max-age=31536000, immutable",
+          "x-trace-id": traceId,
+          ...CORS_HEADERS
+        }
+      });
+    }
+
+    // 3. AlienDB ADBW v3 & 3-Tier LWW Sync Endpoints
+    if (url.pathname === "/v1/aliendb/r2/lww-sync" && request.method === "POST") {
+      const payload = await readJsonBounded(request);
+      const episodeKey = `${payload.seriesSlug || "cyber-lotus"}:${payload.episodeId || "ep01"}`;
       const synced = env.EPISODE_DB_COORDINATOR
-        ? await env.EPISODE_DB_COORDINATOR.getByName("cyber-lotus:ep01").syncLwwReplica(args)
-        : await syncLwwReplicaWithR2(wasmSource, env.ALIENDB_R2, args);
-      return jsonResponse(
-        { jsonrpc: "2.0", id: body.id ?? null, result: { resultType: "complete", ...synced } },
-        200,
-        { "MCP-Protocol-Version": neg.version, "x-trace-id": traceId }
-      );
+        ? await env.EPISODE_DB_COORDINATOR.getByName(episodeKey).syncLwwReplica(payload)
+        : await syncLwwReplicaWithR2(wasmSource, env.ALIENDB_R2, payload);
+      return jsonResponse({ traceId, ...synced }, 200, { "x-trace-id": traceId });
     }
 
-    if (body.method === "tools/call" && body.params?.name === "comic.casestudy.generate") {
+    if (url.pathname === "/v1/case-study/generate" && request.method === "POST") {
       const persisted = env.EPISODE_DB_COORDINATOR
         ? await env.EPISODE_DB_COORDINATOR.getByName("cyber-lotus:ep01").generateAndPersistCaseStudy()
         : await persistCaseStudyToR2(wasmSource, env.ALIENDB_R2);
-      return jsonResponse(
-        { jsonrpc: "2.0", id: body.id ?? null, result: { resultType: "complete", ...persisted } },
-        200,
-        { "MCP-Protocol-Version": neg.version, "x-trace-id": traceId }
-      );
+      return jsonResponse({ traceId, ...persisted }, 201, { "x-trace-id": traceId });
     }
 
-    if (body.method === "tools/call" && body.params?.name === "aliendb.r2.snapshot") {
-      const verification = await verifyColdStartReplayFromR2(wasmSource, env.ALIENDB_R2, "cyber-lotus", "ep01");
-      return jsonResponse(
-        { jsonrpc: "2.0", id: body.id ?? null, result: { resultType: "complete", ...verification } },
-        200,
-        { "MCP-Protocol-Version": neg.version, "x-trace-id": traceId }
-      );
-    }
-  }
-
-  if (url.pathname === "/v1/aliendb/r2/lww-sync" && request.method === "POST") {
-    const payload = await request.json();
-    const episodeKey = `${payload.seriesSlug || "cyber-lotus"}:${payload.episodeId || "ep01"}`;
-    const synced = env.EPISODE_DB_COORDINATOR
-      ? await env.EPISODE_DB_COORDINATOR.getByName(episodeKey).syncLwwReplica(payload)
-      : await syncLwwReplicaWithR2(wasmSource, env.ALIENDB_R2, payload);
-    console.log(
-      JSON.stringify({
-        level: "info",
-        event: "aliendb_lww_sync",
-        traceId,
-        action: synced.action,
-        winner: synced.outcome.winner_tier,
-        write_ms: synced.outcome.write_ms
-      })
-    );
-    return jsonResponse({ traceId, ...synced }, 200, { "x-trace-id": traceId });
-  }
-
-  if (url.pathname === "/v1/case-study/generate" && request.method === "POST") {
-    const persisted = env.EPISODE_DB_COORDINATOR
-      ? await env.EPISODE_DB_COORDINATOR.getByName("cyber-lotus:ep01").generateAndPersistCaseStudy()
-      : await persistCaseStudyToR2(wasmSource, env.ALIENDB_R2);
-    console.log(JSON.stringify({ level: "info", event: "aliendb_r2_persisted", traceId, objects: persisted.written.length }));
-    return jsonResponse({ traceId, ...persisted }, 201, { "x-trace-id": traceId });
-  }
-
-  if (url.pathname === "/v1/aliendb/r2/snapshot" && request.method === "GET") {
-    const series = url.searchParams.get("series") || "cyber-lotus";
-    const episode = url.searchParams.get("episode") || "ep01";
-    const verification = await verifyColdStartReplayFromR2(wasmSource, env.ALIENDB_R2, series, episode);
-    if (!verification.found) {
-      return jsonResponse({ traceId, error: "NotFound", detail: verification.reason }, 404, { "x-trace-id": traceId });
-    }
-    if (!verification.valid) {
-      return jsonResponse(
-        { traceId, error: "CorruptAlienDbCheckpoint", detail: "Castagnoli CRC32C or ADBW row verification failed" },
-        422,
-        { "x-trace-id": traceId }
-      );
-    }
-    return jsonResponse({ traceId, ...verification }, 200, { "x-trace-id": traceId });
-  }
-
-  if (url.pathname.startsWith("/v1/aliendb/r2/object/") && request.method === "GET") {
-    const r2Key = decodeURIComponent(url.pathname.slice("/v1/aliendb/r2/object/".length));
-    const item = await env.ALIENDB_R2.get(r2Key);
-    if (!item) {
-      return jsonResponse({ traceId, error: "R2ObjectNotFound", key: r2Key }, 404, { "x-trace-id": traceId });
-    }
-    return new Response(item.body, {
-      status: 200,
-      headers: {
-        "content-type": item.httpMetadata?.contentType || "application/octet-stream",
-        "x-aliendb-crc32c": item.customMetadata?.crc32c || "",
-        "x-trace-id": traceId,
-        ...CORS_HEADERS
+    if (url.pathname === "/v1/aliendb/r2/snapshot" && request.method === "GET") {
+      const series = url.searchParams.get("series") || "cyber-lotus";
+      const episode = url.searchParams.get("episode") || "ep01";
+      const verification = await verifyColdStartReplayFromR2(wasmSource, env.ALIENDB_R2, series, episode);
+      if (!verification.found) {
+        return jsonResponse({ traceId, error: "NotFound", detail: verification.reason }, 404, { "x-trace-id": traceId });
       }
-    });
-  }
-
-  const switchMatch = url.pathname.match(/^\/v1\/episodes\/([^/]+)\/stages\/([1-7])\/select$/);
-  if (switchMatch && request.method === "POST") {
-    const body = await request.json();
-    const step = Number(switchMatch[2]);
-    const readyMask = Number(body?.readyMask ?? 127);
-    const kernel = instantiateAlienDbKernel(wasmSource);
-    const staleMask = kernel.exports.world_wasm_downstream_stale_mask(step, readyMask);
-    const impactedSteps = [];
-    for (let s = 1; s <= 7; s++) {
-      if ((staleMask & (1 << (s - 1))) !== 0) impactedSteps.push(s);
+      if (!verification.valid) {
+        return jsonResponse(
+          { traceId, error: "CorruptAlienDbCheckpoint", detail: "Castagnoli CRC32C or ADBW row verification failed" },
+          422,
+          { "x-trace-id": traceId }
+        );
+      }
+      return jsonResponse({ traceId, ...verification }, 200, { "x-trace-id": traceId });
     }
-    if (ctx && typeof ctx.waitUntil === "function") {
-      ctx.waitUntil(Promise.resolve());
-    }
-    return jsonResponse({
-      traceId,
-      episodeId: switchMatch[1],
-      step,
-      selectedOptionId: String(body?.optionId || "opt-B"),
-      staleBitmask: staleMask,
-      impactedDownstreamSteps: impactedSteps
-    });
-  }
 
-  if (env.ASSETS && typeof env.ASSETS.fetch === "function") {
-    return env.ASSETS.fetch(request);
+    if (url.pathname.startsWith("/v1/aliendb/r2/object/") && request.method === "GET") {
+      const r2Key = decodeURIComponent(url.pathname.slice("/v1/aliendb/r2/object/".length));
+      const item = await env.ALIENDB_R2.get(r2Key);
+      if (!item) {
+        return jsonResponse({ traceId, error: "R2ObjectNotFound", key: r2Key }, 404, { "x-trace-id": traceId });
+      }
+      return new Response(item.body, {
+        status: 200,
+        headers: {
+          "content-type": item.httpMetadata?.contentType || "application/octet-stream",
+          "x-aliendb-crc32c": item.customMetadata?.crc32c || "",
+          "x-trace-id": traceId,
+          ...CORS_HEADERS
+        }
+      });
+    }
+
+    const switchMatch = url.pathname.match(/^\/v1\/episodes\/([^/]+)\/stages\/([1-7])\/select$/);
+    if (switchMatch && request.method === "POST") {
+      const body = await readJsonBounded(request);
+      const step = Number(switchMatch[2]);
+      const readyMask = Number(body?.readyMask ?? 127);
+      const kernel = instantiateAlienDbKernel(wasmSource);
+      const staleMask = kernel.exports.world_wasm_downstream_stale_mask(step, readyMask);
+      const impactedSteps = [];
+      for (let s = 1; s <= 7; s++) {
+        if ((staleMask & (1 << (s - 1))) !== 0) impactedSteps.push(s);
+      }
+      if (ctx && typeof ctx.waitUntil === "function") {
+        ctx.waitUntil(Promise.resolve());
+      }
+      return jsonResponse({
+        traceId,
+        episodeId: switchMatch[1],
+        step,
+        selectedOptionId: String(body?.optionId || "opt-B"),
+        staleBitmask: staleMask,
+        impactedDownstreamSteps: impactedSteps
+      });
+    }
+
+    if (env.ASSETS && typeof env.ASSETS.fetch === "function") {
+      return env.ASSETS.fetch(request);
+    }
+    return jsonResponse({ error: "NotFound", path: url.pathname }, 404, { "x-trace-id": traceId });
+  } catch (err) {
+    const status = Number(err?.status) || 500;
+    console.log(JSON.stringify({ level: "error", traceId, path: url.pathname, error: String(err?.message || err) }));
+    return jsonResponse({ traceId, error: String(err?.message || err) }, status, { "x-trace-id": traceId });
   }
-  return jsonResponse({ error: "NotFound", path: url.pathname }, 404, { "x-trace-id": traceId });
 }
