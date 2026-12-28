@@ -14,7 +14,12 @@
           ComicStudioOrchestrator make-comicstudioorchestrator
           comicstudioorchestrator-gatekeeper comicstudioorchestrator-dag
           comicstudioorchestrator-ledger comicstudioorchestrator-audit-log
-          validate-intent new-comic-orchestrator orchestrator-audit-count
+          LayoutConfig make-layoutconfig
+          layoutconfig-mode layoutconfig-gutter-px layoutconfig-columns
+          layoutconfig-page-width layoutconfig-webtoon-width layoutconfig-show-safe-zones
+          valid-layout-mode-p validate-layout-config valid-tension-curve-p
+          validate-intent validate-surgical-suggestion
+          new-comic-orchestrator orchestrator-audit-count
           submit-stage-intent submit-surgical-suggestion seed-orchestrator-stage-pair
           switch-branch-option publish-verified-release)
 
@@ -60,6 +65,64 @@
     (dag dag/EpisodeOptionDag)
     (ledger ev/AntiFarmingLedger)
     (audit-log (pvec PipelineAuditEntry)))
+
+  ;; Stage-4 dual-mode Page / 9:16 Webtoon layout configuration contract.
+  (struct LayoutConfig
+    (mode str)
+    (gutter-px i64)
+    (columns i64)
+    (page-width i64)
+    (webtoon-width i64)
+    (show-safe-zones bool))
+
+  ;; Validates supported Stage-4 layout modes (page, webtoon, dual).
+  (def valid-layout-mode-p ((mode str)) -> bool
+    (or (equal mode "page")
+        (equal mode "webtoon")
+        (equal mode "dual")))
+
+  ;; Validates bounded geometry invariants for a Stage-4 LayoutConfig.
+  (def validate-layout-config ((cfg LayoutConfig)) -> (res/Result LayoutConfig str)
+    (cond
+      ((not (valid-layout-mode-p (layoutconfig-mode cfg)))
+       (res/Err "Layout mode must be page, webtoon, or dual"))
+      ((or (fx< (layoutconfig-gutter-px cfg) 0) (fx> (layoutconfig-gutter-px cfg) 120))
+       (res/Err "Layout gutter-px must be in 0..120"))
+      ((or (fx< (layoutconfig-columns cfg) 1) (fx> (layoutconfig-columns cfg) 6))
+       (res/Err "Layout columns must be in 1..6"))
+      ((or (fx< (layoutconfig-page-width cfg) 400) (fx> (layoutconfig-page-width cfg) 4000))
+       (res/Err "Layout page-width must be in 400..4000"))
+      ((or (fx< (layoutconfig-webtoon-width cfg) 320) (fx> (layoutconfig-webtoon-width cfg) 2400))
+       (res/Err "Layout webtoon-width must be in 320..2400"))
+      (t (res/Ok cfg))))
+
+  ;; Tail-recursively verifies every Stage-2 tension beat is bounded in [0, 100].
+  (def- tension-vals-loop ((curve (pvec i64)) (idx i64) (n i64)) -> bool
+    (if (fx>= idx n)
+      t
+      (let ((v (pvec-ref curve idx)))
+        (if (and (fx>= v 0) (fx<= v 100))
+          (tension-vals-loop curve (fx+ idx 1) n)
+          nil))))
+
+  ;; Validates a Stage-2 Story Arc tension curve (1..24 beats, each in 0..100).
+  (def valid-tension-curve-p ((curve (pvec i64))) -> bool
+    (let ((n (pvec-len curve)))
+      (and (fx>= n 1) (fx<= n 24) (tension-vals-loop curve 0 n))))
+
+  ;; Validates structural invariants of a Consumer-View SurgicalSuggestionRequest.
+  (def validate-surgical-suggestion ((req SurgicalSuggestionRequest))
+    -> (res/Result SurgicalSuggestionRequest str)
+    (let ((st (surgicalsuggestionrequest-step req)))
+      (cond
+        ((or (fx= (len (surgicalsuggestionrequest-suggestion-id req)) 0)
+             (fx= (len (surgicalsuggestionrequest-anchor-uri req)) 0))
+         (res/Err "SurgicalSuggestionRequest requires non-empty suggestion-id and anchor-uri"))
+        ((or (fx< st 1) (fx> st 7))
+         (res/Err "SurgicalSuggestionRequest step must be in 1..7"))
+        ((fx< (surgicalsuggestionrequest-cycles-budget req) 0)
+         (res/Err "SurgicalSuggestionRequest cycles-budget must be >= 0"))
+        (t (res/Ok req)))))
 
   ;; Validates structural invariants of an incoming IntentPacket before reserving Cycles.
   (def validate-intent ((pkt IntentPacket)) -> (res/Result IntentPacket str)
@@ -129,12 +192,15 @@
   (def submit-surgical-suggestion ((orch ComicStudioOrchestrator) (actor-id str) (org-slug str)
                                    (role-code str) (req SurgicalSuggestionRequest))
     -> (res/Result (pair ComicStudioOrchestrator AsyncStageLease) str)
-    (let ((pkt (make-intentpacket (cat "suggest-" (surgicalsuggestionrequest-suggestion-id req))
-                                  (surgicalsuggestionrequest-step req)
-                                  (surgicalsuggestionrequest-anchor-uri req)
-                                  (surgicalsuggestionrequest-note req)
-                                  (surgicalsuggestionrequest-cycles-budget req))))
-      (submit-stage-intent orch actor-id org-slug role-code pkt)))
+    (match (validate-surgical-suggestion req)
+      ((res/Err e0) (res/Err e0))
+      ((res/Ok vr)
+       (let ((pkt (make-intentpacket (cat "suggest-" (surgicalsuggestionrequest-suggestion-id vr))
+                                     (surgicalsuggestionrequest-step vr)
+                                     (surgicalsuggestionrequest-anchor-uri vr)
+                                     (surgicalsuggestionrequest-note vr)
+                                     (surgicalsuggestionrequest-cycles-budget vr))))
+         (submit-stage-intent orch actor-id org-slug role-code pkt)))))
 
   ;; Attaches primary and secondary OptionCandidates onto step 1..7 inside ComicStudioOrchestrator.
   (def seed-orchestrator-stage-pair ((orch ComicStudioOrchestrator) (step i64)

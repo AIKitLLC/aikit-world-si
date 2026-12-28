@@ -3,14 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AIKit Comic Studio — Stateless MCP 2026-07-28 Guide</title>
+  <title>AIKit Comic Studio — Stateless MCP 2026-07-28 Agent Guide</title>
+  <meta name="description" content="Progressive agent guide for AIKit Comic Studio's stateless MCP 2026-07-28 endpoint: 7-step workflow, viewBox 360x220 safe zones, 3-tier LWW sync, Owner Approval Gate, and troubleshooting." />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="alternate" type="text/plain" title="LLMs Index" href="./llms.txt" />
   <link rel="stylesheet" href="./studio.css" />
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="./index.html" style="color:inherit;text-decoration:none;">
-        <div class="brand-mark">CS</div>
+      <a class="brand" href="./index.html" style="text-decoration:none;">
+        <div class="brand-mark" aria-hidden="true">CS</div>
         <div>
           <div class="brand-title">AIKit Comic Studio MCP</div>
           <div class="brand-sub">Stateless Dual-Era 2026-07-28</div>
@@ -20,33 +24,135 @@
         <a class="btn btn-sm" href="./index.html">&larr; Back to Studio</a>
         <a class="btn btn-sm mono" href="./.well-known/mcp/server-card.json">server-card.json</a>
         <a class="btn btn-sm mono" href="./contracts/openapi.yaml">openapi.yaml</a>
+        <a class="btn btn-sm mono" href="./llms.txt">llms.txt</a>
+        <a class="btn btn-sm mono" href="./onboard.md">onboard.md</a>
       </div>
     </div>
   </header>
-  <main class="container">
-    <div class="card" style="margin-bottom:1rem;">
-      <h1 style="margin-top:0;">Connect AI Agents via Stateless MCP <code>2026-07-28</code></h1>
-      <p class="muted">Zero session state (<code>Mcp-Session-Id</code> not required), per-request <code>_meta</code> version negotiation, <code>-32022</code> on unknown declared versions, <code>ttlMs</code>/<code>cacheScope: "public"</code> discovery, and 16 executable Comic Studio + AlienDB-on-R2 tools persisted to Cloudflare R2.</p>
-      <pre class="code-box" id="guide-curl"></pre>
+
+  <main class="container" id="main-content">
+    <section class="card" style="margin-bottom:1rem;">
+      <div class="row-between" style="margin-bottom:0.5rem;">
+        <h1 style="margin:0;font-size:1.45rem;letter-spacing:-0.02em;">Connect AI Agents via Stateless MCP <code>2026-07-28</code></h1>
+        <span class="pill pill-ok mono" id="guide-tool-pill">23 tools &middot; stateless</span>
+      </div>
+      <p class="muted" style="margin-top:0.25rem;">
+        Zero session state (no <code>Mcp-Session-Id</code>), per-request <code>MCP-Protocol-Version</code> negotiation
+        (<code>2026-07-28</code> primary, <code>2025-*</code> fallback, <code>-32022</code> on unknown declared versions,
+        <code>ping</code> removed &rarr; <code>-32601</code>), cacheable <code>server/discover</code>
+        (<code>cacheScope: "public"</code>, <code>ttlMs: 60000</code>), and executable Comic Studio + AlienDB-on-R2 tools.
+      </p>
+      <div class="row-between" style="margin-bottom:0.25rem;">
+        <span class="tiny mono">1. Discover tools &amp; workflow</span>
+        <button class="btn btn-sm" type="button" data-copy-target="guide-curl">Copy</button>
+      </div>
+      <pre class="code-box" id="guide-curl" style="margin-bottom:0.75rem;"></pre>
+      <div class="row-between" style="margin-bottom:0.25rem;">
+        <span class="tiny mono">2. Batch JSON-RPC array (discover + resources + prompts in 1 round-trip)</span>
+        <button class="btn btn-sm" type="button" data-copy-target="guide-batch">Copy</button>
+      </div>
+      <pre class="code-box" id="guide-batch" style="margin-bottom:0.55rem;"></pre>
+      <p class="tiny" style="margin:0;"><strong>Token-lean <code>tools/call</code>:</strong> Pass <code>"compact": true</code> (omits duplicate pretty <code>content[0].text</code> while keeping <code>structuredContent</code>) and optional <code>"fields": ["episode.episodeId", "episode.title"]</code> for post-redaction dot-path projection. When <code>studio.episode.preview_svg</code> emits <code>warnings[]</code> with <code>suggestedFix: {x, y, width}</code>, pass those exact coordinates back to <code>studio.bubble.upsert</code> to clear collisions automatically. Full 7-step copy-paste loop: <a href="./onboard.md">onboard.md §5</a>.</p>
+    </section>
+
+    <div class="grid-2" style="margin-bottom:1rem;">
+      <section class="card">
+        <h3>7-Step Agent Workflow</h3>
+        <ol class="step-list">
+          <li><strong>Step 1 — World &amp; Character Bible:</strong> Use <code>studio.bible.upsert</code> / <code>studio.character.delete</code>. <code>#RRGGBB</code> anchors are strictly validated at write time.</li>
+          <li><strong>Step 2 — Story Arc &amp; Branching:</strong> Use <code>studio.arc.upsert</code> for <code>logline</code>, <code>act1..3</code>, <code>cliffhanger</code>, and <code>tensionCurve</code> (feeds <code>ComicInfo.xml</code> &amp; <code>markdown_script</code>). Switching options preserves sibling <code>A/B/C</code> branches.</li>
+          <li><strong>Step 3 — Scene &amp; Panel Script:</strong> Use <code>studio.panel.upsert</code> or atomic <code>studio.panel.batch_upsert</code> (<code>1..24</code> panels, <code>description &ge; 8</code> chars).</li>
+          <li><strong>Step 4 — Layout:</strong> Use <code>studio.layout.upsert</code> for <code>page</code>, <code>webtoon</code>, <code>widescreen</code>, or <code>diagonal</code> mode, <code>gutterPx</code> (<code>0..64</code>), <code>columns</code>, and safe zones.</li>
+          <li><strong>Step 5 — 4-Layer Artwork:</strong> Update <code>background</code>, <code>character</code>, <code>prop</code>, or <code>fx</code> independently; reuse untouched sibling CAS chunks on R2.</li>
+          <li><strong>Step 6 — Vector Bubbles &amp; L10n:</strong> Use <code>studio.bubble.upsert</code>, <code>studio.bubble.delete</code>, or atomic <code>studio.episode.translate_batch</code> (<code>1..96</code> entries across <code>vi-VN</code>, <code>en-US</code>, <code>ja-JP</code>, <code>ko-KR</code>).</li>
+          <li><strong>Step 7 — Preview, QC &amp; Publish Gate:</strong> Check <code>studio.episode.preview_svg</code> for collisions, run <code>studio.qc.evaluate</code>, then <code>studio.episode.publish</code>.</li>
+        </ol>
+      </section>
+
+      <section class="card">
+        <h3><code>viewBox 360x220</code> Bubble &amp; SFX Safe Zones</h3>
+        <p class="muted" style="margin-top:0;">Every panel renders at fixed <code>viewBox="0 0 360 220"</code> (<code>width="360" height="220"</code>). Word-aware &amp; CJK-aware wrapping caps bubbles at 4 lines.</p>
+        <div class="guide-svg-box" style="margin-bottom:0.75rem;">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" width="360" height="220" role="img" aria-label="Panel 360 by 220 safe zone diagram showing upper dialogue band, character head zone, and bottom-right SFX badge">
+            <rect x="0" y="0" width="360" height="220" fill="#0b151a" />
+            <rect x="10" y="10" width="340" height="64" rx="6" fill="rgba(20,184,166,0.14)" stroke="#14b8a6" stroke-width="1.5" stroke-dasharray="5 4" />
+            <text x="20" y="29" fill="#5eead4" font-size="10" font-weight="700" font-family="monospace">DIALOGUE SAFE BAND (x:6..228, y:10..74)</text>
+            <text x="20" y="45" fill="#93a7b4" font-size="9" font-family="monospace">width: 120..(348 - x) · max 4 lines @ 14.5px</text>
+            <rect x="96" y="80" width="168" height="132" rx="8" fill="rgba(148,163,184,0.08)" stroke="#64748b" stroke-width="1" stroke-dasharray="4 4" />
+            <circle cx="180" cy="112" r="24" fill="#1e293b" stroke="#94a3b8" stroke-width="1.2" />
+            <path d="M132 212 L148 142 L212 142 L228 212 Z" fill="#0f766e" opacity="0.65" />
+            <text x="180" y="182" text-anchor="middle" fill="#cbd5e1" font-size="9" font-weight="700" font-family="monospace">AVOID HEAD/VISOR (y &ge; 76)</text>
+            <rect x="242" y="184" width="106" height="24" rx="6" fill="#0c151a" stroke="#f59e0b" stroke-width="1.6" />
+            <text x="295" y="200" text-anchor="middle" fill="#f59e0b" font-size="9" font-weight="700" font-family="monospace">SFX (242,184)</text>
+          </svg>
+        </div>
+        <div class="callout">
+          <strong>Hard Publish Gate &amp; <code>calc_receipt_v2</code>:</strong>
+          Publish requires <code>ownerApproved: true</code> + valid <code>#RRGGBB</code> anchors +
+          <code>consistencyBps &ge; 8500</code> + <code>weightedOodaBps &ge; 8400</code> (35/25/20/20 weighting).
+          Conserved royalty splits total <code>10000 bps</code> (<code>5000 / 3000 / 2000</code>) with SHA-256 digests.
+        </div>
+      </section>
     </div>
-    <div class="card">
-      <h3>Supported Endpoints</h3>
-      <ul class="muted" style="line-height:1.9;">
-        <li><code>GET /.well-known/mcp/server-card.json</code> — Machine-readable stateless server card</li>
-        <li><code>POST /mcp/v2</code> (alias <code>POST /mcp</code>) — JSON-RPC 2.0 Streamable HTTP entrypoint (supports single &amp; batch arrays)</li>
-        <li><code>GET /v1/studio/episodes</code> &middot; <code>POST /v1/studio/episodes</code> &middot; <code>PUT /v1/studio/episodes/:id</code> (LWW)</li>
-        <li><code>POST /v1/studio/assets</code> — Upload PNG/JPEG/WEBP/SVG layers to Cloudflare R2 CAS</li>
-        <li><code>GET /v1/studio/episodes/:id/export/:format</code> — Export Webtoon HTML, Print HTML, Layered SVG, ComicInfo XML, OTIO 9:16, Markdown Script</li>
-      </ul>
+
+    <div class="grid-2" style="margin-bottom:1rem;">
+      <section class="card">
+        <h3>Supported HTTP &amp; MCP Endpoints</h3>
+        <ul class="step-list" style="list-style:disc;">
+          <li><code>GET /.well-known/mcp/server-card.json</code> — Machine-readable stateless server card</li>
+          <li><code>POST /mcp/v2</code> (alias <code>POST /mcp</code>) — Streamable HTTP JSON-RPC 2.0 (single &amp; batch arrays)</li>
+          <li><code>GET / POST /v1/studio/episodes</code> &middot; <code>GET / PUT / DELETE /v1/studio/episodes/:id</code> (LWW)</li>
+          <li><code>PUT /v1/studio/episodes/:id/arc</code> &middot; <code>PUT .../layout</code> &middot; <code>DELETE .../characters/:characterId</code></li>
+          <li><code>POST /v1/studio/episodes/:id/panels/batch</code> &middot; <code>POST .../translate/batch</code> &middot; <code>DELETE .../bubbles/:locale/:bubbleId</code></li>
+          <li><code>GET /v1/studio/episodes/:id/panels/:panelIndex/preview.svg</code> (<code>?format=svg|json&amp;safeZones=true</code>)</li>
+          <li><code>POST /v1/studio/assets</code> — Upload PNG/JPEG/WEBP/SVG layers to R2 CAS (<code>&le; 4 MiB</code>; SVG sanitized &amp; served sandboxed)</li>
+          <li><code>GET /v1/studio/episodes/:id/export/:format</code> — Webtoon HTML, Print HTML, Layered SVG JSON, ComicInfo XML, OTIO 9:16, Markdown Script</li>
+          <li><code>POST /v1/case-study/generate</code> — Seed <code>cyber-lotus/ep01</code> AlienDB <code>ADBW</code> v3 checkpoint (<code>87</code> rows, <code>8</code> R2 objects)</li>
+          <li><code>GET /v1/aliendb/r2/snapshot</code> &middot; <code>POST /v1/aliendb/r2/lww-sync</code></li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h3>3-Tier LWW Sync &amp; Troubleshooting</h3>
+        <div class="callout callout-warn" style="margin-bottom:0.65rem;">
+          <strong><code>aliendb.r2.snapshot</code> reports missing <code>MANIFEST.json</code>?</strong><br />
+          Studio episodes store JSON state until an AlienDB <code>ADBW</code> v3 checkpoint is initialized.
+          Call <code>POST /v1/case-study/generate</code> to seed <code>aliendb/cyber-lotus/ep01/MANIFEST.json</code>
+          and <code>gen-2/base.adbw</code>, or read the initialized manifest list returned by the tool.
+        </div>
+        <div class="callout" style="margin-bottom:0.65rem;">
+          <strong><code>aliendb.lww.sync</code> missing replicas?</strong><br />
+          3-tier LWW converges <code>in-memory</code>, <code>local-storage</code>, and <code>server-r2</code> using 60-bit HLC
+          (<code>writeMs</code>, <code>hlcCounter</code>, <code>writerTier</code>). Always pass explicit
+          <code>inMemory</code> / <code>localStorage</code> replica objects when calling from headless agents.
+        </div>
+        <ul class="step-list" style="list-style:disc;">
+          <li><strong><code>HTTP 422 CorruptAlienDbCheckpoint</code>:</strong> Castagnoli CRC32C check failed closed on a tampered <code>ADBW</code> file. Repair from a clean replica.</li>
+          <li><strong><code>HTTP 415 / 400 / 413 / 405</code>:</strong> Unsupported MIME (PNG/JPEG/WEBP/SVG only), empty/deeply-nested JSON (<code>MAX_JSON_DEPTH=32</code>), payload <code>&gt; 4 MiB</code> (stream-capped), or wrong HTTP method (returns <code>405</code> + <code>Allow</code>; <code>HEAD</code> supported).</li>
+          <li><strong><code>-32022</code> / <code>-32601</code> on <code>/mcp/v2</code>:</strong> Unknown <code>MCP-Protocol-Version</code> or deprecated <code>ping</code> on <code>2026-07-28</code>.</li>
+        </ul>
+        <p class="tiny" style="margin:0.55rem 0 0;"><strong>6 Guided Prompts (<code>prompts/get</code>):</strong> <code>create-comic-episode</code>, <code>translate-episode-locales</code>, <code>audit-continuity-qc</code>, <code>refine-panel-layout</code>, <code>polish-svg-layout-qc</code>, <code>setup-3tier-lww-sync</code>.</p>
+      </section>
     </div>
+
+    <section class="card">
+      <div class="row-between" style="margin-bottom:0.5rem;">
+        <h3 style="margin:0;">Live Tool Directory</h3>
+        <span class="tiny mono" id="guide-live-status">Fetching from /mcp/v2...</span>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr><th>Tool Name</th><th>Mode</th><th>Description</th></tr>
+          </thead>
+          <tbody id="guide-tools-tbody">
+            <tr><td colspan="3" class="muted">Loading live tool metadata from <code>POST /mcp/v2</code>&hellip;</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
   </main>
-  <script>
-    const origin = location.origin.includes("github.io") ? "https://aikit-world-si.tony-6ab.workers.dev" : location.origin;
-    document.getElementById("guide-curl").textContent =
-`curl -sS -X POST "${origin}/mcp/v2" \\
-  -H "content-type: application/json" \\
-  -H "MCP-Protocol-Version: 2026-07-28" \\
-  -d '{"jsonrpc":"2.0","id":1,"method":"server/discover"}'`;
-  </script>
+
+  <script src="./mcp.js"></script>
 </body>
 </html>

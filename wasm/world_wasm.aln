@@ -43,32 +43,46 @@
     ((res/Err _) -1)
     ((res/Ok v) v)))
 
+;; Validates a basis-point score strictly inside [0, 10000].
+(def- valid-bps-p ((v i64)) -> bool
+  (and (fx>= v 0) (fx<= v 10000)))
+
+;; Validates a binary C-ABI flag strictly in {0, 1}.
+(def- valid-flag-p ((v i64)) -> bool
+  (or (fx= v 0) (fx= v 1)))
+
 ;; Computes the downstream stale bitmask (bits 0..6 for steps 1..7) when upstream step (1..7) switches option.
 (def world-wasm-downstream-stale-mask ((changed-step i64) (ready-mask i64)) -> i64
-  (if (or (fx< changed-step 1) (fx>= changed-step 7))
+  (if (or (fx< changed-step 1) (fx>= changed-step 7) (fx< ready-mask 0))
     0
     (->> changed-step
       (fxshl 1)
       (fx- 128)
-      (fxand ready-mask))))
+      (fxand (fxand ready-mask 127)))))
 
-;; Computes weighted Stage-7 OODA continuity score in basis points (35/25/20/20 weights).
+;; Computes weighted Stage-7 OODA continuity score in basis points (35/25/20/20 weights), or -1 on out-of-range axis.
 (def world-wasm-weighted-ooda-bps ((consistency i64) (spatial i64) (dialogue i64) (layout i64)) -> i64
-  (fx/ (fx+ (fx+ (fx* consistency 35) (fx* spatial 25))
-            (fx+ (fx* dialogue 20) (fx* layout 20)))
-       100))
+  (if (or (not (valid-bps-p consistency)) (not (valid-bps-p spatial))
+          (not (valid-bps-p dialogue)) (not (valid-bps-p layout)))
+    -1
+    (fx/ (fx+ (fx+ (fx* consistency 35) (fx* spatial 25))
+              (fx+ (fx* dialogue 20) (fx* layout 20)))
+         100)))
 
 ;; Evaluates L4 Anti-Farming publish eligibility (1 = eligible, 0 = blocked).
 (def world-wasm-release-eligible ((consistency i64) (spatial i64) (dialogue i64) (layout i64)
                                   (owner-approved i64)) -> i64
   (let ((ooda (world-wasm-weighted-ooda-bps consistency spatial dialogue layout)))
-    (if (and (fx= owner-approved 1) (fx>= consistency 8500) (fx>= ooda 8400))
+    (if (and (fx= owner-approved 1) (fx>= ooda 8400) (fx>= consistency 8500))
       1
       0)))
 
 ;; Evaluates L3 3-Tier compute route (1 = Tier1 MLX/CUDA, 2 = Tier2 TEE, 3 = Tier3 Cloud, -1 = Blocked).
 (def world-wasm-select-compute-tier ((sec-tier i64) (warm-local i64) (tee-pool i64) (cloud-spot i64)) -> i64
   (cond
+    ((or (fx< sec-tier 0) (fx> sec-tier 2)
+         (not (valid-flag-p warm-local)) (not (valid-flag-p tee-pool)) (not (valid-flag-p cloud-spot)))
+     -1)
     ((fx= warm-local 1) 1)
     ((fx= sec-tier 0) -1)
     ((fx= sec-tier 1) (if (fx= tee-pool 1) 2 -1))
@@ -88,37 +102,41 @@
     ((res/Err _) -1)
     ((res/Ok ex) (pvec-len (cs/casestudyexecution-r2-objects ex)))))
 
-;; Writes the canonical Cloudflare R2 key of sealed object obj-idx into out-ptr[0..out-cap).
-(def world-wasm-export-r2-object-key ((obj-idx i64) (out-ptr int) (out-cap i64)) -> i64 !ffi
+;; Shared exporter writing either the R2 key or exact binary/UTF-8 body of sealed object obj-idx.
+(def- write-r2-entry-field ((obj-idx i64) (want-body bool) (out-ptr int) (out-cap i64)) -> i64 !ffi
   (match (cs/run-cyber-lotus-case-study)
     ((res/Err _) -1)
     ((res/Ok ex)
      (let ((objs (cs/casestudyexecution-r2-objects ex)))
        (if (or (fx< obj-idx 0) (fx>= obj-idx (pvec-len objs)))
          -1
-         (write-bytes-fit out-ptr out-cap (r2db/r2objectentry-r2-key (pvec-ref objs obj-idx))))))))
+         (let ((entry (pvec-ref objs obj-idx)))
+           (write-bytes-fit out-ptr out-cap
+                            (if want-body
+                              (r2db/r2objectentry-body-bytes entry)
+                              (r2db/r2objectentry-r2-key entry)))))))))
+
+;; Writes the canonical Cloudflare R2 key of sealed object obj-idx into out-ptr[0..out-cap).
+(def world-wasm-export-r2-object-key ((obj-idx i64) (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (write-r2-entry-field obj-idx nil out-ptr out-cap))
 
 ;; Writes the exact raw binary/UTF-8 body (ADBW checkpoint, WAL frames, MANIFEST, or SVG CAS) of R2 object obj-idx.
 (def world-wasm-export-r2-object-bytes ((obj-idx i64) (out-ptr int) (out-cap i64)) -> i64 !ffi
-  (match (cs/run-cyber-lotus-case-study)
-    ((res/Err _) -1)
-    ((res/Ok ex)
-     (let ((objs (cs/casestudyexecution-r2-objects ex)))
-       (if (or (fx< obj-idx 0) (fx>= obj-idx (pvec-len objs)))
-         -1
-         (write-bytes-fit out-ptr out-cap (r2db/r2objectentry-body-bytes (pvec-ref objs obj-idx))))))))
+  (write-r2-entry-field obj-idx t out-ptr out-cap))
 
 ;; Cold-start verifier: replays raw R2 ADBW bytes at generation (>= 1) and returns total recovered rows (87) or -1.
 (def world-wasm-verify-r2-adbw ((generation i64) (in-ptr int) (in-len i64)) -> i64 !ffi
-  (let ((raw (read-bytes-bounded in-ptr in-len 16777216)))
-    (if (null raw)
-      -1
-      (match (r2db/build-empty-comic-template "aliendb-cyber-lotus-ep01")
-        ((res/Err _) -1)
-        ((res/Ok tmpl)
-         (match (wal/wasm-wal-replay tmpl (r2db/comic-aliendb-schema-id) generation raw)
-           ((res/Err _) -1)
-           ((res/Ok tup) (sum-8-tables (at tup 0) 1 0))))))))
+  (if (or (fx< generation 1) (fx< in-len 36))
+    -1
+    (let ((raw (read-bytes-bounded in-ptr in-len 16777216)))
+      (if (null raw)
+        -1
+        (match (r2db/build-empty-comic-template "aliendb-cyber-lotus-ep01")
+          ((res/Err _) -1)
+          ((res/Ok tmpl)
+           (match (wal/wasm-wal-replay tmpl (r2db/comic-aliendb-schema-id) generation raw)
+             ((res/Err _) -1)
+             ((res/Ok tup) (sum-8-tables (at tup 0) 1 0)))))))))
 
 ;; Resolves 3 parallel replicas (In-Memory=1, LocalStorage=2, ServerR2=3) packed in in-ptr[0..in-len) (56B header +
 ;; 3 ADBW blobs), writes winning LWW JSON to out-json-ptr and winning ADBW v3 bytes to out-adbw-ptr; returns json_len.
@@ -142,6 +160,8 @@
              (end-loc (fx+ end-mem loc-len))
              (end-r2 (fx+ end-loc r2-len)))
         (if (or (fx< now-ms 0) (fx< mem-ms 0) (fx< loc-ms 0) (fx< r2-ms 0)
+                (fx< mem-len 0) (fx< loc-len 0) (fx< r2-len 0)
+                (fx< out-json-cap 0) (fx< out-adbw-cap 0)
                 (not (fx= end-r2 (len pkt))))
           -1
           (let ((mem-env (lww/make-replicaenvelope 1 mem-ms mem-cnt (sub pkt 56 end-mem)))
@@ -173,7 +193,9 @@
              (adbw-len (bytes-u32-at pkt 24))
              (end-opt (fx+ 28 opt-len))
              (end-adbw (fx+ end-opt adbw-len)))
-        (if (or (fx< base-ms 0) (fx< now-ms 0) (not (fx= end-adbw (len pkt))))
+        (if (or (fx< base-ms 0) (fx< now-ms 0) (fx< opt-len 0) (fx< adbw-len 0)
+                (fx< out-json-cap 0) (fx< out-adbw-cap 0)
+                (not (fx= end-adbw (len pkt))))
           -1
           (let ((opt-id (sub pkt 28 end-opt))
                 (base-env (lww/make-replicaenvelope writer-tier-id base-ms base-cnt (sub pkt end-opt end-adbw))))

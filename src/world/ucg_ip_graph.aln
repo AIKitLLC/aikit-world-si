@@ -13,8 +13,8 @@
           caschunkref-offset caschunkref-length caschunkref-digest-hex
           FastCdcManifest make-fastcdcmanifest
           fastcdcmanifest-target-uri fastcdcmanifest-media-mime fastcdcmanifest-chunks
-          valid-domain-slug-p valid-hex-color-p
-          parse-ucg-uri canonical-ucg-string
+          valid-domain-slug-p valid-hex-color-p valid-ucg-segment-p
+          parse-ucg-uri canonical-ucg-string same-ucg-anchor-p
           build-character-bible build-cas-chunk build-fastcdc-manifest manifest-total-bytes)
 
   (import result :as res)
@@ -67,6 +67,29 @@
       ((fx= (byte s idx) target) idx)
       (t (find-byte-loop s target (fx+ idx 1) n))))
 
+  ;; Checks whether an ASCII byte is safe inside a UCG path segment or anchor ([A-Za-z0-9._:-]).
+  (def- safe-seg-byte-p ((b i64)) -> bool
+    (or (and (fx>= b 48) (fx<= b 57))
+        (and (fx>= b 65) (fx<= b 90))
+        (and (fx>= b 97) (fx<= b 122))
+        (fx= b 45)
+        (fx= b 46)
+        (fx= b 58)
+        (fx= b 95)))
+
+  ;; Tail-recursively verifies every byte is safe and rejects ".." path-traversal pairs.
+  (def- safe-segment-loop ((s str) (idx i64) (n i64)) -> bool
+    (cond
+      ((fx>= idx n) t)
+      ((not (safe-seg-byte-p (byte s idx))) nil)
+      ((and (fx= (byte s idx) 46) (fx< (fx+ idx 1) n) (fx= (byte s (fx+ idx 1)) 46)) nil)
+      (t (safe-segment-loop s (fx+ idx 1) n))))
+
+  ;; Validates a non-empty UCG project, node, anchor, or identifier segment against traversal and injection.
+  (def valid-ucg-segment-p ((s str)) -> bool
+    (let ((n (len s)))
+      (and (fx> n 0) (fx<= n 128) (not (equal s ".")) (safe-segment-loop s 0 n))))
+
   ;; Validates a #RRGGBB color swatch for Stage-1 Character Bible consistency.
   (def valid-hex-color-p ((raw str)) -> bool
     (and (fx= (len raw) 7)
@@ -105,13 +128,19 @@
                   (let* ((domain (sub rem1 0 s2))
                          (node (sub rem1 (fx+ s2 1) (len rem1))))
                     (cond
-                      ((fx= (len node) 0) (res/Err "URI node segment must be non-empty"))
+                      ((not (valid-ucg-segment-p project)) (res/Err "Invalid UCG URI segment"))
+                      ((not (valid-ucg-segment-p node)) (res/Err "Invalid UCG URI segment"))
+                      ((not (valid-ucg-segment-p anchor-part)) (res/Err "Invalid UCG URI segment"))
                       ((not (valid-domain-slug-p domain)) (res/Err "Unsupported UCG content domain"))
                       (t (res/Ok (make-ucguri project domain node anchor-part)))))))))))))
 
   ;; Formats a validated UcgUri back into its canonical ucg:// string representation.
   (def canonical-ucg-string ((u UcgUri)) -> str
     (cat "ucg://" (ucguri-project u) "/" (ucguri-domain u) "/" (ucguri-node u) "#" (ucguri-anchor u)))
+
+  ;; Returns t iff two UcgUri values resolve to the exact same canonical anchor.
+  (def same-ucg-anchor-p ((a UcgUri) (b UcgUri)) -> bool
+    (equal (canonical-ucg-string a) (canonical-ucg-string b)))
 
   ;; Constructs a validated model-agnostic CharacterBibleEntry for Stage 1.
   (def build-character-bible ((raw-uri str) (char-id str) (name str)
@@ -121,16 +150,18 @@
       ((res/Err e) (res/Err e))
       ((res/Ok u)
        (cond
-         ((or (fx= (len char-id) 0) (fx= (len name) 0) (fx= (len voice) 0))
-          (res/Err "Character Bible fields must be non-empty"))
+         ((or (not (valid-ucg-segment-p char-id)) (fx= (len name) 0) (fx= (len outfit) 0) (fx= (len voice) 0))
+          (res/Err "Character Bible fields must be valid and non-empty"))
          ((not (valid-hex-color-p hex-color))
           (res/Err "Character palette primary color must be #RRGGBB"))
          (t (res/Ok (make-characterbibleentry u char-id name hex-color outfit voice)))))))
 
-  ;; Constructs a checked FastCDC chunk reference enforcing positive byte length.
+  ;; Constructs a checked FastCDC chunk reference enforcing bounded non-overflowing byte ranges and safe digest.
   (def build-cas-chunk ((offset i64) (length i64) (digest str)) -> (res/Result CasChunkRef str)
-    (if (or (fx< offset 0) (fx<= length 0) (fx= (len digest) 0))
-      (res/Err "Invalid FastCDC chunk bounds or empty digest")
+    (if (or (fx< offset 0) (fx> offset 1099511627776)
+            (fx<= length 0) (fx> length 1073741824)
+            (not (valid-ucg-segment-p digest)))
+      (res/Err "Invalid FastCDC chunk bounds or unsafe digest")
       (res/Ok (make-caschunkref offset length digest))))
 
   ;; Constructs a checked Git-Everywhere FastCDC manifest with at least one chunk.

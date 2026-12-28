@@ -16,16 +16,23 @@
     { name: "studio.episode.create", readOnly: false, description: "Create a new blank comic episode or clone Cyber-Lotus starter.", sample: { title: "Neon Rain Ep.01", seriesSlug: "neon-rain", genre: "Sci-Fi", locale: "vi-VN", panelCount: 4 } },
     { name: "studio.episode.get", readOnly: true, description: "Fetch complete episode state, layers, bubbles, and LWW clock.", sample: { episodeId: "cyber-lotus-ep01" } },
     { name: "studio.episode.delete", readOnly: false, description: "Delete an episode from R2 (requires confirm: true).", sample: { episodeId: "temp-ep", confirm: true } },
-    { name: "studio.bible.upsert", readOnly: false, description: "Update Step-1 World setting and Character Bible anchors.", sample: { episodeId: "cyber-lotus-ep01", world: { lighting: "Storm amber rim light" } } },
+    { name: "studio.bible.upsert", readOnly: false, description: "Update Step-1 World setting and Character Bible anchors (#RRGGBB).", sample: { episodeId: "cyber-lotus-ep01", world: { lighting: "Storm amber rim light" } } },
+    { name: "studio.character.delete", readOnly: false, description: "Remove one character by explicit characterId.", sample: { episodeId: "cyber-lotus-ep01", characterId: "char-extra" } },
+    { name: "studio.arc.upsert", readOnly: false, description: "Update Step-2 story arc, logline, and tensionCurve (0..100).", sample: { episodeId: "cyber-lotus-ep01", logline: "A dormant orbital relay broadcasts Linh's passkey at 02:14 AM.", tensionCurve: [35, 52, 68, 84, 91, 97] } },
+    { name: "studio.layout.upsert", readOnly: false, description: "Update Step-4 layout config (mode, gutterPx, columns, widths, safe zones).", sample: { episodeId: "cyber-lotus-ep01", mode: "webtoon", gutterPx: 16, showSafeZones: true } },
     { name: "studio.stage.option.upsert", readOnly: false, description: "Add/update A/B/C branch option on Step 1..7 non-destructively.", sample: { episodeId: "cyber-lotus-ep01", step: 2, optionId: "arc-opt-d", label: "Option D", summary: "Time-loop twist" } },
     { name: "studio.stage.option.select", readOnly: false, description: "O(1) branch switch with Pure-Alien WASM stale bitmask propagation.", sample: { episodeId: "cyber-lotus-ep01", step: 2, optionId: "arc-opt-b" } },
     { name: "studio.stage.reconcile", readOnly: false, description: "Resolve upstream_changed stage (keep_current / selective_resync).", sample: { episodeId: "cyber-lotus-ep01", step: 3, action: "keep_current" } },
     { name: "studio.panel.upsert", readOnly: false, description: "Create or surgically update one panel or single SVG/image layer.", sample: { episodeId: "cyber-lotus-ep01", panelIndex: 4, layers: { character: { pose: "action" } } } },
+    { name: "studio.panel.batch_upsert", readOnly: false, description: "Atomically create or update 1..24 panels in one round-trip.", sample: { episodeId: "cyber-lotus-ep01", panels: [{ panelIndex: 1, lens: "24mm" }, { panelIndex: 2, lens: "35mm" }] } },
     { name: "studio.bubble.upsert", readOnly: false, description: "Upsert vector speech bubble & SFX in vi-VN/en-US/ja-JP/ko-KR.", sample: { episodeId: "cyber-lotus-ep01", panelIndex: 1, locale: "en-US", speaker: "LINH", style: "caption", text: "Sector 9 live uplink.", sfx: "SHHH" } },
+    { name: "studio.bubble.delete", readOnly: false, description: "Remove one bubble by explicit (panelIndex, locale, bubbleId).", sample: { episodeId: "cyber-lotus-ep01", panelIndex: 1, locale: "en-US", bubbleId: "p1-b1-en-US" } },
+    { name: "studio.episode.translate_batch", readOnly: false, description: "Atomically upsert 1..96 speech bubbles across panels and locales.", sample: { episodeId: "cyber-lotus-ep01", entries: [{ panelIndex: 1, locale: "en-US", speaker: "NARRATOR", style: "caption", text: "Sector 9 — 02:14 AM." }] } },
+    { name: "studio.episode.preview_svg", readOnly: true, description: "Render XSS-safe 360x220 SVG preview with collision warnings.", sample: { episodeId: "cyber-lotus-ep01", panelIndex: 1, locale: "vi-VN", showSafeZones: true } },
     { name: "studio.qc.evaluate", readOnly: true, description: "Compute 4-axis OODA Continuity QC via Pure-Alien WASM.", sample: { episodeId: "cyber-lotus-ep01" } },
     { name: "studio.episode.export", readOnly: true, description: "Export Webtoon HTML, Print HTML, Layered SVG, ComicInfo, OTIO, MD.", sample: { episodeId: "cyber-lotus-ep01", format: "comicinfo_xml", locale: "vi-VN" } },
     { name: "studio.episode.publish", readOnly: false, description: "Publish verified release behind L0 Owner + L4 OODA WASM gates.", sample: { episodeId: "cyber-lotus-ep01", ownerApproved: true, note: "Verified by agent" } },
-    { name: "comic.search", readOnly: true, description: "Search characters, panel descriptions, bubbles, and SFX.", sample: { query: "Relay-09" } },
+    { name: "comic.search", readOnly: true, description: "Search arc loglines, characters, panels, bubbles, and SFX.", sample: { query: "Relay-09" } },
     { name: "aliendb.r2.snapshot", readOnly: true, description: "Verify AlienDB ADBW v3 binary checkpoints & CRC32C on R2.", sample: { series: "cyber-lotus", episode: "ep01" } },
     { name: "aliendb.lww.sync", readOnly: false, description: "Run 3-tier HLC LWW convergence (RAM + LocalStorage + R2).", sample: { seriesSlug: "cyber-lotus", episodeId: "ep01" } }
   ];
@@ -255,7 +262,10 @@
   function switchView(viewName) {
     state.view = viewName;
     document.querySelectorAll(".nav-tab").forEach((b) => {
-      b.classList.toggle("active", b.dataset.view === viewName);
+      const isAct = b.dataset.view === viewName;
+      b.classList.toggle("active", isAct);
+      if (isAct) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
     });
     ["library", "wizard", "mcp"].forEach((v) => {
       const sec = $(`view-${v}`);
@@ -381,7 +391,8 @@
   function renderWizard() {
     const ep = getActiveEpisode();
     if (!ep) {
-      $("wiz-body").innerHTML = `<div class="card"><h3>No episode selected</h3><p class="muted">Return to Library to create or open an episode.</p></div>`;
+      $("wiz-body").innerHTML = `<div class="card"><h3>No episode selected</h3><p class="muted">Return to Library to create or open an episode.</p><button class="btn btn-primary btn-sm" id="wiz-empty-back" type="button">&larr; Go to Library</button></div>`;
+      $("wiz-empty-back")?.addEventListener("click", () => switchView("library"));
       return;
     }
     ep.stages = Array.isArray(ep.stages) && ep.stages.length === 7 ? ep.stages : L.createBlankEpisode().stages;
@@ -519,7 +530,7 @@
           </div>
           <div class="field"><label class="field-label">IP Security Tier</label>
             <select id="s1-sec">
-              ${["org_private", "tee_attested", "public_spot"].map((t) => `<option value="${t}" ${ep.securityTier === t ? "selected" : ""}>${t}</option>`).join("")}
+              ${L.SECURITY_TIERS.map((t) => `<option value="${t}" ${ep.securityTier === t ? "selected" : ""}>${t}</option>`).join("")}
             </select>
           </div>
         </div>
@@ -556,14 +567,14 @@
         <div class="char-header-row">
           <input type="text" data-cf="name" value="${esc(c.name)}" placeholder="Name" style="font-weight:700;" />
           <input type="text" data-cf="role" value="${esc(c.role || "")}" placeholder="Role" />
-          <button class="btn btn-sm btn-danger" type="button" data-cdel="${idx}" style="flex:0 0 auto;">&times;</button>
+          <button class="btn btn-sm btn-danger" type="button" data-cdel="${idx}" aria-label="Delete character ${esc(c.name)}" style="flex:0 0 auto;">&times;</button>
         </div>
         <div class="grid-2" style="gap:0.45rem;margin-bottom:0.4rem;">
           <label class="tiny color-chip-field"><span>Primary</span><input type="color" data-cf="primaryHex" value="${L.safeHex(c.primaryHex, "#0f766e")}" /><code class="hex-readout">${L.safeHex(c.primaryHex, "#0f766e").toUpperCase()}</code></label>
           <label class="tiny color-chip-field"><span>Secondary</span><input type="color" data-cf="secondaryHex" value="${L.safeHex(c.secondaryHex, "#ccfbf1")}" /><code class="hex-readout">${L.safeHex(c.secondaryHex, "#ccfbf1").toUpperCase()}</code></label>
         </div>
-        <input type="text" data-cf="outfit" value="${esc(c.outfit || "")}" placeholder="Signature outfit" style="margin-bottom:0.35rem;" />
-        <input type="text" data-cf="voiceAnchor" value="${esc(c.voiceAnchor || "")}" placeholder="Voice / tone anchor" style="margin-bottom:0.35rem;" />
+        <textarea data-cf="outfit" placeholder="Signature outfit" style="min-height:44px;margin-bottom:0.35rem;">${esc(c.outfit || "")}</textarea>
+        <textarea data-cf="voiceAnchor" placeholder="Voice / tone anchor" style="min-height:44px;margin-bottom:0.35rem;">${esc(c.voiceAnchor || "")}</textarea>
         <textarea data-cf="lore" placeholder="Character backstory..." style="min-height:68px;">${esc(c.lore || "")}</textarea>
       </div>
     </div>`).join("");
@@ -633,12 +644,16 @@
 
     root.innerHTML = `<div class="wizard-split">
       <div class="card">
-        <h3>Step 2 — Story Arc &amp; Episode Outline</h3>
-        <div class="field"><label class="field-label">Logline</label><textarea id="s2-logline">${esc(ep.arc.logline || "")}</textarea></div>
-        <div class="field"><label class="field-label">Act 1 — Setup &amp; Hook</label><textarea id="s2-act1">${esc(ep.arc.act1 || "")}</textarea></div>
-        <div class="field"><label class="field-label">Act 2 — Escalation &amp; Twist</label><textarea id="s2-act2">${esc(ep.arc.act2 || "")}</textarea></div>
-        <div class="field"><label class="field-label">Act 3 — Climax &amp; Payoff</label><textarea id="s2-act3">${esc(ep.arc.act3 || "")}</textarea></div>
-        <div class="field"><label class="field-label">Cliffhanger / Next Episode Hook</label><input type="text" id="s2-cliff" value="${esc(ep.arc.cliffhanger || "")}" /></div>
+        <div class="row-between" style="margin-bottom:0.35rem;">
+          <h3 style="margin:0;">Step 2 — Story Arc &amp; Episode Outline</h3>
+          <button class="btn btn-sm" id="s2-save-arc" type="button">Save Arc</button>
+        </div>
+        <p class="tiny" style="margin:0 0 0.65rem;">Syncs via <code>PUT /v1/studio/episodes/:id/arc</code>; <code>logline</code> feeds <code>ComicInfo.xml</code> &amp; <code>markdown_script</code>.</p>
+        <div class="field"><label class="field-label" for="s2-logline">Logline</label><textarea id="s2-logline">${esc(ep.arc.logline || "")}</textarea></div>
+        <div class="field"><label class="field-label" for="s2-act1">Act 1 — Setup &amp; Hook</label><textarea id="s2-act1">${esc(ep.arc.act1 || "")}</textarea></div>
+        <div class="field"><label class="field-label" for="s2-act2">Act 2 — Escalation &amp; Twist</label><textarea id="s2-act2">${esc(ep.arc.act2 || "")}</textarea></div>
+        <div class="field"><label class="field-label" for="s2-act3">Act 3 — Climax &amp; Payoff</label><textarea id="s2-act3">${esc(ep.arc.act3 || "")}</textarea></div>
+        <div class="field"><label class="field-label" for="s2-cliff">Cliffhanger / Next Episode Hook</label><input type="text" id="s2-cliff" value="${esc(ep.arc.cliffhanger || "")}" /></div>
       </div>
       <div class="card sticky-preview">
         <h3>Pacing &amp; Tension Curve</h3>
@@ -654,6 +669,23 @@
       $(`s2-${k}`)?.addEventListener("input", (e) => { ep.arc[k] = e.target.value; markDirtyAndSave(ep); });
     });
     $("s2-cliff")?.addEventListener("input", (e) => { ep.arc.cliffhanger = e.target.value; markDirtyAndSave(ep); });
+    $("s2-save-arc")?.addEventListener("click", async () => {
+      if (!state.workerUrl) return markDirtyAndSave(ep, true);
+      try {
+        const res = await fetch(`${state.workerUrl}/v1/studio/episodes/${encodeURIComponent(ep.episodeId)}/arc`, {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(ep.arc)
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (data.lww) ep.lww = data.lww;
+        persistLocalStorageTier();
+        showToast("Arc saved via PUT /arc.");
+      } catch (err) {
+        showToast(`Arc sync failed: ${err.message}`, true);
+      }
+    });
     root.querySelectorAll("input[data-tidx]").forEach((rng) => {
       rng.addEventListener("input", (e) => {
         const i = Number(rng.dataset.tidx);
@@ -689,8 +721,8 @@
           <input type="text" data-pf="title" value="${esc(p.title)}" style="font-weight:700;min-width:0;flex:1;" />
         </div>
         <div class="row">
-          <button class="btn btn-sm" type="button" data-pact="up" data-i="${idx}" ${idx === 0 ? "disabled" : ""}>&uarr;</button>
-          <button class="btn btn-sm" type="button" data-pact="down" data-i="${idx}" ${idx === ep.panels.length - 1 ? "disabled" : ""}>&darr;</button>
+          <button class="btn btn-sm" type="button" data-pact="up" data-i="${idx}" aria-label="Move panel ${p.panelIndex} up" ${idx === 0 ? "disabled" : ""}>&uarr;</button>
+          <button class="btn btn-sm" type="button" data-pact="down" data-i="${idx}" aria-label="Move panel ${p.panelIndex} down" ${idx === ep.panels.length - 1 ? "disabled" : ""}>&darr;</button>
           <button class="btn btn-sm" type="button" data-pact="dup" data-i="${idx}">Dup</button>
           <button class="btn btn-sm btn-danger" type="button" data-pact="del" data-i="${idx}">Del</button>
         </div>
@@ -750,23 +782,31 @@
 
   // Step 4: Layout Wireframe
   function renderStep4Layout(root, ep) {
-    ep.layout = ep.layout || { mode: "page", gutterPx: 14, showSafeZones: false };
+    ep.layout = ep.layout || { mode: "page", gutterPx: 14, columns: 2, pageWidth: 1200, webtoonWidth: 800, showSafeZones: false };
     const modes = [
       ["page", "Manga Z-Page (2-col)", "Print & tablet double-column reading flow."],
       ["webtoon", "Webtoon Vertical Scroll", "9:16 mobile vertical gutter cadence."],
       ["widescreen", "Widescreen 2.39:1 Stack", "Cinematic establishing-frame cadence."],
       ["diagonal", "Dynamic Grid", "Adaptive responsive masonry grid."]
     ];
-    const renderWire = () => `<div class="reader-grid mode-${esc(ep.layout.mode)}" style="gap:${Number(ep.layout.gutterPx || 14)}px;">
+    const renderWire = () => {
+      const cols = Math.max(1, Math.min(4, Number(ep.layout.columns || 2)));
+      const colStyle = ep.layout.mode === "page" ? `grid-template-columns:repeat(${cols},minmax(0,1fr));` : "";
+      return `<div class="reader-grid mode-${esc(ep.layout.mode)}" style="${colStyle}gap:${Number(ep.layout.gutterPx ?? 14)}px;">
       ${ep.panels.map((p) => `<div class="card-subtle" style="min-height:92px;display:flex;flex-direction:column;justify-content:space-between;${ep.layout.showSafeZones ? "outline:1px dashed var(--amber);" : ""}">
         <span class="pill pill-accent mono" style="width:fit-content;">P${p.panelIndex} &middot; ${esc(p.lens)}</span>
         <span class="tiny">${esc(p.title)}</span>
       </div>`).join("")}
     </div>`;
+    };
 
     root.innerHTML = `<div class="wizard-split">
       <div class="card">
-        <h3>Step 4 — Storyboard &amp; Page/Webtoon Layout</h3>
+        <div class="row-between" style="margin-bottom:0.35rem;">
+          <h3 style="margin:0;">Step 4 — Storyboard &amp; Page/Webtoon Layout</h3>
+          <button class="btn btn-sm" id="s4-save-layout" type="button">Save Layout</button>
+        </div>
+        <p class="tiny" style="margin:0 0 0.65rem;">Syncs via <code>PUT /v1/studio/episodes/:id/layout</code>.</p>
         <div class="grid-2" style="gap:0.65rem;margin-bottom:0.85rem;">
           ${modes.map(([id, title, desc]) => `<button type="button" class="layout-choice ${ep.layout.mode === id ? "active" : ""}" data-lmode="${id}">
             <div style="font-weight:700;font-size:0.88rem;">${esc(title)}</div>
@@ -774,8 +814,13 @@
           </button>`).join("")}
         </div>
         <div class="field">
-          <label class="field-label">Gutter Spacing: <strong id="s4-gutter-val">${Number(ep.layout.gutterPx || 14)}px</strong></label>
-          <input type="range" id="s4-gutter" min="4" max="36" value="${Number(ep.layout.gutterPx || 14)}" />
+          <label class="field-label" for="s4-gutter">Gutter Spacing: <strong id="s4-gutter-val">${Number(ep.layout.gutterPx ?? 14)}px</strong></label>
+          <input type="range" id="s4-gutter" min="0" max="64" value="${Number(ep.layout.gutterPx ?? 14)}" />
+        </div>
+        <div class="grid-3" style="gap:0.55rem;margin-bottom:0.75rem;">
+          <div class="field" style="margin-bottom:0;"><label class="field-label" for="s4-cols">Columns (1..4)</label><input type="number" id="s4-cols" min="1" max="4" value="${Number(ep.layout.columns ?? 2)}" /></div>
+          <div class="field" style="margin-bottom:0;"><label class="field-label" for="s4-pagew">Page Width (px)</label><input type="number" id="s4-pagew" min="320" max="2400" value="${Number(ep.layout.pageWidth ?? 1200)}" /></div>
+          <div class="field" style="margin-bottom:0;"><label class="field-label" for="s4-webw">Webtoon Width (px)</label><input type="number" id="s4-webw" min="320" max="1600" value="${Number(ep.layout.webtoonWidth ?? 800)}" /></div>
         </div>
         <label class="row" style="cursor:pointer;">
           <input type="checkbox" id="s4-safe" ${ep.layout.showSafeZones ? "checked" : ""} />
@@ -801,10 +846,40 @@
       $("s4-wire").innerHTML = renderWire();
       markDirtyAndSave(ep);
     });
+    $("s4-cols")?.addEventListener("input", (e) => {
+      ep.layout.columns = Math.max(1, Math.min(4, Math.trunc(Number(e.target.value) || 2)));
+      $("s4-wire").innerHTML = renderWire();
+      markDirtyAndSave(ep);
+    });
+    $("s4-pagew")?.addEventListener("input", (e) => {
+      ep.layout.pageWidth = Math.max(320, Math.min(2400, Math.trunc(Number(e.target.value) || 1200)));
+      markDirtyAndSave(ep);
+    });
+    $("s4-webw")?.addEventListener("input", (e) => {
+      ep.layout.webtoonWidth = Math.max(320, Math.min(1600, Math.trunc(Number(e.target.value) || 800)));
+      markDirtyAndSave(ep);
+    });
     $("s4-safe")?.addEventListener("change", (e) => {
       ep.layout.showSafeZones = e.target.checked;
       $("s4-wire").innerHTML = renderWire();
       markDirtyAndSave(ep);
+    });
+    $("s4-save-layout")?.addEventListener("click", async () => {
+      if (!state.workerUrl) return markDirtyAndSave(ep, true);
+      try {
+        const res = await fetch(`${state.workerUrl}/v1/studio/episodes/${encodeURIComponent(ep.episodeId)}/layout`, {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(ep.layout)
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (data.lww) ep.lww = data.lww;
+        persistLocalStorageTier();
+        showToast("Layout saved via PUT /layout.");
+      } catch (err) {
+        showToast(`Layout sync failed: ${err.message}`, true);
+      }
     });
   }
 
@@ -848,16 +923,16 @@
                   ${(ep.characters || []).map((c) => `<option value="${esc(c.characterId)}" ${ly.characterId === c.characterId ? "selected" : ""}>${esc(c.name)}</option>`).join("")}
                 </select></label>
                 <label class="tiny">Pose <select data-lk="${key}" data-lf="pose">
-                  ${["standing", "duo", "closeup-visor", "action"].map((ps) => `<option value="${ps}" ${ly.pose === ps ? "selected" : ""}>${ps}</option>`).join("")}
+                  ${L.POSE_TYPES.map((ps) => `<option value="${ps}" ${ly.pose === ps ? "selected" : ""}>${ps}</option>`).join("")}
                 </select></label>
               </div>`;
             } else if (key === "prop") {
               extra = `<label class="tiny" style="display:block;margin-top:0.35rem;">Prop <select data-lk="${key}" data-lf="propType">
-                ${["none", "rail", "console", "oscilloscope"].map((pr) => `<option value="${pr}" ${ly.propType === pr ? "selected" : ""}>${pr}</option>`).join("")}
+                ${L.PROP_TYPES.map((pr) => `<option value="${pr}" ${ly.propType === pr ? "selected" : ""}>${pr}</option>`).join("")}
               </select></label>`;
             } else if (key === "fx") {
               extra = `<label class="tiny" style="display:block;margin-top:0.35rem;">FX <select data-lk="${key}" data-lf="fxType">
-                ${["none", "rain", "beacon", "glow", "burst"].map((fx) => `<option value="${fx}" ${ly.fxType === fx ? "selected" : ""}>${fx}</option>`).join("")}
+                ${L.FX_TYPES.map((fx) => `<option value="${fx}" ${ly.fxType === fx ? "selected" : ""}>${fx}</option>`).join("")}
               </select></label>`;
             }
             return `<div class="layer-row">
@@ -878,18 +953,87 @@
           }).join("")}
         </div>
         <div class="sticky-preview">
-          <div class="tiny mono" style="margin-bottom:0.35rem;">Live Composite Preview — Panel ${p.panelIndex}</div>
+          <div class="row-between" style="margin-bottom:0.35rem;">
+            <span class="tiny mono">Live Composite Preview — Panel ${p.panelIndex}</span>
+            <div class="row">
+              <label class="tiny row" style="cursor:pointer;gap:0.25rem;"><input type="checkbox" id="s5-safe-zones" ${ep.layout?.showSafeZones ? "checked" : ""} /> Safe Zones</label>
+              <button type="button" class="btn btn-sm" id="s5-server-preview">preview.svg Check</button>
+            </div>
+          </div>
           <div id="s5-preview" style="border:1px solid var(--border-strong);border-radius:10px;overflow:hidden;background:#081014;">
             ${L.renderPanelSvg(ep, p, ep.activeLocale || ep.defaultLocale, { showSafeZones: ep.layout?.showSafeZones })}
           </div>
+          <div id="s5-collision-report" class="card-subtle tiny mono" role="status" aria-live="polite" style="margin-top:0.55rem;"></div>
           <p class="tiny" style="margin-top:0.5rem;">Uploading artwork sends bytes to Cloudflare R2 CAS (<code>POST /v1/studio/assets</code>) when connected, or embeds a safe inline data URL offline.</p>
         </div>
       </div>
     </div>`;
 
-    const refresh = () => {
-      $("s5-preview").innerHTML = L.renderPanelSvg(ep, p, ep.activeLocale || ep.defaultLocale, { showSafeZones: ep.layout?.showSafeZones });
+    const paintCollision = (rep, sourceLabel) => {
+      const box = $("s5-collision-report");
+      if (!box) return;
+      if (rep.ok) {
+        box.innerHTML = `<span class="pill pill-ok">0 collisions</span> <span style="margin-left:0.35rem;">${esc(sourceLabel)} &middot; ${rep.bubbles.length} bubble(s), ${rep.headZones.length} head zone(s)</span>`;
+      } else {
+        const items = rep.warnings.map((w, idx) => {
+          if (typeof w === "string") return `<li>${esc(w)}</li>`;
+          const msg = w.message || w.code || "Collision warning";
+          const fix = w.suggestedFix;
+          const fixBtn = fix && w.bubbleId
+            ? ` <button type="button" class="btn btn-sm" style="margin-left:0.35rem;" data-apply-fix="${idx}" aria-label="Apply suggested fix for ${esc(w.bubbleId)}">Apply Suggested Fix (${Math.round(fix.x)},${Math.round(fix.y)},${Math.round(fix.width)})</button>`
+            : "";
+          return `<li>${esc(msg)}${fixBtn}</li>`;
+        }).join("");
+        box.innerHTML = `<span class="pill pill-warn">${rep.warningCount} warning(s)</span> <span style="margin-left:0.35rem;">${esc(sourceLabel)}</span><ul style="margin:0.35rem 0 0 1.1rem;color:var(--amber);line-height:1.9;">${items}</ul>`;
+        box.querySelectorAll("[data-apply-fix]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const w = rep.warnings[Number(btn.dataset.applyFix)];
+            const fix = w?.suggestedFix;
+            const loc = ep.activeLocale || ep.defaultLocale;
+            const target = ((p.bubbles && p.bubbles[loc]) || []).find((b) => b.bubbleId === w?.bubbleId);
+            if (!fix || !target) return showToast("Could not locate target bubble for suggestedFix.", true);
+            target.x = Math.max(6, Math.min(228, Math.round(Number(fix.x))));
+            target.y = Math.max(6, Math.min(166, Math.round(Number(fix.y))));
+            target.width = Math.max(120, Math.min(348 - target.x, Math.round(Number(fix.width))));
+            markDirtyAndSave(ep);
+            refresh();
+            showToast(`Applied suggestedFix to ${target.bubbleId} (${target.x},${target.y},${target.width}).`);
+          });
+        });
+      }
     };
+    const refresh = () => {
+      const showSafe = Boolean($("s5-safe-zones")?.checked);
+      const loc = ep.activeLocale || ep.defaultLocale;
+      $("s5-preview").innerHTML = L.renderPanelSvg(ep, p, loc, { showSafeZones: showSafe });
+      paintCollision(L.analyzePanelLayout(ep, p, loc), "Local 360x220");
+    };
+    paintCollision(L.analyzePanelLayout(ep, p, ep.activeLocale || ep.defaultLocale), "Local 360x220");
+    $("s5-safe-zones")?.addEventListener("change", (e) => {
+      ep.layout = ep.layout || { mode: "page", gutterPx: 14 };
+      ep.layout.showSafeZones = e.target.checked;
+      markDirtyAndSave(ep);
+      refresh();
+    });
+    $("s5-server-preview")?.addEventListener("click", async () => {
+      if (!state.workerUrl) return showToast("Connect Worker R2 to run server preview.svg check (local check is live).", true);
+      try {
+        const loc = ep.activeLocale || ep.defaultLocale;
+        const safe = Boolean($("s5-safe-zones")?.checked);
+        const res = await fetch(`${state.workerUrl}/v1/studio/episodes/${encodeURIComponent(ep.episodeId)}/panels/${p.panelIndex}/preview.svg?locale=${encodeURIComponent(loc)}&safeZones=${safe}&format=json`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        paintCollision({
+          ok: Boolean(data.ok),
+          warningCount: Number(data.warningCount || 0),
+          warnings: Array.isArray(data.warnings) ? data.warnings : [],
+          bubbles: Array.isArray(data.bubbles) ? data.bubbles : [],
+          headZones: Array.isArray(data.headZones) ? data.headZones : []
+        }, "Server preview.svg");
+      } catch (err) {
+        showToast(`preview.svg failed: ${err.message}`, true);
+      }
+    });
     root.querySelectorAll("[data-selp]").forEach((b) => b.addEventListener("click", () => { state.activePanelIdx = Number(b.dataset.selp); renderStep5Layers(root, ep); }));
     $("s5-backend")?.addEventListener("change", (e) => { p.backendSlug = e.target.value; markDirtyAndSave(ep); });
     $("s5-cbps")?.addEventListener("input", (e) => { p.consistencyBps = Math.max(0, Math.min(10000, Number(e.target.value) || 0)); markDirtyAndSave(ep); });
@@ -926,6 +1070,7 @@
           showToast(`R2 upload failed (${err.message}), embedding locally.`, true);
         }
       }
+      if (file.type === "image/svg+xml") return showToast("SVG uploads require Worker R2 CAS (sandboxed serving). Connect R2 or upload PNG/JPEG/WEBP offline.", true);
       if (file.size > 512 * 1024) return showToast("Offline embed limit is 512 KiB; connect Worker R2 for larger assets.", true);
       const reader = new FileReader();
       reader.onload = () => {
@@ -971,13 +1116,13 @@
                 ${L.BUBBLE_STYLES.map((st) => `<option value="${st}" ${b.style === st ? "selected" : ""}>${st}</option>`).join("")}
               </select>
               <input type="text" data-bf="sfx" value="${esc(b.sfx || "")}" placeholder="SFX" style="max-width:105px;" />
-              <button type="button" class="btn btn-sm btn-danger" data-bdel="${i}">&times;</button>
+              <button type="button" class="btn btn-sm btn-danger" data-bdel="${i}" aria-label="Delete bubble ${i + 1}">&times;</button>
             </div>
             <textarea data-bf="text" style="min-height:50px;margin-bottom:0.4rem;" placeholder="Dialogue text...">${esc(b.text || "")}</textarea>
             <div class="grid-3" style="gap:0.45rem;">
-              <label class="tiny">X (${b.x ?? 14}) <input type="range" min="4" max="220" value="${Number(b.x ?? 14)}" data-bf="x" /></label>
-              <label class="tiny">Y (${b.y ?? 12}) <input type="range" min="4" max="156" value="${Number(b.y ?? 12)}" data-bf="y" /></label>
-              <label class="tiny">W (${b.width ?? 260}) <input type="range" min="120" max="332" value="${Number(b.width ?? 260)}" data-bf="width" /></label>
+              <label class="tiny"><span data-blbl="x">X (${b.x ?? 14})</span> <input type="range" min="6" max="228" value="${Number(b.x ?? 14)}" data-bf="x" /></label>
+              <label class="tiny"><span data-blbl="y">Y (${b.y ?? 12})</span> <input type="range" min="6" max="166" value="${Number(b.y ?? 12)}" data-bf="y" /></label>
+              <label class="tiny"><span data-blbl="width">W (${b.width ?? 260})</span> <input type="range" min="120" max="342" value="${Number(b.width ?? 260)}" data-bf="width" /></label>
             </div>
           </div>`).join("")}
         </div>
@@ -1015,6 +1160,10 @@
         inp.addEventListener("input", (e) => {
           const f = inp.dataset.bf;
           b[f] = (f === "x" || f === "y" || f === "width") ? Number(e.target.value) : e.target.value;
+          if (f === "x" || f === "y" || f === "width") {
+            const lbl = inp.parentElement?.querySelector(`[data-blbl="${f}"]`);
+            if (lbl) lbl.textContent = `${f === "width" ? "W" : f.toUpperCase()} (${b[f]})`;
+          }
           markDirtyAndSave(ep);
           refresh();
         });
@@ -1042,9 +1191,9 @@
           <div class="metric-box"><div class="m-label">Spatial</div><div class="m-val">${qc.spatialBps}</div></div>
           <div class="metric-box"><div class="m-label">Dialogue</div><div class="m-val">${qc.dialogueBps}</div></div>
         </div>
-        ${qc.issues.length
-          ? `<ul class="tiny" style="color:var(--amber);margin:0 0 0.75rem 1.2rem;">${qc.issues.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`
-          : `<div class="pill pill-ok" style="margin-bottom:0.75rem;">All Continuity &amp; OODA Gates PASS</div>`}
+        ${qc.remediation && qc.remediation.length
+          ? `<div class="card-subtle" style="margin-bottom:0.75rem;" role="status" aria-live="polite"><div class="tiny mono" style="margin-bottom:0.35rem;"><strong>QC Remediation Hints (${qc.remediation.length})</strong></div>${qc.remediation.map((r) => `<div class="tiny" style="margin-bottom:0.25rem;"><span class="pill ${r.severity === "blocking" ? "pill-err" : "pill-warn"}" style="margin-right:0.35rem;">${esc(r.severity)}</span><code>${esc(r.tool)}</code> &mdash; ${esc(r.hint)}</div>`).join("")}</div>`
+          : `<div class="pill pill-ok" style="margin-bottom:0.75rem;">All Continuity, Layout &amp; OODA Gates PASS</div>`}
         <label class="row" style="cursor:pointer;margin-bottom:0.85rem;">
           <input type="checkbox" id="s7-owner" ${ep.ownerApproved ? "checked" : ""} />
           <span><strong>L0 Owner Approval</strong> — Authorize verified release &amp; publication</span>
@@ -1133,7 +1282,7 @@
   function handleExport(ep, fmt, loc) {
     const base = L.slugify(ep.episodeId);
     if (fmt === "cbz") {
-      const xml = `<?xml version="1.0" encoding="utf-8"?><ComicInfo><Title>${esc(ep.title)}</Title><Series>${esc(ep.seriesTitle || ep.seriesSlug)}</Series><Genre>${esc(ep.genre)}</Genre><LanguageISO>${esc(loc.slice(0, 2))}</LanguageISO><PageCount>${ep.panels.length}</PageCount></ComicInfo>`;
+      const xml = `<?xml version="1.0" encoding="utf-8"?><ComicInfo><Title>${esc(ep.title)}</Title><Series>${esc(ep.seriesTitle || ep.seriesSlug)}</Series><Summary>${esc(ep.arc?.logline || "")}</Summary><Genre>${esc(ep.genre)}</Genre><LanguageISO>${esc(loc.slice(0, 2))}</LanguageISO><PageCount>${ep.panels.length}</PageCount></ComicInfo>`;
       const entries = [{ name: "ComicInfo.xml", data: xml }];
       ep.panels.forEach((p) => entries.push({ name: `panel-${String(p.panelIndex).padStart(2, "0")}.svg`, data: L.renderPanelSvg(ep, p, loc) }));
       L.downloadBlob(`${base}-${loc}.cbz`, L.buildZipBlob(entries));
@@ -1149,7 +1298,8 @@
       const otio = { OTIO_SCHEMA: "Timeline.1", name: ep.title, tracks: { children: [{ name: "Panels 9:16", children: ep.panels.map((p) => ({ OTIO_SCHEMA: "Clip.1", name: `P${p.panelIndex}-${p.title}`, source_range: { duration: { rate: 24, value: 96 } } })) }] } };
       L.downloadBlob(`${base}-9x16.otio.json`, new Blob([JSON.stringify(otio, null, 2)], { type: "application/json" }));
     } else if (fmt === "md") {
-      const md = `# ${ep.title}\n\n${ep.arc?.logline || ""}\n\n` + ep.panels.map((p) => `## Panel ${p.panelIndex}: ${p.title} (${p.lens}, ${p.camera})\n${p.description}\n` + ((p.bubbles?.[loc] || []).map((b) => `- **${b.speaker}** (${b.style}): ${b.text}`).join("\n"))).join("\n\n");
+      const mdSafe = (s) => esc(String(s ?? "")).replace(/javascript:/gi, "blocked:");
+      const md = `# ${mdSafe(ep.title)}\n\n${mdSafe(ep.arc?.logline || "")}\n\n` + ep.panels.map((p) => `## Panel ${Number(p.panelIndex) || 1}: ${mdSafe(p.title)} (${mdSafe(p.lens)}, ${mdSafe(p.camera)})\n${mdSafe(p.description)}\n` + ((p.bubbles?.[loc] || []).map((b) => `- **${mdSafe(b.speaker)}** (${mdSafe(b.style)}): ${mdSafe(b.text)}`).join("\n"))).join("\n\n");
       L.downloadBlob(`${base}-${loc}.md`, new Blob([md], { type: "text/markdown" }));
     } else if (fmt === "json") {
       L.downloadBlob(`${base}.json`, new Blob([JSON.stringify(ep, null, 2)], { type: "application/json" }));
@@ -1157,9 +1307,11 @@
       if (!state.wasm) return showToast("Alien WASM kernel unavailable.", true);
       const cap = 65536;
       const ptr = state.wasm.alien_wasm_alloc(cap) >>> 0;
+      if (!ptr) return showToast("WASM allocation failed.", true);
       try {
         state.wasm.world_wasm_run_case_study_json(ptr, cap);
         const len = state.wasm.world_wasm_export_r2_object_bytes(3, ptr, cap);
+        if (len <= 0) return showToast("Failed to export ADBW checkpoint bytes.", true);
         const bytes = new Uint8Array(state.wasm.memory.buffer, ptr, len).slice();
         L.downloadBlob(`cyber-lotus-ep01-gen2.adbw`, new Blob([bytes], { type: "application/octet-stream" }));
         showToast(`Exported AlienDB ADBW v3 checkpoint (${len} B).`);
@@ -1183,6 +1335,8 @@
     const renderTools = () => {
       const sel = $("mcp-tool-sel");
       const tbody = $("mcp-tools-tbody");
+      const heading = $("mcp-tools-heading");
+      if (heading) heading.textContent = `${state.mcpTools.length} Executable Studio & AlienDB Tools`;
       sel.innerHTML = state.mcpTools.map((t) => `<option value="${esc(t.name)}">${esc(t.name)}</option>`).join("");
       tbody.innerHTML = state.mcpTools.map((t) => `<tr><td class="mono">${esc(t.name)}</td><td><span class="pill ${t.readOnly ? "pill-ok" : "pill-warn"}">${t.readOnly ? "read" : "write"}</span></td><td class="muted">${esc(t.description)}</td></tr>`).join("");
       sel.onchange = () => {
@@ -1190,6 +1344,17 @@
         $("mcp-args-input").value = JSON.stringify(found?.sample || {}, null, 2);
       };
     };
+    const methodSel = $("mcp-method-sel");
+    if (methodSel) {
+      methodSel.onchange = () => {
+        if (methodSel.value === "resources/read") $("mcp-args-input").value = JSON.stringify({ uri: "comic://guide/workflow" }, null, 2);
+        else if (methodSel.value === "prompts/get") $("mcp-args-input").value = JSON.stringify({ name: "create_episode", arguments: { seriesSlug: "cyber-lotus", title: "Ep.02" } }, null, 2);
+        else if (methodSel.value === "tools/call") {
+          const found = FALLBACK_MCP_TOOLS.find((x) => x.name === $("mcp-tool-sel").value);
+          $("mcp-args-input").value = JSON.stringify(found?.sample || {}, null, 2);
+        } else $("mcp-args-input").value = "{}";
+      };
+    }
     renderTools();
 
     if (state.workerUrl && !initMcpConsole._loaded) {
@@ -1203,7 +1368,9 @@
           state.mcpTools = d.result.tools.map((t) => ({ name: t.name, readOnly: Boolean(t.annotations?.readOnlyHint), description: t.description }));
           renderTools();
         }
-      }).catch(() => {});
+      }).catch((err) => {
+        $("mcp-resp-meta").textContent = `Offline catalog (${err?.message || "unreachable"})`;
+      });
     }
   }
 
@@ -1217,9 +1384,17 @@
     } catch (err) {
       return showToast(`Invalid JSON args: ${err.message}`, true);
     }
+    const compact = Boolean($("mcp-compact-toggle")?.checked);
+    const fieldsRaw = ($("mcp-fields-input")?.value || "").trim();
+    const fields = fieldsRaw ? fieldsRaw.split(",").map((s) => s.trim()).filter(Boolean) : [];
+    const callParams = { name: tool, arguments: args };
+    if (compact) callParams.compact = true;
+    if (fields.length) callParams.fields = fields;
     const payload = method === "tools/call"
-      ? { jsonrpc: "2.0", id: Date.now(), method, params: { name: tool, arguments: args } }
-      : { jsonrpc: "2.0", id: Date.now(), method };
+      ? { jsonrpc: "2.0", id: Date.now(), method, params: callParams }
+      : (method === "resources/read" || method === "prompts/get")
+        ? { jsonrpc: "2.0", id: Date.now(), method, params: args }
+        : { jsonrpc: "2.0", id: Date.now(), method };
     $("mcp-resp-meta").textContent = "Calling...";
     try {
       const res = await fetch(url, {
@@ -1232,7 +1407,10 @@
       $("mcp-resp-meta").className = `pill mono ${res.ok && !json.error ? "pill-ok" : "pill-err"}`;
       $("mcp-resp-meta").textContent = `HTTP ${res.status} · MCP ${negVer}`;
       $("mcp-response-out").textContent = JSON.stringify(json, null, 2);
-      if (method === "tools/call" && tool.startsWith("studio.") && !json.error) void syncAllThreeTiers(true);
+      const metaTool = state.mcpTools.find((t) => t.name === tool);
+      if (method === "tools/call" && tool.startsWith("studio.") && !metaTool?.readOnly && !json.error) {
+        void syncAllThreeTiers(true);
+      }
     } catch (err) {
       $("mcp-resp-meta").className = "pill mono pill-err";
       $("mcp-resp-meta").textContent = "Network Error";
@@ -1274,8 +1452,10 @@
       const file = e.target.files?.[0];
       if (!file) return;
       try {
-        const ep = JSON.parse(await file.text());
-        if (!ep.episodeId || !Array.isArray(ep.panels)) throw new Error("Invalid episode JSON");
+        const rawText = await file.text();
+        if (rawText.length > 4 * 1024 * 1024) throw new Error("JSON exceeds 4 MiB limit");
+        const ep = JSON.parse(rawText, (k, v) => (k === "__proto__" || k === "constructor" || k === "prototype" ? undefined : v));
+        if (!ep || typeof ep !== "object" || !ep.episodeId || !Array.isArray(ep.panels)) throw new Error("Invalid episode JSON");
         ep.lww = L.advanceLww(ep.lww, 2, Date.now());
         state.episodes.set(ep.episodeId, ep);
         persistLocalStorageTier();
@@ -1338,6 +1518,12 @@
 
     $("mcp-run-btn")?.addEventListener("click", () => void runLiveMcp());
     document.querySelectorAll("[data-close-modal]").forEach((b) => b.addEventListener("click", () => closeModal(b.dataset.closeModal)));
+    document.querySelectorAll(".modal-backdrop").forEach((bd) => bd.addEventListener("click", (e) => {
+      if (e.target === bd) bd.classList.remove("open");
+    }));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") document.querySelectorAll(".modal-backdrop.open").forEach((bd) => bd.classList.remove("open"));
+    });
     document.querySelectorAll("[data-copy-target]").forEach((b) => b.addEventListener("click", async () => {
       const txt = $(b.dataset.copyTarget)?.textContent || "";
       try { await navigator.clipboard.writeText(txt); showToast("Copied to clipboard."); } catch { showToast("Copy failed.", true); }

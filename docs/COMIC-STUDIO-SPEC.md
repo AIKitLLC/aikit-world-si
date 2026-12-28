@@ -3,8 +3,8 @@
 - **Status:** Pure-Alien + AlienDB-on-R2 Production Baseline v0.2.0
 - **Flagship Executable Case Study:** `src/world/comic_case_study.aln` (*Cyber-Lotus Ep.01: Signal Above Sector 9* — 6 panels, 24 SVG layers, 24 `VI/EN/JP/KR` vector speech bubbles, surgical Panel-4 inpaint, `87` AlienDB rows)
 - **Storage & Persistence Engine:** `src/world/aliendb_r2_store.aln` (Official AlienDB `db.types` + `db.store` + `db.branch` + `db.embed_wasm_wal` persisted as Castagnoli CRC32C-sealed `ADBW` v3 checkpoints & WAL frames on **Cloudflare R2**)
-- **Zero-Import WebAssembly Kernel:** `wasm/world_wasm.aln` -> `site/aikit-world-si.wasm` (`209,926 B` raw / `83,115 B` gzipped, `0` host imports, ABI v2)
-- **Cloudflare Edge Runtime:** `cloud/wrangler.jsonc`, `cloud/entry.mjs`, `cloud/aliendb_r2_runtime.mjs` (`env.ALIENDB_R2` + SQLite Durable Object `EpisodeAlienDbCoordinator`)
+- **Zero-Import WebAssembly Kernel:** `wasm/world_wasm.aln` -> `site/aikit-world-si.wasm` (`202,902 B` raw / `83,980 B` [`82.0 KiB`] Node zlib9; `84,125 B` `gzip -9`, `sha256: 52c188f4e7c669e9c304ab8799d29d8000036d78ca4c8b70f528737427a2ba1b`, `0` host imports, ABI v3)
+- **Cloudflare Edge Runtime:** `cloud/` (13 focused `.mjs` modules, max `472` LOC each, plus `cloud/wrangler.jsonc`; binds `env.ALIENDB_R2` + SQLite Durable Object `EpisodeAlienDbCoordinator`, serving `23` stateless MCP `2026-07-28` tools with `compact: true`, dot-path `fields`, `summaryOnly: true`, `MAX_BUBBLES_PER_LOCALE=12`, magic-byte MIME verification, BiDi guard, `ETag`/`304` immutable CAS, and `site/_headers` strict CSP + `media-src`/`worker-src 'self' blob:`)
 - **Control Plane Contract:** [contracts/openapi.yaml](../contracts/openapi.yaml) (`OpenAPI 3.1.0` + `@aikitstudio/agul-react` + `A2UI v0.8` + Stateless MCP `2026-07-28`)
 
 ---
@@ -67,3 +67,16 @@ aikit-world-si-aliendb (Cloudflare R2 Bucket — env.ALIENDB_R2)
 1. **Single-Writer Serialization (`EpisodeAlienDbCoordinator`):** Each episode routes deterministically via `env.EPISODE_DB_COORDINATOR.getByName("<series>:<episode>")` to a per-episode SQLite-backed Durable Object that fences `generation` and `head_lsn`.
 2. **Stage-Before-Publish Commit Order:** Immutable `ADBW` checkpoints/WAL and `cas/sha256/*` chunks are written to R2 first; `MANIFEST.json` is committed last with `onlyIf: { etagMatches }`.
 3. **Fail-Closed Cold-Start Replay:** On cold start, `world_wasm_verify_r2_adbw` runs `db.embed_wasm_wal/wasm-wal-replay` over the raw R2 bytes, rejecting any 1-bit header or payload corruption with HTTP `422 CorruptAlienDbCheckpoint`.
+
+---
+
+## 5. Stateless MCP `2026-07-28` Geometry, Gates & Troubleshooting
+
+- **Panel SVG Contract (`viewBox="0 0 360 220"`):** Fixed `width="360" height="220"` with responsive CSS scaling (`width: 100%; height: auto`).
+  - **Dialogue Safe Band:** `x` in `6..228`, `y` in `10..74`, `width` in `120..(348 - x)` (coords clamp to `x: 6..228`, `y: 6..166`). Keeps bubbles above character heads/visors (`y >= 76`).
+  - **SFX Safe Zone:** Bottom-right badge at `x=242, y=184, width=106, height=24` (`sfx` `<= 14` visible chars).
+  - **Text Wrapping:** Word-aware + CJK visual-width-aware wrapping, capped at 4 lines (`14.5px` line spacing), safe across `vi-VN`, `en-US`, `ja-JP`, `ko-KR`.
+  - **Collision Preview & Batch Tools:** `studio.episode.preview_svg` (`GET /v1/studio/episodes/:id/panels/:panelIndex/preview.svg?format=svg|json`) exposes exact bubble/SFX/head boxes and overlap `warnings[]` with sequential non-overlapping `suggestedFix: { x, y, width }` (while `?format=svg` serves `CSP: sandbox` + `nosniff`, matched byte-for-byte offline in `site/studio_client_lib.js`). `studio.panel.batch_upsert` (`1..24`) and `studio.episode.translate_batch` (`1..96`) apply atomic multi-panel/multi-locale updates without touching sibling layers. `prompts/get` ships **6 guided prompts** (`create-comic-episode`, `translate-episode-locales`, `audit-continuity-qc`, `refine-panel-layout`, `polish-svg-layout-qc`, `setup-3tier-lww-sync`); `safeJsonParse` enforces `MAX_JSON_DEPTH = 32` (`400`), and HTTP routes support `HEAD` + `405`/`Allow` + `nosniff`/`referrer-policy`.
+- **Owner Approval & QC Hard Gates:** `studio.episode.publish` requires `ownerApproved: true` (L0 Owner Gate), valid `#RRGGBB` primary/secondary color anchors on every character, `consistencyBps >= 8500`, and `weightedOodaBps >= 8400` (`35/25/20/20` weighting). Re-calling `publish` on unchanged `{ panels, arc, characters, world, layout }` and `note` returns `{ published: true, idempotentReplay: true }` without appending duplicate releases. Conserved `calc_receipt_v2` splits sum to `10000 bps` (`5000 / 3000 / 2000`).
+- **3-Tier LWW Convergence:** Parallel fan-out across `in-memory` WASM RAM, browser `localStorage`, and Cloudflare R2 using 60-bit HLC (`writeMs`, `hlcCounter`, `writerTier`). When invoking `aliendb.lww.sync`, supply explicit replica envelopes (`inMemory` / `localStorage`) if not running inside the browser shell.
+- **Initializing `MANIFEST.json`:** Studio CRUD episodes persist JSON state; AlienDB `ADBW` v3 binary checkpoints require initialization (e.g., `POST /v1/case-study/generate` for `cyber-lotus/ep01`). Absent manifests report structured status + remediation hints rather than corrupting state.

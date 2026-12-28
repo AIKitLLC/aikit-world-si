@@ -8,8 +8,10 @@ ALIEN ?= $(shell if command -v alien >/dev/null 2>&1; then command -v alien; \
   else echo ""; fi)
 
 ALIEN_STDLIB ?= $(shell if [ -n "$(ALIEN)" ]; then \
-  d="$$(dirname "$(ALIEN)")"; \
+  real="$$(readlink -f "$(ALIEN)" 2>/dev/null || python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$(ALIEN)")"; \
+  d="$$(dirname "$$real")"; \
   if [ -d "$$d/../lib" ]; then echo "$$d/../lib"; \
+  elif [ -d "$$HOME/.alien/current/lib" ]; then echo "$$(readlink -f "$$HOME/.alien/current/lib" 2>/dev/null || echo "$$HOME/.alien/current/lib")"; \
   elif [ -d "$$HOME/.alien/lib" ]; then echo "$$HOME/.alien/lib"; \
   elif [ -d "$$HOME/.cache/alien-src/lib" ]; then echo "$$HOME/.cache/alien-src/lib"; \
   else echo ""; fi; fi)
@@ -22,7 +24,7 @@ check: test-fast check-arch check-contracts check-docs
 
 build-wasm:
 	@if [ -n "$(ALIEN)" ] && [ -n "$(ALIEN_STDLIB)" ]; then \
-		"$(ALIEN)" --target wasm32 --strict-types --strict-c-abi -Os --lib \
+		"$(ALIEN)" --target wasm32 --strict-types --strict-c-abi -O1 --lib \
 			--wasm-strip --wasm-no-eh --wasm-compact --wasm-min-pages 8 \
 			--lib-dir src --lib-dir "$(ALIEN_STDLIB)" \
 			--file wasm/world_wasm.aln --out-obj site/aikit-world-si.wasm; \
@@ -69,4 +71,5 @@ check-docs: sync-site
 	cmp -s contracts/openapi.yaml site/contracts/openapi.yaml
 	cmp -s architecture.spec.json site/contracts/architecture.spec.json
 	node --check site/app.js
+	node --check site/studio_client_lib.js
 	@echo "[DOCS] PASS | llms.txt, onboard.md, aikit-world-si.wasm, server-card.json, CHANGELOG.md, and site/contracts synced"

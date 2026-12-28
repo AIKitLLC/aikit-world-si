@@ -11,7 +11,7 @@
           casestudyexecution-impacted-downstream-count casestudyexecution-db-state
           casestudyexecution-recovered-snap casestudyexecution-r2-objects
           casestudyexecution-weighted-ooda-bps casestudyexecution-remaining-cycles
-          run-cyber-lotus-case-study case-study-summary-json)
+          run-cyber-lotus-case-study case-study-summary-json verified-case-study-p)
 
   (import result :as res)
   (import db.types :as dbt)
@@ -46,64 +46,76 @@
                          (dbt/DbText anchor) (dbt/DbText parent) (dbt/DbText sum)
                          (dbt/DbText payload) (dbt/DbInt qbps) (dbt/DbText cid)))))
 
+  ;; Builds a WalPut row for Table 2 (character_world_bible).
+  (def- char-row ((pk i64) (cid str) (name str) (anchor str)
+                  (phex str) (shex str) (outfit str) (voice str) (cas str)) -> wal/WalOp
+    (wal/WalPut 2 (dbt/make-dbrow pk
+                    (vec (dbt/DbText "cyber-lotus") (dbt/DbText cid) (dbt/DbText name)
+                         (dbt/DbText anchor) (dbt/DbText phex) (dbt/DbText shex)
+                         (dbt/DbText outfit) (dbt/DbText voice) (dbt/DbText cas)))))
+
+  ;; Builds a WalPut row for Table 8 (leases_suggestions_receipts).
+  (def- rec-row ((pk i64) (kind str) (rid str) (step i64) (anchor str)
+                 (actor str) (msha str) (osha str) (units i64) (key str)) -> wal/WalOp
+    (wal/WalPut 8 (dbt/make-dbrow pk
+                    (vec (dbt/DbText "ep01") (dbt/DbText kind) (dbt/DbText rid)
+                         (dbt/DbInt step) (dbt/DbText anchor) (dbt/DbText actor)
+                         (dbt/DbText msha) (dbt/DbText osha) (dbt/DbInt units)
+                         (dbt/DbText key)))))
+
   ;; Builds Stage 1 (World & Character Bible IP Core) + Stage 2 (Story Arc & Tension Curve) AlienDB ops.
   (def- stage1-and-2-ops () -> (list wal/WalOp)
-    (list
-      (wal/WalPut 1 (dbt/make-dbrow 1
-                      (vec (dbt/DbText "cyber-lotus")
-                           (dbt/DbText "Cyber-Lotus: Signal Above Sector 9")
-                           (dbt/DbText "tee_attested")
-                           (dbt/DbText "owner-linh-studio")
-                           (dbt/DbInt 4650)
-                           (dbt/DbText "main")
-                           (dbt/DbInt 2))))
-      (wal/WalPut 2 (dbt/make-dbrow 101
-                      (vec (dbt/DbText "cyber-lotus") (dbt/DbText "char-linh")
-                           (dbt/DbText "Linh Tran")
-                           (dbt/DbText "ucg://cyber-lotus/comic/bible#char-linh")
-                           (dbt/DbText "#0F766E") (dbt/DbText "#CCFBF1")
-                           (dbt/DbText "teal-weatherproof-pilot-jacket-brass-collar-pins")
-                           (dbt/DbText "measured-observant-dry-technical-wit")
-                           (dbt/DbText "cas/sha256/turnaround-linh-v1.svg"))))
-      (wal/WalPut 2 (dbt/make-dbrow 102
-                      (vec (dbt/DbText "cyber-lotus") (dbt/DbText "char-kael")
-                           (dbt/DbText "Kael Vance")
-                           (dbt/DbText "ucg://cyber-lotus/comic/bible#char-kael")
-                           (dbt/DbText "#D97706") (dbt/DbText "#FEF3C7")
-                           (dbt/DbText "amber-stitched-ballistic-poncho-monocular-visor")
-                           (dbt/DbText "clipped-street-pragmatic-protective")
-                           (dbt/DbText "cas/sha256/turnaround-kael-v1.svg"))))
-      (wal/WalPut 3 (dbt/make-dbrow 1
-                      (vec (dbt/DbText "cyber-lotus") (dbt/DbText "ep01")
-                           (dbt/DbText "Episode 01: Signal Above Sector 9")
-                           (dbt/DbInt 6) (dbt/DbText "vi-VN") (dbt/DbText "main")
-                           (dbt/DbInt 5) (dbt/DbText "rel-cyber-lotus-ep01-v1"))))
-      (make-stage-row 1 1 "world_character_bible" "ready" "bible-opt-A" "" 1)
-      (make-opt-row 1001 1 "bible-opt-A" "Option A" "ucg://cyber-lotus/comic/ep01#bible" "root-ip-v1"
-        "Grounded Industrial Hard-Sci-Fi: Neo-Saigon basalt towers, teal #0F766E + amber #D97706 anchors"
-        "{\"world\":\"Neo-Saigon Sector 9\",\"lighting\":\"rain-basalt-teal-amber\",\"chars\":[\"char-linh\",\"char-kael\"]}"
-        9620 "cas/sha256/turnaround-linh-v1.svg")
-      (make-opt-row 1002 1 "bible-opt-B" "Option B" "ucg://cyber-lotus/comic/ep01#bible" "root-ip-v1"
-        "High-Contrast Sumi-Ink Noir: Monochrome ink wash with selective #0F766E signal accents"
-        "{\"world\":\"Neo-Saigon Noir\",\"lighting\":\"sumi-ink-monochrome\",\"chars\":[\"char-linh\",\"char-kael\"]}"
-        9380 "cas/sha256/turnaround-bible-opt-b.json")
-      (make-opt-row 1003 1 "bible-opt-C" "Option C" "ucg://cyber-lotus/comic/ep01#bible" "root-ip-v1"
-        "Architectural Clear-Line Blueprint: Franco-Belgian ligne-claire technical cross-sections"
-        "{\"world\":\"Orbital Elevator Schematic\",\"lighting\":\"clear-line-dayusk\",\"chars\":[\"char-linh\",\"char-kael\"]}"
-        9290 "cas/sha256/turnaround-bible-opt-c.json")
-      (make-stage-row 2 2 "story_arc_outline" "ready" "arc-opt-A" "" 1)
-      (make-opt-row 2001 2 "arc-opt-A" "Option A" "ucg://cyber-lotus/comic/ep01#arc" "bible-opt-A"
-        "Silent Orbital Breach: Decommissioned Relay-09 emits encrypted Morse carrier; tension [35,52,68,84,91,97]"
-        "{\"acts\":3,\"tension\":[35,52,68,84,91,97],\"cliffhanger\":\"Orbital tether ignites above Sector 9\"}"
-        9540 "cas/sha256/ep01-arc-a.json")
-      (make-opt-row 2002 2 "arc-opt-B" "Option B" "ucg://cyber-lotus/comic/ep01#arc" "bible-opt-A"
-        "Dual-Timeline Memory Leak: Relay-09 broadcasts Linh own voice timestamped 48h in the future"
-        "{\"acts\":3,\"tension\":[42,60,74,89,94,99],\"cliffhanger\":\"Future voice warns Kael not to open Hatch 4\"}"
-        9490 "cas/sha256/ep01-arc-b.json")
-      (make-opt-row 2003 2 "arc-opt-C" "Option C" "ucg://cyber-lotus/comic/ep01#arc" "bible-opt-A"
-        "Rooftop Drone Pursuit: Kinetic cold-open as Kael jams a corporate hunter-seeker on Tower 9"
-        "{\"acts\":3,\"tension\":[70,75,64,82,93,96],\"cliffhanger\":\"Downed drone reveals orbital launch key\"}"
-        9310 "cas/sha256/ep01-arc-c.json")))
+    (let ((u-bible "ucg://cyber-lotus/comic/ep01#bible")
+          (u-arc "ucg://cyber-lotus/comic/ep01#arc")
+          (la "Option A")
+          (lb "Option B")
+          (lc "Option C"))
+      (list
+        (wal/WalPut 1 (dbt/make-dbrow 1
+                        (vec (dbt/DbText "cyber-lotus")
+                             (dbt/DbText "Cyber-Lotus: Signal Above Sector 9")
+                             (dbt/DbText "tee_attested")
+                             (dbt/DbText "owner-linh-studio")
+                             (dbt/DbInt 4650)
+                             (dbt/DbText "main")
+                             (dbt/DbInt 2))))
+        (char-row 101 "char-linh" "Linh Tran" "ucg://cyber-lotus/comic/bible#char-linh"
+          "#0F766E" "#CCFBF1" "teal-weatherproof-pilot-jacket-brass-collar-pins"
+          "measured-observant-dry-technical-wit" "cas/sha256/turnaround-linh-v1.svg")
+        (char-row 102 "char-kael" "Kael Vance" "ucg://cyber-lotus/comic/bible#char-kael"
+          "#D97706" "#FEF3C7" "amber-stitched-ballistic-poncho-monocular-visor"
+          "clipped-street-pragmatic-protective" "cas/sha256/turnaround-kael-v1.svg")
+        (wal/WalPut 3 (dbt/make-dbrow 1
+                        (vec (dbt/DbText "cyber-lotus") (dbt/DbText "ep01")
+                             (dbt/DbText "Episode 01: Signal Above Sector 9")
+                             (dbt/DbInt 6) (dbt/DbText "vi-VN") (dbt/DbText "main")
+                             (dbt/DbInt 5) (dbt/DbText "rel-cyber-lotus-ep01-v1"))))
+        (make-stage-row 1 1 "world_character_bible" "ready" "bible-opt-A" "" 1)
+        (make-opt-row 1001 1 "bible-opt-A" la u-bible "root-ip-v1"
+          "Grounded Industrial Hard-Sci-Fi: Neo-Saigon basalt towers, teal #0F766E + amber #D97706 anchors"
+          "{\"world\":\"Neo-Saigon Sector 9\",\"lighting\":\"rain-basalt-teal-amber\",\"chars\":[\"char-linh\",\"char-kael\"]}"
+          9620 "cas/sha256/turnaround-linh-v1.svg")
+        (make-opt-row 1002 1 "bible-opt-B" lb u-bible "root-ip-v1"
+          "High-Contrast Sumi-Ink Noir: Monochrome ink wash with selective #0F766E signal accents"
+          "{\"world\":\"Neo-Saigon Noir\",\"lighting\":\"sumi-ink-monochrome\",\"chars\":[\"char-linh\",\"char-kael\"]}"
+          9380 "cas/sha256/turnaround-bible-opt-b.json")
+        (make-opt-row 1003 1 "bible-opt-C" lc u-bible "root-ip-v1"
+          "Architectural Clear-Line Blueprint: Franco-Belgian ligne-claire technical cross-sections"
+          "{\"world\":\"Orbital Elevator Schematic\",\"lighting\":\"clear-line-dayusk\",\"chars\":[\"char-linh\",\"char-kael\"]}"
+          9290 "cas/sha256/turnaround-bible-opt-c.json")
+        (make-stage-row 2 2 "story_arc_outline" "ready" "arc-opt-A" "" 1)
+        (make-opt-row 2001 2 "arc-opt-A" la u-arc "bible-opt-A"
+          "Silent Orbital Breach: Decommissioned Relay-09 emits encrypted Morse carrier; tension [35,52,68,84,91,97]"
+          "{\"acts\":3,\"tension\":[35,52,68,84,91,97],\"cliffhanger\":\"Orbital tether ignites above Sector 9\"}"
+          9540 "cas/sha256/ep01-arc-a.json")
+        (make-opt-row 2002 2 "arc-opt-B" lb u-arc "bible-opt-A"
+          "Dual-Timeline Memory Leak: Relay-09 broadcasts Linh own voice timestamped 48h in the future"
+          "{\"acts\":3,\"tension\":[42,60,74,89,94,99],\"cliffhanger\":\"Future voice warns Kael not to open Hatch 4\"}"
+          9490 "cas/sha256/ep01-arc-b.json")
+        (make-opt-row 2003 2 "arc-opt-C" lc u-arc "bible-opt-A"
+          "Rooftop Drone Pursuit: Kinetic cold-open as Kael jams a corporate hunter-seeker on Tower 9"
+          "{\"acts\":3,\"tension\":[70,75,64,82,93,96],\"cliffhanger\":\"Downed drone reveals orbital launch key\"}"
+          9310 "cas/sha256/ep01-arc-c.json"))))
 
   ;; Builds Stage 3 (6-Panel Camera/Lens Script) + Stage 4 (Manga Page & 9:16 Webtoon Layout) AlienDB ops.
   (def- stage3-and-4-ops () -> (list wal/WalOp)
@@ -196,125 +208,103 @@
                     "Nano-Banana-3 Heavy Monsoon Rim-Light Pass (high-contrast teal/amber reflections)"
                     "{\"panels\":6,\"layers_per_panel\":4,\"weather\":\"monsoon-rim\"}"
                     9520 "cas/sha256/ep01-render-opt-c.svg")
-              (cons (wal/WalPut 8 (dbt/make-dbrow 801
-                                    (vec (dbt/DbText "ep01") (dbt/DbText "surgical_suggestion")
-                                         (dbt/DbText "sug-p4-visor-gaze") (dbt/DbInt 5)
-                                         (dbt/DbText "ucg://cyber-lotus/comic/ep01-p04#char-linh")
-                                         (dbt/DbText "creator-linh-author")
-                                         (dbt/DbText "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
-                                         (dbt/DbText "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
-                                         (dbt/DbInt 9640)
-                                         (dbt/DbText "cas/sha256/ep01-p4-character-inpaint-v2.svg"))))
+              (cons (rec-row 801 "surgical_suggestion" "sug-p4-visor-gaze" 5
+                      "ucg://cyber-lotus/comic/ep01-p04#char-linh" "creator-linh-author"
+                      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                      9640 "cas/sha256/ep01-p4-character-inpaint-v2.svg")
                     l1)))))))
 
-  ;; Builds a single WalPut row for Table 7 (vector_bubbles_locales).
+  ;; Builds a single WalPut row for Table 7 (vector_bubbles_locales) with reading_order == panel_index.
   (def- bubble-row ((pk i64) (oid str) (pidx i64) (loc str)
-                    (ord i64) (spk str) (style str) (txt str) (sfx str)) -> wal/WalOp
+                    (spk str) (style str) (txt str) (sfx str)) -> wal/WalOp
     (wal/WalPut 7 (dbt/make-dbrow pk
                     (vec (dbt/DbText "ep01") (dbt/DbText oid) (dbt/DbInt pidx) (dbt/DbText loc)
-                         (dbt/DbInt ord) (dbt/DbText spk) (dbt/DbText style) (dbt/DbText txt)
+                         (dbt/DbInt pidx) (dbt/DbText spk) (dbt/DbText style) (dbt/DbText txt)
                          (dbt/DbText sfx)
                          (dbt/DbText "M18 16 H238 A14 14 0 0 1 252 30 V68 A14 14 0 0 1 238 82 H74 L52 102 L58 82 H18 Z")))))
 
   ;; Builds Stage 6 (24 Editable Vector Speech Bubbles across 6 panels x 4 parallel locales VI/EN/JP/KR).
   (def- stage6-multilocale-bubble-ops () -> (list wal/WalOp)
-    (list
-      (make-stage-row 6 6 "vector_bubbles_typesetting" "ready" "type-opt-vi" "" 4)
-      (make-opt-row 6001 6 "type-opt-vi" "Option VI (vi-VN)" "ucg://cyber-lotus/comic/ep01#bubbles-vi" "render-opt-A"
-        "Ban tieng Viet goc: 6 bong thoai vector DOM/SVG + SFX dong hoc khong dinh cung vao pixel"
-        "{\"locale\":\"vi-VN\",\"bubbles\":6,\"vector_dom\":true}" 9580 "cas/sha256/ep01-bubbles-vi.json")
-      (make-opt-row 6002 6 "type-opt-en" "Option EN (en-US)" "ucg://cyber-lotus/comic/ep01#bubbles-en" "render-opt-A"
-        "English localization branch: 6 editable SVG speech balloons + kinetic SFX layer"
-        "{\"locale\":\"en-US\",\"bubbles\":6,\"vector_dom\":true}" 9540 "cas/sha256/ep01-bubbles-en.json")
-      (make-opt-row 6003 6 "type-opt-ja" "Option JP (ja-JP)" "ucg://cyber-lotus/comic/ep01#bubbles-ja" "render-opt-A"
-        "Japanese tategaki-ready vector dialogue branch: 6 SVG balloons + katakana SFX"
-        "{\"locale\":\"ja-JP\",\"bubbles\":6,\"vector_dom\":true}" 9510 "cas/sha256/ep01-bubbles-ja.json")
-      (make-opt-row 6004 6 "type-opt-ko" "Option KR (ko-KR)" "ucg://cyber-lotus/comic/ep01#bubbles-ko" "render-opt-A"
-        "Korean Webtoon vertical scroll dialogue branch: 6 SVG balloons + hangul SFX"
-        "{\"locale\":\"ko-KR\",\"bubbles\":6,\"vector_dom\":true}" 9520 "cas/sha256/ep01-bubbles-ko.json")
-      (bubble-row 701 "type-opt-vi" 1 "vi-VN" 1 "narrator" "caption" "Khu 9 -- Thap Neo Quy Dao, 02:14 sang." "RAO RAO")
-      (bubble-row 702 "type-opt-vi" 2 "vi-VN" 2 "char-linh" "ellipse" "Tram Relay-09 da ngung cap nguon 7 nam... sao song mang van phat?" "TIT... TIT...")
-      (bubble-row 703 "type-opt-vi" 3 "vi-VN" 3 "char-linh" "tech" "Khoa pha Morse L3: Toa do thang may quy dao dang mo khoa!" "REEE--KHOA TIN HIEU")
-      (bubble-row 704 "type-opt-vi" 4 "vi-VN" 4 "char-linh" "thought" "Khong the nao... ma dinh danh nay la khoa ky so cua chinh minh!" "THINH THICH")
-      (bubble-row 705 "type-opt-vi" 5 "vi-VN" 5 "char-kael" "shout" "Linh! Doi quet thu hoi dang leo len mai Thap 9 -- rut ngay!" "VUUUT--BOP")
-      (bubble-row 706 "type-opt-vi" 6 "vi-VN" 6 "char-linh" "shout" "Khong kip dau Kael -- cap truc quy dao vua kich hoat roi!" "AAAAM--KICH HOAT")
-      (bubble-row 707 "type-opt-en" 1 "en-US" 1 "narrator" "caption" "Sector 9 -- Orbital Tether Tower, 02:14 AM." "SHHHHH-RAIN")
-      (bubble-row 708 "type-opt-en" 2 "en-US" 2 "char-linh" "ellipse" "Relay-09 went dark seven years ago... why is its carrier wave live?" "BEEP... BEEP...")
-      (bubble-row 709 "type-opt-en" 3 "en-US" 3 "char-linh" "tech" "L3 Morse phase-lock confirmed: the orbital elevator latch is cycling!" "KZZZT--LOCK")
-      (bubble-row 710 "type-opt-en" 4 "en-US" 4 "char-linh" "thought" "Impossible... that handshake signature belongs to my own passkey!" "THUMP-THUMP")
-      (bubble-row 711 "type-opt-en" 5 "en-US" 5 "char-kael" "shout" "Linh! Sweepers just breached Roof Deck 9 -- pack the rig, now!" "WHOOSH--CRACK")
-      (bubble-row 712 "type-opt-en" 6 "en-US" 6 "char-linh" "shout" "Too late, Kael -- the orbital tether core just ignited above us!" "BOOOOM--IGNITE")
-      (bubble-row 713 "type-opt-ja" 1 "ja-JP" 1 "narrator" "caption" "第9区・軌道エレベーター基部 午前02:14。" "ザーザー")
-      (bubble-row 714 "type-opt-ja" 2 "ja-JP" 2 "char-linh" "ellipse" "中継局09は7年前に停止したはず…なぜ搬送波が生きているの？" "ピッ…ピッ…")
-      (bubble-row 715 "type-opt-ja" 3 "ja-JP" 3 "char-linh" "tech" "L3モールス位相ロック完了――軌道ゲートが解錠されていく！" "ザザッ・ロック")
-      (bubble-row 716 "type-opt-ja" 4 "ja-JP" 4 "char-linh" "thought" "嘘でしょう…この署名鍵、私自身のパスキーと一致している！" "ドクン")
-      (bubble-row 717 "type-opt-ja" 5 "ja-JP" 5 "char-kael" "shout" "リン！回収部隊が第9屋上に突入した、今すぐ撤収だ！" "シュバッ")
-      (bubble-row 718 "type-opt-ja" 6 "ja-JP" 6 "char-linh" "shout" "間に合わないカエル――頭上の軌道テザーが点火した！" "ゴゴゴォン")
-      (bubble-row 719 "type-opt-ko" 1 "ko-KR" 1 "narrator" "caption" "제9구역 궤도 엘리베이터 타워, 새벽 02:14." "쏴아아아")
-      (bubble-row 720 "type-opt-ko" 2 "ko-KR" 2 "char-linh" "ellipse" "릴레이-09는 7년 전에 멈췄는데... 왜 반송파가 살아 있지?" "삐익... 삐익...")
-      (bubble-row 721 "type-opt-ko" 3 "ko-KR" 3 "char-linh" "tech" "L3 모스 위상 잠금 확인 -- 궤도 해치가 열리고 있어!" "지지직--잠금")
-      (bubble-row 722 "type-opt-ko" 4 "ko-KR" 4 "char-linh" "thought" "말도 안 돼... 이 서명 해시는 내 패스키와 똑같아!" "두근")
-      (bubble-row 723 "type-opt-ko" 5 "ko-KR" 5 "char-kael" "shout" "린! 수색대가 9번 옥상까지 올라왔어, 당장 빠져나가자!" "휘이익--탕")
-      (bubble-row 724 "type-opt-ko" 6 "ko-KR" 6 "char-linh" "shout" "늦었어 카엘 -- 머리 위 궤도 테더 코어가 점화됐어!" "쿠구구궁")))
+    (let ((o-vi "type-opt-vi") (l-vi "vi-VN")
+          (o-en "type-opt-en") (l-en "en-US")
+          (o-ja "type-opt-ja") (l-ja "ja-JP")
+          (o-ko "type-opt-ko") (l-ko "ko-KR")
+          (sp-n "narrator") (sp-l "char-linh") (sp-k "char-kael")
+          (st-c "caption") (st-e "ellipse") (st-t "tech") (st-th "thought") (st-s "shout"))
+      (list
+        (make-stage-row 6 6 "vector_bubbles_typesetting" "ready" o-vi "" 4)
+        (make-opt-row 6001 6 o-vi "Option VI (vi-VN)" "ucg://cyber-lotus/comic/ep01#bubbles-vi" "render-opt-A"
+          "Ban tieng Viet goc: 6 bong thoai vector DOM/SVG + SFX dong hoc khong dinh cung vao pixel"
+          "{\"locale\":\"vi-VN\",\"bubbles\":6,\"vector_dom\":true}" 9580 "cas/sha256/ep01-bubbles-vi.json")
+        (make-opt-row 6002 6 o-en "Option EN (en-US)" "ucg://cyber-lotus/comic/ep01#bubbles-en" "render-opt-A"
+          "English localization branch: 6 editable SVG speech balloons + kinetic SFX layer"
+          "{\"locale\":\"en-US\",\"bubbles\":6,\"vector_dom\":true}" 9540 "cas/sha256/ep01-bubbles-en.json")
+        (make-opt-row 6003 6 o-ja "Option JP (ja-JP)" "ucg://cyber-lotus/comic/ep01#bubbles-ja" "render-opt-A"
+          "Japanese tategaki-ready vector dialogue branch: 6 SVG balloons + katakana SFX"
+          "{\"locale\":\"ja-JP\",\"bubbles\":6,\"vector_dom\":true}" 9510 "cas/sha256/ep01-bubbles-ja.json")
+        (make-opt-row 6004 6 o-ko "Option KR (ko-KR)" "ucg://cyber-lotus/comic/ep01#bubbles-ko" "render-opt-A"
+          "Korean Webtoon vertical scroll dialogue branch: 6 SVG balloons + hangul SFX"
+          "{\"locale\":\"ko-KR\",\"bubbles\":6,\"vector_dom\":true}" 9520 "cas/sha256/ep01-bubbles-ko.json")
+        (bubble-row 701 o-vi 1 l-vi sp-n st-c "Khu 9 -- Thap Neo Quy Dao, 02:14 sang." "RAO RAO")
+        (bubble-row 702 o-vi 2 l-vi sp-l st-e "Tram Relay-09 da ngung cap nguon 7 nam... sao song mang van phat?" "TIT... TIT...")
+        (bubble-row 703 o-vi 3 l-vi sp-l st-t "Khoa pha Morse L3: Toa do thang may quy dao dang mo khoa!" "REEE--KHOA TIN HIEU")
+        (bubble-row 704 o-vi 4 l-vi sp-l st-th "Khong the nao... ma dinh danh nay la khoa ky so cua chinh minh!" "THINH THICH")
+        (bubble-row 705 o-vi 5 l-vi sp-k st-s "Linh! Doi quet thu hoi dang leo len mai Thap 9 -- rut ngay!" "VUUUT--BOP")
+        (bubble-row 706 o-vi 6 l-vi sp-l st-s "Khong kip dau Kael -- cap truc quy dao vua kich hoat roi!" "AAAAM--KICH HOAT")
+        (bubble-row 707 o-en 1 l-en sp-n st-c "Sector 9 -- Orbital Tether Tower, 02:14 AM." "SHHHHH-RAIN")
+        (bubble-row 708 o-en 2 l-en sp-l st-e "Relay-09 went dark seven years ago... why is its carrier wave live?" "BEEP... BEEP...")
+        (bubble-row 709 o-en 3 l-en sp-l st-t "L3 Morse phase-lock confirmed: the orbital elevator latch is cycling!" "KZZZT--LOCK")
+        (bubble-row 710 o-en 4 l-en sp-l st-th "Impossible... that handshake signature belongs to my own passkey!" "THUMP-THUMP")
+        (bubble-row 711 o-en 5 l-en sp-k st-s "Linh! Sweepers just breached Roof Deck 9 -- pack the rig, now!" "WHOOSH--CRACK")
+        (bubble-row 712 o-en 6 l-en sp-l st-s "Too late, Kael -- the orbital tether core just ignited above us!" "BOOOOM--IGNITE")
+        (bubble-row 713 o-ja 1 l-ja sp-n st-c "第9区・軌道エレベーター基部 午前02:14。" "ザーザー")
+        (bubble-row 714 o-ja 2 l-ja sp-l st-e "中継局09は7年前に停止したはず…なぜ搬送波が生きているの？" "ピッ…ピッ…")
+        (bubble-row 715 o-ja 3 l-ja sp-l st-t "L3モールス位相ロック完了――軌道ゲートが解錠されていく！" "ザザッ・ロック")
+        (bubble-row 716 o-ja 4 l-ja sp-l st-th "嘘でしょう…この署名鍵、私自身のパスキーと一致している！" "ドクン")
+        (bubble-row 717 o-ja 5 l-ja sp-k st-s "リン！回収部隊が第9屋上に突入した、今すぐ撤収だ！" "シュバッ")
+        (bubble-row 718 o-ja 6 l-ja sp-l st-s "間に合わないカエル――頭上の軌道テザーが点火した！" "ゴゴゴォン")
+        (bubble-row 719 o-ko 1 l-ko sp-n st-c "제9구역 궤도 엘리베이터 타워, 새벽 02:14." "쏴아아아")
+        (bubble-row 720 o-ko 2 l-ko sp-l st-e "릴레이-09는 7년 전에 멈췄는데... 왜 반송파가 살아 있지?" "삐익... 삐익...")
+        (bubble-row 721 o-ko 3 l-ko sp-l st-t "L3 모스 위상 잠금 확인 -- 궤도 해치가 열리고 있어!" "지지직--잠금")
+        (bubble-row 722 o-ko 4 l-ko sp-l st-th "말도 안 돼... 이 서명 해시는 내 패스키와 똑같아!" "두근")
+        (bubble-row 723 o-ko 5 l-ko sp-k st-s "린! 수색대가 9번 옥상까지 올라왔어, 당장 빠져나가자!" "휘이익--탕")
+        (bubble-row 724 o-ko 6 l-ko sp-l st-s "늦었어 카엘 -- 머리 위 궤도 테더 코어가 점화됐어!" "쿠구구궁"))))
 
   ;; Builds Stage 7 (Continuity QC Scorecard, calc_receipt_v2 Royalty Split & Multi-Format Release) ops.
   (def- stage7-qc-and-release-ops () -> (list wal/WalOp)
     (let ((sha-m "1111111111111111111111111111111111111111111111111111111111111111")
-          (sha-o "2222222222222222222222222222222222222222222222222222222222222222"))
+          (sha-o "2222222222222222222222222222222222222222222222222222222222222222")
+          (u-rel "ucg://cyber-lotus/comic/ep01#release"))
       (list
         (make-stage-row 7 7 "continuity_qc_publish" "ready" "export-opt-A" "" 5)
-        (make-opt-row 7001 7 "export-opt-A" "Option A" "ucg://cyber-lotus/comic/ep01#release" "type-opt-vi"
+        (make-opt-row 7001 7 "export-opt-A" "Option A" u-rel "type-opt-vi"
           "Omni-Channel Bundle: Webtoon 9:16 Vertical Strip + Layered SVG + CBZ Archive (OODA 95.00%)"
           "{\"formats\":[\"webtoon_scroll\",\"layered_svg\",\"cbz\"],\"ooda_bps\":9500}"
           9590 "cas/sha256/ep01-release-bundle.json")
-        (make-opt-row 7002 7 "export-opt-B" "Option B" "ucg://cyber-lotus/comic/ep01#release" "type-opt-vi"
+        (make-opt-row 7002 7 "export-opt-B" "Option B" u-rel "type-opt-vi"
           "Print Graphic Novel Edition: 300 DPI PDF/X-4 Trim with bleed & vector typography"
           "{\"formats\":[\"print_pdf\"],\"dpi\":300,\"ooda_bps\":9480}"
           9480 "cas/sha256/ep01-print-pdf.json")
-        (make-opt-row 7003 7 "export-opt-C" "Option C" "ucg://cyber-lotus/comic/ep01#release" "type-opt-vi"
+        (make-opt-row 7003 7 "export-opt-C" "Option C" u-rel "type-opt-vi"
           "9:16 Motion Teaser Timeline: OpenTimelineIO + Veo/Kling parallax camera keyframes"
           "{\"formats\":[\"otio_9x16_teaser\"],\"duration_sec\":18,\"ooda_bps\":9430}"
           9430 "cas/sha256/ep01-otio-teaser.json")
-        (wal/WalPut 8 (dbt/make-dbrow 802
-                        (vec (dbt/DbText "ep01") (dbt/DbText "continuity_qc")
-                             (dbt/DbText "qc-ep01-ooda-pass") (dbt/DbInt 7)
-                             (dbt/DbText "ucg://cyber-lotus/comic/ep01#qc")
-                             (dbt/DbText "agent-continuity-auditor")
-                             (dbt/DbText sha-m) (dbt/DbText sha-o)
-                             (dbt/DbInt 9500)
-                             (dbt/DbText "aliendb/cyber-lotus/ep01/gen-2/base.adbw"))))
-        (wal/WalPut 8 (dbt/make-dbrow 803
-                        (vec (dbt/DbText "ep01") (dbt/DbText "calc_receipt_v2")
-                             (dbt/DbText "rcpt-author-50u") (dbt/DbInt 1)
-                             (dbt/DbText "ucg://cyber-lotus/comic/ep01#bible")
-                             (dbt/DbText "creator-linh-author")
-                             (dbt/DbText sha-m) (dbt/DbText sha-o)
-                             (dbt/DbInt 5000)
-                             (dbt/DbText "cas/sha256/turnaround-linh-v1.svg"))))
-        (wal/WalPut 8 (dbt/make-dbrow 804
-                        (vec (dbt/DbText "ep01") (dbt/DbText "calc_receipt_v2")
-                             (dbt/DbText "rcpt-mlx-coproc-30u") (dbt/DbInt 5)
-                             (dbt/DbText "ucg://cyber-lotus/comic/ep01#layers")
-                             (dbt/DbText "coproc-mlx-node-01")
-                             (dbt/DbText sha-m) (dbt/DbText sha-o)
-                             (dbt/DbInt 3000)
-                             (dbt/DbText "cas/sha256/ep01-p4-character-inpaint-v2.svg"))))
-        (wal/WalPut 8 (dbt/make-dbrow 805
-                        (vec (dbt/DbText "ep01") (dbt/DbText "calc_receipt_v2")
-                             (dbt/DbText "rcpt-l10n-typeset-20u") (dbt/DbInt 6)
-                             (dbt/DbText "ucg://cyber-lotus/comic/ep01#bubbles-vi")
-                             (dbt/DbText "typesetter-l10n-swarm")
-                             (dbt/DbText sha-m) (dbt/DbText sha-o)
-                             (dbt/DbInt 2000)
-                             (dbt/DbText "cas/sha256/ep01-bubbles-vi.json"))))
-        (wal/WalPut 8 (dbt/make-dbrow 806
-                        (vec (dbt/DbText "ep01") (dbt/DbText "published_release")
-                             (dbt/DbText "rel-cyber-lotus-ep01-v1") (dbt/DbInt 7)
-                             (dbt/DbText "ucg://cyber-lotus/comic/ep01#release")
-                             (dbt/DbText "owner-linh-studio")
-                             (dbt/DbText sha-m) (dbt/DbText sha-o)
-                             (dbt/DbInt 9500)
-                             (dbt/DbText "cas/sha256/ep01-release-bundle.json")))))))
+        (rec-row 802 "continuity_qc" "qc-ep01-ooda-pass" 7
+          "ucg://cyber-lotus/comic/ep01#qc" "agent-continuity-auditor" sha-m sha-o 9500
+          "aliendb/cyber-lotus/ep01/gen-2/base.adbw")
+        (rec-row 803 "calc_receipt_v2" "rcpt-author-50u" 1
+          "ucg://cyber-lotus/comic/ep01#bible" "creator-linh-author" sha-m sha-o 5000
+          "cas/sha256/turnaround-linh-v1.svg")
+        (rec-row 804 "calc_receipt_v2" "rcpt-mlx-coproc-30u" 5
+          "ucg://cyber-lotus/comic/ep01#layers" "coproc-mlx-node-01" sha-m sha-o 3000
+          "cas/sha256/ep01-p4-character-inpaint-v2.svg")
+        (rec-row 805 "calc_receipt_v2" "rcpt-l10n-typeset-20u" 6
+          "ucg://cyber-lotus/comic/ep01#bubbles-vi" "typesetter-l10n-swarm" sha-m sha-o 2000
+          "cas/sha256/ep01-bubbles-vi.json")
+        (rec-row 806 "published_release" "rel-cyber-lotus-ep01-v1" 7
+          u-rel "owner-linh-studio" sha-m sha-o 9500
+          "cas/sha256/ep01-release-bundle.json"))))
 
   ;; Builds the 6-row delta applied on O(1) db.branch fork when switching Step 2 from arc-opt-A to arc-opt-B.
   (def- stage-fork-arc-b-ops () -> (list wal/WalOp)
@@ -446,10 +436,19 @@
                                     (match (r2db/replay-verify-r2-bundle "aliendb-cyber-lotus-ep01" gen1-raw gen2-raw)
                                       ((res/Err e10) (res/Err e10))
                                       ((res/Ok rec-snap)
-                                       (res/Ok (make-casestudyexecution
-                                                 (at flow 0) (at flow 1) (at flow 2)
-                                                 sealed-db rec-snap r2-objs
-                                                 (at flow 3) (at flow 4)))))))))))))))))))))))))))
+                                       (let ((ex (make-casestudyexecution
+                                                   (at flow 0) (at flow 1) (at flow 2)
+                                                   sealed-db rec-snap r2-objs
+                                                   (at flow 3) (at flow 4))))
+                                         (if (verified-case-study-p ex)
+                                           (res/Ok ex)
+                                           (res/Err "CaseStudyExecution failed post-build invariants")))))))))))))))))))))))))))
+
+  ;; Verifies core Cyber-Lotus CaseStudyExecution release and R2 sealing invariants.
+  (def verified-case-study-p ((exec CaseStudyExecution)) -> bool
+    (and (fx>= (casestudyexecution-weighted-ooda-bps exec) 8400)
+         (fx= (casestudyexecution-impacted-downstream-count exec) 5)
+         (fx= (pvec-len (casestudyexecution-r2-objects exec)) 8)))
 
   ;; Serializes a deterministic JSON telemetry & AlienDB-R2 storage report for WebAssembly and Worker endpoints.
   (def case-study-summary-json ((exec CaseStudyExecution)) -> str

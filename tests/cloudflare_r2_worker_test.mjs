@@ -133,7 +133,7 @@ assert.equal(svgRes.headers.get("content-type"), "image/svg+xml");
 const svgText = await svgRes.text();
 assert.ok(svgText.includes("<svg"), "Expected valid SVG body from R2 CAS");
 
-// 4. Stateless Dual-Era MCP 2026-07-28 server card, discovery, era guards, batch, and full 16-tool agent workflow
+// 4. Stateless Dual-Era MCP 2026-07-28 server card, discovery, era guards, batch, and full 23-tool agent workflow
 const cardRes = await handleWorldRequest(
   new Request("https://api.world.ai-kit.net/.well-known/mcp/server-card.json"),
   env, ctx, wasmMod
@@ -142,7 +142,7 @@ assert.equal(cardRes.status, 200);
 const card = await cardRes.json();
 assert.equal(card.stateless, true);
 assert.equal(card.supportedVersions[0], "2026-07-28");
-assert.equal(card.toolCount, 16);
+assert.equal(card.toolCount, 23);
 
 const badMcpRes = await handleWorldRequest(
   new Request("https://api.world.ai-kit.net/mcp/v2", {
@@ -168,7 +168,7 @@ const discover = await discoverRes.json();
 assert.equal(discover.result.resultType, "complete");
 assert.equal(discover.result.cacheScope, "public");
 assert.equal(discover.result.ttlMs, 60000);
-assert.equal(discover.result.tools.length, 16);
+assert.equal(discover.result.tools.length, 23);
 
 // ping removed in 2026-07-28 (-32601); initialize fallback kept for 2025-11-25
 const pingRes = await handleWorldRequest(

@@ -6,6 +6,7 @@ import {
   syncLwwReplicaWithR2,
   verifyColdStartReplayFromR2
 } from "./aliendb_r2_runtime.mjs";
+import { assertSafeId, httpError } from "./studio_security.mjs";
 
 /**
  * Per-episode single-writer coordinator fencing AlienDB ADBW generation & Last-Write-Wins (LWW)
@@ -55,9 +56,14 @@ export class EpisodeAlienDbCoordinator extends DurableObject {
   }
 
   async syncLwwReplica(payload) {
-    const synced = await syncLwwReplicaWithR2(WORLD_WASM_MODULE, this.env.ALIENDB_R2, payload);
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+      throw httpError("DO syncLwwReplica payload must be an object", 400);
+    }
+    const seriesSlug = assertSafeId(payload.seriesSlug || "cyber-lotus", "seriesSlug");
+    const episodeId = assertSafeId(payload.episodeId || "ep01", "episodeId");
+    const synced = await syncLwwReplicaWithR2(WORLD_WASM_MODULE, this.env.ALIENDB_R2, { ...payload, seriesSlug, episodeId });
     const out = synced.outcome;
-    const epKey = `${payload.seriesSlug || "cyber-lotus"}:${payload.episodeId || "ep01"}`;
+    const epKey = `${seriesSlug}:${episodeId}`;
     this.ctx.storage.sql.exec(
       `INSERT INTO aliendb_r2_fence
          (episode_key, generation, head_lsn, lww_write_ms, lww_winner_tier, manifest_key, updated_at)
@@ -70,18 +76,23 @@ export class EpisodeAlienDbCoordinator extends DurableObject {
          manifest_key = excluded.manifest_key,
          updated_at = excluded.updated_at`,
       epKey,
-      out.generation,
-      out.lsn,
-      out.write_ms,
-      out.winner_tier,
-      `aliendb/${payload.seriesSlug || "cyber-lotus"}/${payload.episodeId || "ep01"}/MANIFEST.json`,
+      Math.max(1, Math.trunc(Number(out.generation) || 1)),
+      Math.max(0, Math.trunc(Number(out.lsn) || 0)),
+      Math.max(0, Math.trunc(Number(out.write_ms) || 0)),
+      String(out.winner_tier || "server-r2").slice(0, 32),
+      `aliendb/${seriesSlug}/${episodeId}/MANIFEST.json`,
       new Date().toISOString()
     );
     return synced;
   }
 
   async verifyFromR2(seriesSlug = "cyber-lotus", episodeId = "ep01") {
-    return verifyColdStartReplayFromR2(WORLD_WASM_MODULE, this.env.ALIENDB_R2, seriesSlug, episodeId);
+    return verifyColdStartReplayFromR2(
+      WORLD_WASM_MODULE,
+      this.env.ALIENDB_R2,
+      assertSafeId(seriesSlug, "seriesSlug"),
+      assertSafeId(episodeId, "episodeId")
+    );
   }
 }
 

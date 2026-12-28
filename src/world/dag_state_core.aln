@@ -15,6 +15,7 @@
           episodeoptiondag-stages episodeoptiondag-seen-keys
           SwitchOutcome make-switchoutcome
           switchoutcome-dag switchoutcome-impacted-steps
+          valid-step-p valid-quality-bps-p
           build-option-candidate new-episode-dag stage-at
           enqueue-step-job attach-stage-option select-step-option
           reconcile-downstream-stage all-stages-ready-p)
@@ -52,16 +53,28 @@
     (dag EpisodeOptionDag)
     (impacted-steps (pvec i64)))
 
+  ;; Validates that a Comic Studio DAG stage step lies in [1, 7].
+  (def valid-step-p ((step i64)) -> bool
+    (and (fx>= step 1) (fx<= step 7)))
+
+  ;; Validates that an option quality score lies in basis points [0, 10000].
+  (def valid-quality-bps-p ((bps i64)) -> bool
+    (and (fx>= bps 0) (fx<= bps 10000)))
+
   ;; Validates and constructs an OptionCandidate anchored to a canonical ucg:// URI.
   (def build-option-candidate ((option-id str) (raw-uri str) (parent-lineage str)
                                (summary str) (quality-bps i64) (by-agent bool) (cas-cid str))
     -> (res/Result OptionCandidate str)
-    (if (or (fx= (len option-id) 0) (fx= (len parent-lineage) 0))
-      (res/Err "OptionCandidate requires non-empty option-id and parent-lineage")
-      (match (ucg/parse-ucg-uri raw-uri)
-        ((res/Err e) (res/Err e))
-        ((res/Ok u)
-         (res/Ok (make-optioncandidate option-id u parent-lineage summary quality-bps by-agent cas-cid))))))
+    (cond
+      ((or (fx= (len option-id) 0) (fx= (len parent-lineage) 0))
+       (res/Err "OptionCandidate requires non-empty option-id and parent-lineage"))
+      ((not (valid-quality-bps-p quality-bps))
+       (res/Err "OptionCandidate quality-bps must be in 0..10000"))
+      (t
+       (match (ucg/parse-ucg-uri raw-uri)
+         ((res/Err e) (res/Err e))
+         ((res/Ok u)
+          (res/Ok (make-optioncandidate option-id u parent-lineage summary quality-bps by-agent cas-cid)))))))
 
   ;; Builds initial 7 pending StageNodes (steps 1..7).
   (def- init-stages-loop ((step i64) (acc (pvec StageNode))) -> (pvec StageNode)
@@ -109,7 +122,7 @@
     -> (res/Result EpisodeOptionDag str)
     (let ((keys (episodeoptiondag-seen-keys dag)))
       (cond
-        ((or (fx< step 1) (fx> step 7)) (res/Err "Stage step must be between 1 and 7"))
+        ((not (valid-step-p step)) (res/Err "Stage step must be between 1 and 7"))
         ((fx= (len idem-key) 0) (res/Err "Idempotency-Key must be non-empty"))
         ((has-str-loop keys idem-key 0 (pvec-len keys))
          (res/Err "Duplicate async job Idempotency-Key rejected"))
@@ -130,7 +143,7 @@
   (def attach-stage-option ((dag EpisodeOptionDag) (step i64)
                             (cand OptionCandidate) (auto-select bool))
     -> (res/Result EpisodeOptionDag str)
-    (if (or (fx< step 1) (fx> step 7))
+    (if (not (valid-step-p step))
       (res/Err "Stage step must be between 1 and 7")
       (let* ((cur (stage-at dag step))
              (opts (stagenode-options cur))
@@ -179,7 +192,7 @@
   ;; O(1) non-destructive active option switch preserving all sibling branches and propagating stale flags.
   (def select-step-option ((dag EpisodeOptionDag) (step i64) (option-id str))
     -> (res/Result SwitchOutcome str)
-    (if (or (fx< step 1) (fx> step 7))
+    (if (not (valid-step-p step))
       (res/Err "Stage step must be between 1 and 7")
       (let* ((cur (stage-at dag step))
              (opts (stagenode-options cur))
@@ -203,7 +216,7 @@
   ;; Resolves an upstream_changed stage via keep_current, selective_resync, or branch_new_candidate.
   (def reconcile-downstream-stage ((dag EpisodeOptionDag) (step i64) (action str))
     -> (res/Result EpisodeOptionDag str)
-    (if (or (fx< step 1) (fx> step 7))
+    (if (not (valid-step-p step))
       (res/Err "Stage step must be between 1 and 7")
       (let ((cur (stage-at dag step)))
         (if (fx= (len (stagenode-selected-id cur)) 0)

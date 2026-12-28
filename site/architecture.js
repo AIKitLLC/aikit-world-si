@@ -8,20 +8,20 @@
     verdict: "PASS",
     errors: 0,
     warnings: 0,
-    num_entities: 173,
+    num_entities: 220,
     unmapped_entities: 0,
     spec_coverage: 1.0,
     smells_total: 0,
-    cohesion_family: 0.7862,
+    cohesion_family: 0.833,
     metrics: {
-      BalancedArchitectureScore: 0.8648,
-      PrincipleAlignmentScore: 0.9191,
+      BalancedArchitectureScore: 0.8966,
+      PrincipleAlignmentScore: 0.9431,
       SmellDiscipline: 1.0,
-      RCI: 0.7799,
-      TurboMQ: 8.6854,
-      BasicMQ: 0.7896,
-      IntraConnectivity: 0.0998,
-      InterConnectivity: 0.021,
+      RCI: 0.8251,
+      TurboMQ: 9.2088,
+      BasicMQ: 0.8372,
+      IntraConnectivity: 0.0756,
+      InterConnectivity: 0.0129,
       TwoWayPairRatio: 0.0
     }
   };
@@ -1022,7 +1022,7 @@
       `;
     }
     return `
-      <svg viewBox="0 0 360 220" width="100%" height="auto" role="img" aria-label="Panel ${idx}">
+      <svg viewBox="0 0 360 220" width="360" height="220" style="width:100%;height:auto;display:block;" role="img" aria-label="Panel ${idx}">
         <rect x="1" y="1" width="358" height="218" rx="8" fill="#081014" stroke="#2a3d48" stroke-width="2" />
         ${bgSvg}${propSvg}${charSvg}${fxSvg}${bubbleSvg}
       </svg>
@@ -1368,17 +1368,17 @@
 
   // LEVEL 3: 11-Module Pure-Alien Architecture Graph & preview_impact Guard
   const MODULES = [
-    { id: "hot-api-mcp-plane", file: "hot_api_mcp_plane.aln", layer: "presentation", x: 268, y: 16, entities: 19 },
-    { id: "media-render-workers", file: "media_render_workers.aln", layer: "infrastructure", x: 14, y: 90, entities: 11 },
-    { id: "typesetting-export-worker", file: "typesetting_export_worker.aln", layer: "infrastructure", x: 526, y: 90, entities: 9 },
-    { id: "lww-replica-sync", file: "lww_replica_sync.aln", layer: "application", x: 184, y: 90, entities: 19 },
-    { id: "comic-case-study", file: "comic_case_study.aln", layer: "application", x: 354, y: 90, entities: 17 },
-    { id: "comic-pipeline", file: "comic_pipeline.aln", layer: "application", x: 268, y: 150, entities: 14 },
-    { id: "aliendb-r2-store", file: "aliendb_r2_store.aln", layer: "domain", x: 52, y: 214, entities: 19 },
-    { id: "attribution-evals", file: "attribution_evals.aln", layer: "domain", x: 268, y: 214, entities: 17 },
-    { id: "dag-state-core", file: "dag_state_core.aln", layer: "domain", x: 484, y: 214, entities: 18 },
-    { id: "ucg-ip-graph", file: "ucg_ip_graph.aln", layer: "foundation", x: 182, y: 276, entities: 16 },
-    { id: "governance-gates", file: "governance_gates.aln", layer: "foundation", x: 398, y: 276, entities: 13 }
+    { id: "hot-api-mcp-plane", file: "hot_api_mcp_plane.aln", layer: "presentation", x: 268, y: 16, entities: 20 },
+    { id: "media-render-workers", file: "media_render_workers.aln", layer: "infrastructure", x: 14, y: 90, entities: 20 },
+    { id: "typesetting-export-worker", file: "typesetting_export_worker.aln", layer: "infrastructure", x: 526, y: 90, entities: 20 },
+    { id: "lww-replica-sync", file: "lww_replica_sync.aln", layer: "application", x: 184, y: 90, entities: 20 },
+    { id: "comic-case-study", file: "comic_case_study.aln", layer: "application", x: 354, y: 90, entities: 20 },
+    { id: "comic-pipeline", file: "comic_pipeline.aln", layer: "application", x: 268, y: 150, entities: 20 },
+    { id: "aliendb-r2-store", file: "aliendb_r2_store.aln", layer: "domain", x: 52, y: 214, entities: 20 },
+    { id: "attribution-evals", file: "attribution_evals.aln", layer: "domain", x: 268, y: 214, entities: 20 },
+    { id: "dag-state-core", file: "dag_state_core.aln", layer: "domain", x: 484, y: 214, entities: 20 },
+    { id: "ucg-ip-graph", file: "ucg_ip_graph.aln", layer: "foundation", x: 182, y: 276, entities: 20 },
+    { id: "governance-gates", file: "governance_gates.aln", layer: "foundation", x: 398, y: 276, entities: 20 }
   ];
 
   const ALLOWED_EDGES = [
@@ -1393,7 +1393,6 @@
     ["media-render-workers", "attribution-evals"],
     ["typesetting-export-worker", "dag-state-core"],
     ["typesetting-export-worker", "ucg-ip-graph"],
-    ["aliendb-r2-store", "ucg-ip-graph"],
     ["dag-state-core", "ucg-ip-graph"],
     ["attribution-evals", "ucg-ip-graph"]
   ];

@@ -1,13 +1,13 @@
 {
   "graph": {
-    "num_entities": 173,
-    "num_edges": 318,
-    "class_count": 43,
-    "function_count": 130,
+    "num_entities": 220,
+    "num_edges": 383,
+    "class_count": 45,
+    "function_count": 175,
     "method_count": 0,
     "entity_kind_counts": {
-      "class": 43,
-      "function": 130
+      "class": 45,
+      "function": 175
     },
     "entities": {
       "world.aliendb_r2_store.R2ObjectEntry": {
@@ -31,15 +31,15 @@
         "language": "alien",
         "file_path": "world/aliendb_r2_store.aln"
       },
-      "world.aliendb_r2_store.make-col": {
-        "name": "make-col",
+      "world.aliendb_r2_store.safe-cas-key-loop": {
+        "name": "safe-cas-key-loop",
         "package": "world.aliendb_r2_store",
         "kind": "function",
         "language": "alien",
         "file_path": "world/aliendb_r2_store.aln"
       },
-      "world.aliendb_r2_store.register-comic-tables": {
-        "name": "register-comic-tables",
+      "world.aliendb_r2_store.parse-cols-loop": {
+        "name": "parse-cols-loop",
         "package": "world.aliendb_r2_store",
         "kind": "function",
         "language": "alien",
@@ -220,6 +220,27 @@
         "language": "alien",
         "file_path": "world/attribution_evals.aln"
       },
+      "world.attribution_evals.valid-bps-p": {
+        "name": "valid-bps-p",
+        "package": "world.attribution_evals",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/attribution_evals.aln"
+      },
+      "world.attribution_evals.valid-scorecard-p": {
+        "name": "valid-scorecard-p",
+        "package": "world.attribution_evals",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/attribution_evals.aln"
+      },
+      "world.attribution_evals.receipt-valid-for-actor-p": {
+        "name": "receipt-valid-for-actor-p",
+        "package": "world.attribution_evals",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/attribution_evals.aln"
+      },
       "world.attribution_evals.weighted-ooda-bps": {
         "name": "weighted-ooda-bps",
         "package": "world.attribution_evals",
@@ -285,6 +306,20 @@
       },
       "world.comic_case_study.make-opt-row": {
         "name": "make-opt-row",
+        "package": "world.comic_case_study",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_case_study.aln"
+      },
+      "world.comic_case_study.char-row": {
+        "name": "char-row",
+        "package": "world.comic_case_study",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_case_study.aln"
+      },
+      "world.comic_case_study.rec-row": {
+        "name": "rec-row",
         "package": "world.comic_case_study",
         "kind": "function",
         "language": "alien",
@@ -381,6 +416,13 @@
         "language": "alien",
         "file_path": "world/comic_case_study.aln"
       },
+      "world.comic_case_study.verified-case-study-p": {
+        "name": "verified-case-study-p",
+        "package": "world.comic_case_study",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_case_study.aln"
+      },
       "world.comic_case_study.case-study-summary-json": {
         "name": "case-study-summary-json",
         "package": "world.comic_case_study",
@@ -420,6 +462,48 @@
         "name": "ComicStudioOrchestrator",
         "package": "world.comic_pipeline",
         "kind": "class",
+        "language": "alien",
+        "file_path": "world/comic_pipeline.aln"
+      },
+      "world.comic_pipeline.LayoutConfig": {
+        "name": "LayoutConfig",
+        "package": "world.comic_pipeline",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/comic_pipeline.aln"
+      },
+      "world.comic_pipeline.valid-layout-mode-p": {
+        "name": "valid-layout-mode-p",
+        "package": "world.comic_pipeline",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_pipeline.aln"
+      },
+      "world.comic_pipeline.validate-layout-config": {
+        "name": "validate-layout-config",
+        "package": "world.comic_pipeline",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_pipeline.aln"
+      },
+      "world.comic_pipeline.tension-vals-loop": {
+        "name": "tension-vals-loop",
+        "package": "world.comic_pipeline",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_pipeline.aln"
+      },
+      "world.comic_pipeline.valid-tension-curve-p": {
+        "name": "valid-tension-curve-p",
+        "package": "world.comic_pipeline",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/comic_pipeline.aln"
+      },
+      "world.comic_pipeline.validate-surgical-suggestion": {
+        "name": "validate-surgical-suggestion",
+        "package": "world.comic_pipeline",
+        "kind": "function",
         "language": "alien",
         "file_path": "world/comic_pipeline.aln"
       },
@@ -511,6 +595,20 @@
         "name": "SwitchOutcome",
         "package": "world.dag_state_core",
         "kind": "class",
+        "language": "alien",
+        "file_path": "world/dag_state_core.aln"
+      },
+      "world.dag_state_core.valid-step-p": {
+        "name": "valid-step-p",
+        "package": "world.dag_state_core",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/dag_state_core.aln"
+      },
+      "world.dag_state_core.valid-quality-bps-p": {
+        "name": "valid-quality-bps-p",
+        "package": "world.dag_state_core",
+        "kind": "function",
         "language": "alien",
         "file_path": "world/dag_state_core.aln"
       },
@@ -647,6 +745,27 @@
         "language": "alien",
         "file_path": "world/governance_gates.aln"
       },
+      "world.governance_gates.safe-ident-loop": {
+        "name": "safe-ident-loop",
+        "package": "world.governance_gates",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/governance_gates.aln"
+      },
+      "world.governance_gates.valid-org-slug-p": {
+        "name": "valid-org-slug-p",
+        "package": "world.governance_gates",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/governance_gates.aln"
+      },
+      "world.governance_gates.can-publish-role-p": {
+        "name": "can-publish-role-p",
+        "package": "world.governance_gates",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/governance_gates.aln"
+      },
       "world.governance_gates.parse-passkey-actor": {
         "name": "parse-passkey-actor",
         "package": "world.governance_gates",
@@ -675,8 +794,36 @@
         "language": "alien",
         "file_path": "world/governance_gates.aln"
       },
+      "world.governance_gates.release-cycles-conserved": {
+        "name": "release-cycles-conserved",
+        "package": "world.governance_gates",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/governance_gates.aln"
+      },
       "world.governance_gates.debit-budget": {
         "name": "debit-budget",
+        "package": "world.governance_gates",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/governance_gates.aln"
+      },
+      "world.governance_gates.refund-budget": {
+        "name": "refund-budget",
+        "package": "world.governance_gates",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/governance_gates.aln"
+      },
+      "world.governance_gates.refund-draft-cycles": {
+        "name": "refund-draft-cycles",
+        "package": "world.governance_gates",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/governance_gates.aln"
+      },
+      "world.governance_gates.engage-kill-switch": {
+        "name": "engage-kill-switch",
         "package": "world.governance_gates",
         "kind": "function",
         "language": "alien",
@@ -808,6 +955,13 @@
         "language": "alien",
         "file_path": "world/hot_api_mcp_plane.aln"
       },
+      "world.hot_api_mcp_plane.tool-count": {
+        "name": "tool-count",
+        "package": "world.hot_api_mcp_plane",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/hot_api_mcp_plane.aln"
+      },
       "world.hot_api_mcp_plane.discover-tools": {
         "name": "discover-tools",
         "package": "world.hot_api_mcp_plane",
@@ -920,6 +1074,13 @@
         "language": "alien",
         "file_path": "world/lww_replica_sync.aln"
       },
+      "world.lww_replica_sync.json-safe-str-loop": {
+        "name": "json-safe-str-loop",
+        "package": "world.lww_replica_sync",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/lww_replica_sync.aln"
+      },
       "world.lww_replica_sync.apply-lww-stage-switch": {
         "name": "apply-lww-stage-switch",
         "package": "world.lww_replica_sync",
@@ -1011,6 +1172,69 @@
         "language": "alien",
         "file_path": "world/media_render_workers.aln"
       },
+      "world.media_render_workers.valid-layer-role-p": {
+        "name": "valid-layer-role-p",
+        "package": "world.media_render_workers",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/media_render_workers.aln"
+      },
+      "world.media_render_workers.valid-panel-index-p": {
+        "name": "valid-panel-index-p",
+        "package": "world.media_render_workers",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/media_render_workers.aln"
+      },
+      "world.media_render_workers.valid-consistency-bps-p": {
+        "name": "valid-consistency-bps-p",
+        "package": "world.media_render_workers",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/media_render_workers.aln"
+      },
+      "world.media_render_workers.all-layers-valid-loop": {
+        "name": "all-layers-valid-loop",
+        "package": "world.media_render_workers",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/media_render_workers.aln"
+      },
+      "world.media_render_workers.role-mask-loop": {
+        "name": "role-mask-loop",
+        "package": "world.media_render_workers",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/media_render_workers.aln"
+      },
+      "world.media_render_workers.layer-stack-role-mask": {
+        "name": "layer-stack-role-mask",
+        "package": "world.media_render_workers",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/media_render_workers.aln"
+      },
+      "world.media_render_workers.has-layer-cid-loop": {
+        "name": "has-layer-cid-loop",
+        "package": "world.media_render_workers",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/media_render_workers.aln"
+      },
+      "world.media_render_workers.count-reused-loop": {
+        "name": "count-reused-loop",
+        "package": "world.media_render_workers",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/media_render_workers.aln"
+      },
+      "world.media_render_workers.count-reused-layers": {
+        "name": "count-reused-layers",
+        "package": "world.media_render_workers",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/media_render_workers.aln"
+      },
       "world.media_render_workers.default-media-worker-pool": {
         "name": "default-media-worker-pool",
         "package": "world.media_render_workers",
@@ -1057,6 +1281,83 @@
         "name": "PackagedExportArtifact",
         "package": "world.typesetting_export_worker",
         "kind": "class",
+        "language": "alien",
+        "file_path": "world/typesetting_export_worker.aln"
+      },
+      "world.typesetting_export_worker.BubbleRect": {
+        "name": "BubbleRect",
+        "package": "world.typesetting_export_worker",
+        "kind": "class",
+        "language": "alien",
+        "file_path": "world/typesetting_export_worker.aln"
+      },
+      "world.typesetting_export_worker.valid-bubble-style-p": {
+        "name": "valid-bubble-style-p",
+        "package": "world.typesetting_export_worker",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/typesetting_export_worker.aln"
+      },
+      "world.typesetting_export_worker.safe-svg-path-loop": {
+        "name": "safe-svg-path-loop",
+        "package": "world.typesetting_export_worker",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/typesetting_export_worker.aln"
+      },
+      "world.typesetting_export_worker.valid-svg-path-safe-p": {
+        "name": "valid-svg-path-safe-p",
+        "package": "world.typesetting_export_worker",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/typesetting_export_worker.aln"
+      },
+      "world.typesetting_export_worker.bubble-in-viewport-p": {
+        "name": "bubble-in-viewport-p",
+        "package": "world.typesetting_export_worker",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/typesetting_export_worker.aln"
+      },
+      "world.typesetting_export_worker.rects-overlap-p": {
+        "name": "rects-overlap-p",
+        "package": "world.typesetting_export_worker",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/typesetting_export_worker.aln"
+      },
+      "world.typesetting_export_worker.sfx-safe-zone-clear-p": {
+        "name": "sfx-safe-zone-clear-p",
+        "package": "world.typesetting_export_worker",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/typesetting_export_worker.aln"
+      },
+      "world.typesetting_export_worker.clamp-bubble-rect": {
+        "name": "clamp-bubble-rect",
+        "package": "world.typesetting_export_worker",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/typesetting_export_worker.aln"
+      },
+      "world.typesetting_export_worker.export-format-extension": {
+        "name": "export-format-extension",
+        "package": "world.typesetting_export_worker",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/typesetting_export_worker.aln"
+      },
+      "world.typesetting_export_worker.count-locale-loop": {
+        "name": "count-locale-loop",
+        "package": "world.typesetting_export_worker",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/typesetting_export_worker.aln"
+      },
+      "world.typesetting_export_worker.count-matching-locale-bubbles": {
+        "name": "count-matching-locale-bubbles",
+        "package": "world.typesetting_export_worker",
+        "kind": "function",
         "language": "alien",
         "file_path": "world/typesetting_export_worker.aln"
       },
@@ -1158,6 +1459,27 @@
         "language": "alien",
         "file_path": "world/ucg_ip_graph.aln"
       },
+      "world.ucg_ip_graph.safe-seg-byte-p": {
+        "name": "safe-seg-byte-p",
+        "package": "world.ucg_ip_graph",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/ucg_ip_graph.aln"
+      },
+      "world.ucg_ip_graph.safe-segment-loop": {
+        "name": "safe-segment-loop",
+        "package": "world.ucg_ip_graph",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/ucg_ip_graph.aln"
+      },
+      "world.ucg_ip_graph.valid-ucg-segment-p": {
+        "name": "valid-ucg-segment-p",
+        "package": "world.ucg_ip_graph",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/ucg_ip_graph.aln"
+      },
       "world.ucg_ip_graph.valid-hex-color-p": {
         "name": "valid-hex-color-p",
         "package": "world.ucg_ip_graph",
@@ -1181,6 +1503,13 @@
       },
       "world.ucg_ip_graph.canonical-ucg-string": {
         "name": "canonical-ucg-string",
+        "package": "world.ucg_ip_graph",
+        "kind": "function",
+        "language": "alien",
+        "file_path": "world/ucg_ip_graph.aln"
+      },
+      "world.ucg_ip_graph.same-ucg-anchor-p": {
+        "name": "same-ucg-anchor-p",
         "package": "world.ucg_ip_graph",
         "kind": "function",
         "language": "alien",
@@ -1229,13 +1558,8 @@
         "relation": "calls"
       },
       {
-        "source": "world.aliendb_r2_store.register-comic-tables",
-        "target": "world.aliendb_r2_store.make-col",
-        "relation": "calls"
-      },
-      {
         "source": "world.aliendb_r2_store.build-empty-comic-template",
-        "target": "world.aliendb_r2_store.register-comic-tables",
+        "target": "world.aliendb_r2_store.parse-cols-loop",
         "relation": "calls"
       },
       {
@@ -1251,6 +1575,11 @@
       {
         "source": "world.aliendb_r2_store.init-episode-aliendb",
         "target": "world.aliendb_r2_store.comic-aliendb-schema-id",
+        "relation": "calls"
+      },
+      {
+        "source": "world.aliendb_r2_store.init-episode-aliendb",
+        "target": "world.aliendb_r2_store.safe-cas-key-loop",
         "relation": "calls"
       },
       {
@@ -1275,17 +1604,7 @@
       },
       {
         "source": "world.aliendb_r2_store.put-r2-cas-object",
-        "target": "world.ucg_ip_graph.build-cas-chunk",
-        "relation": "calls"
-      },
-      {
-        "source": "world.aliendb_r2_store.put-r2-cas-object",
-        "target": "world.ucg_ip_graph.CasChunkRef",
-        "relation": "calls"
-      },
-      {
-        "source": "world.aliendb_r2_store.put-r2-cas-object",
-        "target": "world.ucg_ip_graph.parse-ucg-uri",
+        "target": "world.aliendb_r2_store.safe-cas-key-loop",
         "relation": "calls"
       },
       {
@@ -1429,6 +1748,21 @@
         "relation": "calls"
       },
       {
+        "source": "world.attribution_evals.valid-scorecard-p",
+        "target": "world.attribution_evals.ContinuityScorecard",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.valid-scorecard-p",
+        "target": "world.attribution_evals.valid-bps-p",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.receipt-valid-for-actor-p",
+        "target": "world.attribution_evals.CalcReceiptV2",
+        "relation": "calls"
+      },
+      {
         "source": "world.attribution_evals.weighted-ooda-bps",
         "target": "world.attribution_evals.ContinuityScorecard",
         "relation": "calls"
@@ -1475,12 +1809,22 @@
       },
       {
         "source": "world.attribution_evals.settle-release-scores",
+        "target": "world.attribution_evals.valid-scorecard-p",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.settle-release-scores",
         "target": "world.attribution_evals.weighted-ooda-bps",
         "relation": "calls"
       },
       {
         "source": "world.attribution_evals.sum-release-receipts",
         "target": "world.attribution_evals.CalcReceiptV2",
+        "relation": "calls"
+      },
+      {
+        "source": "world.attribution_evals.sum-release-receipts",
+        "target": "world.attribution_evals.receipt-valid-for-actor-p",
         "relation": "calls"
       },
       {
@@ -1516,6 +1860,11 @@
       {
         "source": "world.comic_case_study.CaseStudyExecution",
         "target": "world.aliendb_r2_store.R2ObjectEntry",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.stage1-and-2-ops",
+        "target": "world.comic_case_study.char-row",
         "relation": "calls"
       },
       {
@@ -1559,6 +1908,11 @@
         "relation": "calls"
       },
       {
+        "source": "world.comic_case_study.stage5-render-and-inpaint-ops",
+        "target": "world.comic_case_study.rec-row",
+        "relation": "calls"
+      },
+      {
         "source": "world.comic_case_study.stage6-multilocale-bubble-ops",
         "target": "world.comic_case_study.bubble-row",
         "relation": "calls"
@@ -1581,6 +1935,11 @@
       {
         "source": "world.comic_case_study.stage7-qc-and-release-ops",
         "target": "world.comic_case_study.make-stage-row",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.stage7-qc-and-release-ops",
+        "target": "world.comic_case_study.rec-row",
         "relation": "calls"
       },
       {
@@ -1734,6 +2093,16 @@
         "relation": "calls"
       },
       {
+        "source": "world.comic_case_study.run-cyber-lotus-case-study",
+        "target": "world.comic_case_study.verified-case-study-p",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_case_study.verified-case-study-p",
+        "target": "world.comic_case_study.CaseStudyExecution",
+        "relation": "calls"
+      },
+      {
         "source": "world.comic_case_study.case-study-summary-json",
         "target": "world.comic_case_study.CaseStudyExecution",
         "relation": "calls"
@@ -1761,6 +2130,26 @@
       {
         "source": "world.comic_pipeline.ComicStudioOrchestrator",
         "target": "world.governance_gates.GovernanceGatekeeper",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.validate-layout-config",
+        "target": "world.comic_pipeline.LayoutConfig",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.validate-layout-config",
+        "target": "world.comic_pipeline.valid-layout-mode-p",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.valid-tension-curve-p",
+        "target": "world.comic_pipeline.tension-vals-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.comic_pipeline.validate-surgical-suggestion",
+        "target": "world.comic_pipeline.SurgicalSuggestionRequest",
         "relation": "calls"
       },
       {
@@ -1874,6 +2263,11 @@
         "relation": "calls"
       },
       {
+        "source": "world.comic_pipeline.submit-surgical-suggestion",
+        "target": "world.comic_pipeline.validate-surgical-suggestion",
+        "relation": "calls"
+      },
+      {
         "source": "world.comic_pipeline.seed-orchestrator-stage-pair",
         "target": "world.comic_pipeline.ComicStudioOrchestrator",
         "relation": "calls"
@@ -1969,6 +2363,11 @@
         "relation": "calls"
       },
       {
+        "source": "world.dag_state_core.build-option-candidate",
+        "target": "world.dag_state_core.valid-quality-bps-p",
+        "relation": "calls"
+      },
+      {
         "source": "world.dag_state_core.init-stages-loop",
         "target": "world.dag_state_core.StageNode",
         "relation": "calls"
@@ -2029,6 +2428,11 @@
         "relation": "calls"
       },
       {
+        "source": "world.dag_state_core.enqueue-step-job",
+        "target": "world.dag_state_core.valid-step-p",
+        "relation": "calls"
+      },
+      {
         "source": "world.dag_state_core.attach-stage-option",
         "target": "world.dag_state_core.EpisodeOptionDag",
         "relation": "calls"
@@ -2056,6 +2460,11 @@
       {
         "source": "world.dag_state_core.attach-stage-option",
         "target": "world.dag_state_core.stage-at",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.attach-stage-option",
+        "target": "world.dag_state_core.valid-step-p",
         "relation": "calls"
       },
       {
@@ -2094,6 +2503,11 @@
         "relation": "calls"
       },
       {
+        "source": "world.dag_state_core.select-step-option",
+        "target": "world.dag_state_core.valid-step-p",
+        "relation": "calls"
+      },
+      {
         "source": "world.dag_state_core.reconcile-downstream-stage",
         "target": "world.dag_state_core.EpisodeOptionDag",
         "relation": "calls"
@@ -2111,6 +2525,11 @@
       {
         "source": "world.dag_state_core.reconcile-downstream-stage",
         "target": "world.dag_state_core.stage-at",
+        "relation": "calls"
+      },
+      {
+        "source": "world.dag_state_core.reconcile-downstream-stage",
+        "target": "world.dag_state_core.valid-step-p",
         "relation": "calls"
       },
       {
@@ -2139,6 +2558,11 @@
         "relation": "calls"
       },
       {
+        "source": "world.governance_gates.valid-org-slug-p",
+        "target": "world.governance_gates.safe-ident-loop",
+        "relation": "calls"
+      },
+      {
         "source": "world.governance_gates.parse-passkey-actor",
         "target": "world.governance_gates.PasskeyPrincipal",
         "relation": "calls"
@@ -2146,6 +2570,16 @@
       {
         "source": "world.governance_gates.parse-passkey-actor",
         "target": "world.governance_gates.role-rank-from-code",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.parse-passkey-actor",
+        "target": "world.governance_gates.safe-ident-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.parse-passkey-actor",
+        "target": "world.governance_gates.valid-org-slug-p",
         "relation": "calls"
       },
       {
@@ -2171,6 +2605,41 @@
       {
         "source": "world.governance_gates.debit-budget",
         "target": "world.governance_gates.ReverseGasBudget",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.refund-budget",
+        "target": "world.governance_gates.ReverseGasBudget",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.refund-draft-cycles",
+        "target": "world.governance_gates.GovernanceGatekeeper",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.refund-draft-cycles",
+        "target": "world.governance_gates.refund-budget",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.engage-kill-switch",
+        "target": "world.governance_gates.GovernanceGatekeeper",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.engage-kill-switch",
+        "target": "world.governance_gates.HardGatePolicy",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.engage-kill-switch",
+        "target": "world.governance_gates.parse-passkey-actor",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.engage-kill-switch",
+        "target": "world.governance_gates.PasskeyPrincipal",
         "relation": "calls"
       },
       {
@@ -2201,6 +2670,11 @@
       {
         "source": "world.governance_gates.authorize-public-release",
         "target": "world.governance_gates.GovernanceGatekeeper",
+        "relation": "calls"
+      },
+      {
+        "source": "world.governance_gates.authorize-public-release",
+        "target": "world.governance_gates.can-publish-role-p",
         "relation": "calls"
       },
       {
@@ -2301,6 +2775,11 @@
       {
         "source": "world.hot_api_mcp_plane.filter-tools-loop",
         "target": "world.hot_api_mcp_plane.str-contains-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.hot_api_mcp_plane.tool-count",
+        "target": "world.hot_api_mcp_plane.HotMcpGateway",
         "relation": "calls"
       },
       {
@@ -2480,6 +2959,11 @@
       },
       {
         "source": "world.lww_replica_sync.apply-lww-stage-switch",
+        "target": "world.lww_replica_sync.json-safe-str-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.lww_replica_sync.apply-lww-stage-switch",
         "target": "world.lww_replica_sync.mark-downstream-stages-snap",
         "relation": "calls"
       },
@@ -2574,6 +3058,56 @@
         "relation": "calls"
       },
       {
+        "source": "world.media_render_workers.all-layers-valid-loop",
+        "target": "world.media_render_workers.PanelLayerEntry",
+        "relation": "calls"
+      },
+      {
+        "source": "world.media_render_workers.all-layers-valid-loop",
+        "target": "world.media_render_workers.valid-layer-role-p",
+        "relation": "calls"
+      },
+      {
+        "source": "world.media_render_workers.role-mask-loop",
+        "target": "world.media_render_workers.PanelLayerEntry",
+        "relation": "calls"
+      },
+      {
+        "source": "world.media_render_workers.layer-stack-role-mask",
+        "target": "world.media_render_workers.PanelLayerEntry",
+        "relation": "calls"
+      },
+      {
+        "source": "world.media_render_workers.layer-stack-role-mask",
+        "target": "world.media_render_workers.role-mask-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.media_render_workers.has-layer-cid-loop",
+        "target": "world.media_render_workers.PanelLayerEntry",
+        "relation": "calls"
+      },
+      {
+        "source": "world.media_render_workers.count-reused-loop",
+        "target": "world.media_render_workers.PanelLayerEntry",
+        "relation": "calls"
+      },
+      {
+        "source": "world.media_render_workers.count-reused-loop",
+        "target": "world.media_render_workers.has-layer-cid-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.media_render_workers.count-reused-layers",
+        "target": "world.media_render_workers.PanelLayerEntry",
+        "relation": "calls"
+      },
+      {
+        "source": "world.media_render_workers.count-reused-layers",
+        "target": "world.media_render_workers.count-reused-loop",
+        "relation": "calls"
+      },
+      {
         "source": "world.media_render_workers.default-media-worker-pool",
         "target": "world.media_render_workers.MediaRenderWorkerPool",
         "relation": "calls"
@@ -2581,6 +3115,26 @@
       {
         "source": "world.media_render_workers.validate-layered-asset",
         "target": "world.media_render_workers.LayeredPanelAsset",
+        "relation": "calls"
+      },
+      {
+        "source": "world.media_render_workers.validate-layered-asset",
+        "target": "world.media_render_workers.all-layers-valid-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.media_render_workers.validate-layered-asset",
+        "target": "world.media_render_workers.layer-stack-role-mask",
+        "relation": "calls"
+      },
+      {
+        "source": "world.media_render_workers.validate-layered-asset",
+        "target": "world.media_render_workers.valid-consistency-bps-p",
+        "relation": "calls"
+      },
+      {
+        "source": "world.media_render_workers.validate-layered-asset",
+        "target": "world.media_render_workers.valid-panel-index-p",
         "relation": "calls"
       },
       {
@@ -2634,8 +3188,63 @@
         "relation": "calls"
       },
       {
+        "source": "world.typesetting_export_worker.valid-svg-path-safe-p",
+        "target": "world.typesetting_export_worker.safe-svg-path-loop",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.bubble-in-viewport-p",
+        "target": "world.typesetting_export_worker.BubbleRect",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.rects-overlap-p",
+        "target": "world.typesetting_export_worker.BubbleRect",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.sfx-safe-zone-clear-p",
+        "target": "world.typesetting_export_worker.BubbleRect",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.sfx-safe-zone-clear-p",
+        "target": "world.typesetting_export_worker.rects-overlap-p",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.clamp-bubble-rect",
+        "target": "world.typesetting_export_worker.BubbleRect",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.count-locale-loop",
+        "target": "world.typesetting_export_worker.VectorSpeechBubble",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.count-matching-locale-bubbles",
+        "target": "world.typesetting_export_worker.VectorSpeechBubble",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.count-matching-locale-bubbles",
+        "target": "world.typesetting_export_worker.count-locale-loop",
+        "relation": "calls"
+      },
+      {
         "source": "world.typesetting_export_worker.valid-bubble-p",
         "target": "world.typesetting_export_worker.VectorSpeechBubble",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.valid-bubble-p",
+        "target": "world.typesetting_export_worker.valid-bubble-style-p",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.valid-bubble-p",
+        "target": "world.typesetting_export_worker.valid-svg-path-safe-p",
         "relation": "calls"
       },
       {
@@ -2661,6 +3270,11 @@
       {
         "source": "world.typesetting_export_worker.compile-locale-typesetting",
         "target": "world.typesetting_export_worker.VectorSpeechBubble",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.compile-locale-typesetting",
+        "target": "world.typesetting_export_worker.count-matching-locale-bubbles",
         "relation": "calls"
       },
       {
@@ -2691,6 +3305,11 @@
       {
         "source": "world.typesetting_export_worker.package-distribution-bundle",
         "target": "world.dag_state_core.build-option-candidate",
+        "relation": "calls"
+      },
+      {
+        "source": "world.typesetting_export_worker.package-distribution-bundle",
+        "target": "world.typesetting_export_worker.export-format-extension",
         "relation": "calls"
       },
       {
@@ -2739,6 +3358,16 @@
         "relation": "calls"
       },
       {
+        "source": "world.ucg_ip_graph.safe-segment-loop",
+        "target": "world.ucg_ip_graph.safe-seg-byte-p",
+        "relation": "calls"
+      },
+      {
+        "source": "world.ucg_ip_graph.valid-ucg-segment-p",
+        "target": "world.ucg_ip_graph.safe-segment-loop",
+        "relation": "calls"
+      },
+      {
         "source": "world.ucg_ip_graph.valid-hex-color-p",
         "target": "world.ucg_ip_graph.hex6-loop",
         "relation": "calls"
@@ -2759,8 +3388,23 @@
         "relation": "calls"
       },
       {
+        "source": "world.ucg_ip_graph.parse-ucg-uri",
+        "target": "world.ucg_ip_graph.valid-ucg-segment-p",
+        "relation": "calls"
+      },
+      {
         "source": "world.ucg_ip_graph.canonical-ucg-string",
         "target": "world.ucg_ip_graph.UcgUri",
+        "relation": "calls"
+      },
+      {
+        "source": "world.ucg_ip_graph.same-ucg-anchor-p",
+        "target": "world.ucg_ip_graph.UcgUri",
+        "relation": "calls"
+      },
+      {
+        "source": "world.ucg_ip_graph.same-ucg-anchor-p",
+        "target": "world.ucg_ip_graph.canonical-ucg-string",
         "relation": "calls"
       },
       {
@@ -2779,8 +3423,18 @@
         "relation": "calls"
       },
       {
+        "source": "world.ucg_ip_graph.build-character-bible",
+        "target": "world.ucg_ip_graph.valid-ucg-segment-p",
+        "relation": "calls"
+      },
+      {
         "source": "world.ucg_ip_graph.build-cas-chunk",
         "target": "world.ucg_ip_graph.CasChunkRef",
+        "relation": "calls"
+      },
+      {
+        "source": "world.ucg_ip_graph.build-cas-chunk",
+        "target": "world.ucg_ip_graph.valid-ucg-segment-p",
         "relation": "calls"
       },
       {
@@ -2819,8 +3473,8 @@
         "world.aliendb_r2_store.R2ObjectEntry",
         "world.aliendb_r2_store.AlienDbR2State",
         "world.aliendb_r2_store.comic-aliendb-schema-id",
-        "world.aliendb_r2_store.make-col",
-        "world.aliendb_r2_store.register-comic-tables",
+        "world.aliendb_r2_store.safe-cas-key-loop",
+        "world.aliendb_r2_store.parse-cols-loop",
         "world.aliendb_r2_store.build-empty-comic-template",
         "world.aliendb_r2_store.init-episode-aliendb",
         "world.aliendb_r2_store.apply-wal-ops-loop",
@@ -2848,6 +3502,9 @@
         "world.attribution_evals.all-hex-loop",
         "world.attribution_evals.sha256-digest",
         "world.attribution_evals.mint-verified-receipt",
+        "world.attribution_evals.valid-bps-p",
+        "world.attribution_evals.valid-scorecard-p",
+        "world.attribution_evals.receipt-valid-for-actor-p",
         "world.attribution_evals.weighted-ooda-bps",
         "world.attribution_evals.default-comic-ooda-gate",
         "world.attribution_evals.new-anti-farming-ledger",
@@ -2860,6 +3517,8 @@
         "world.comic_case_study.CaseStudyExecution",
         "world.comic_case_study.make-stage-row",
         "world.comic_case_study.make-opt-row",
+        "world.comic_case_study.char-row",
+        "world.comic_case_study.rec-row",
         "world.comic_case_study.stage1-and-2-ops",
         "world.comic_case_study.stage3-and-4-ops",
         "world.comic_case_study.panel-layer-row",
@@ -2873,6 +3532,7 @@
         "world.comic_case_study.stage-cas-svg-assets",
         "world.comic_case_study.run-orchestrator-flow",
         "world.comic_case_study.run-cyber-lotus-case-study",
+        "world.comic_case_study.verified-case-study-p",
         "world.comic_case_study.case-study-summary-json"
       ],
       "world.comic_pipeline": [
@@ -2881,6 +3541,12 @@
         "world.comic_pipeline.SurgicalSuggestionRequest",
         "world.comic_pipeline.PipelineAuditEntry",
         "world.comic_pipeline.ComicStudioOrchestrator",
+        "world.comic_pipeline.LayoutConfig",
+        "world.comic_pipeline.valid-layout-mode-p",
+        "world.comic_pipeline.validate-layout-config",
+        "world.comic_pipeline.tension-vals-loop",
+        "world.comic_pipeline.valid-tension-curve-p",
+        "world.comic_pipeline.validate-surgical-suggestion",
         "world.comic_pipeline.validate-intent",
         "world.comic_pipeline.new-comic-orchestrator",
         "world.comic_pipeline.append-audit",
@@ -2896,6 +3562,8 @@
         "world.dag_state_core.StageNode",
         "world.dag_state_core.EpisodeOptionDag",
         "world.dag_state_core.SwitchOutcome",
+        "world.dag_state_core.valid-step-p",
+        "world.dag_state_core.valid-quality-bps-p",
         "world.dag_state_core.build-option-candidate",
         "world.dag_state_core.init-stages-loop",
         "world.dag_state_core.new-episode-dag",
@@ -2917,11 +3585,18 @@
         "world.governance_gates.HardGatePolicy",
         "world.governance_gates.GovernanceGatekeeper",
         "world.governance_gates.role-rank-from-code",
+        "world.governance_gates.safe-ident-loop",
+        "world.governance_gates.valid-org-slug-p",
+        "world.governance_gates.can-publish-role-p",
         "world.governance_gates.parse-passkey-actor",
         "world.governance_gates.strict-default-policy",
         "world.governance_gates.new-gatekeeper",
         "world.governance_gates.reserve-cycles-conserved",
+        "world.governance_gates.release-cycles-conserved",
         "world.governance_gates.debit-budget",
+        "world.governance_gates.refund-budget",
+        "world.governance_gates.refund-draft-cycles",
+        "world.governance_gates.engage-kill-switch",
         "world.governance_gates.authorize-draft-with-cycles",
         "world.governance_gates.authorize-public-release",
         "world.governance_gates.authorize-plugin-sandbox"
@@ -2942,6 +3617,7 @@
         "world.hot_api_mcp_plane.substr-at-p",
         "world.hot_api_mcp_plane.str-contains-loop",
         "world.hot_api_mcp_plane.filter-tools-loop",
+        "world.hot_api_mcp_plane.tool-count",
         "world.hot_api_mcp_plane.discover-tools",
         "world.hot_api_mcp_plane.surface-loop",
         "world.hot_api_mcp_plane.find-surface-for-operation",
@@ -2960,6 +3636,7 @@
         "world.lww_replica_sync.resolve-three-tier-lww",
         "world.lww_replica_sync.row-text-at",
         "world.lww_replica_sync.mark-downstream-stages-snap",
+        "world.lww_replica_sync.json-safe-str-loop",
         "world.lww_replica_sync.apply-lww-stage-switch",
         "world.lww_replica_sync.ascii-ci-match-at",
         "world.lww_replica_sync.str-contains-ci",
@@ -2975,6 +3652,15 @@
         "world.media_render_workers.MediaRenderWorkerPool",
         "world.media_render_workers.FinalizedPanelRender",
         "world.media_render_workers.valid-render-backend-p",
+        "world.media_render_workers.valid-layer-role-p",
+        "world.media_render_workers.valid-panel-index-p",
+        "world.media_render_workers.valid-consistency-bps-p",
+        "world.media_render_workers.all-layers-valid-loop",
+        "world.media_render_workers.role-mask-loop",
+        "world.media_render_workers.layer-stack-role-mask",
+        "world.media_render_workers.has-layer-cid-loop",
+        "world.media_render_workers.count-reused-loop",
+        "world.media_render_workers.count-reused-layers",
         "world.media_render_workers.default-media-worker-pool",
         "world.media_render_workers.validate-layered-asset",
         "world.media_render_workers.select-compute-tier",
@@ -2984,6 +3670,17 @@
       "world.typesetting_export_worker": [
         "world.typesetting_export_worker.VectorSpeechBubble",
         "world.typesetting_export_worker.PackagedExportArtifact",
+        "world.typesetting_export_worker.BubbleRect",
+        "world.typesetting_export_worker.valid-bubble-style-p",
+        "world.typesetting_export_worker.safe-svg-path-loop",
+        "world.typesetting_export_worker.valid-svg-path-safe-p",
+        "world.typesetting_export_worker.bubble-in-viewport-p",
+        "world.typesetting_export_worker.rects-overlap-p",
+        "world.typesetting_export_worker.sfx-safe-zone-clear-p",
+        "world.typesetting_export_worker.clamp-bubble-rect",
+        "world.typesetting_export_worker.export-format-extension",
+        "world.typesetting_export_worker.count-locale-loop",
+        "world.typesetting_export_worker.count-matching-locale-bubbles",
         "world.typesetting_export_worker.valid-locale-tag-p",
         "world.typesetting_export_worker.export-format-mime",
         "world.typesetting_export_worker.valid-bubble-p",
@@ -3000,10 +3697,14 @@
         "world.ucg_ip_graph.hex-byte-p",
         "world.ucg_ip_graph.hex6-loop",
         "world.ucg_ip_graph.find-byte-loop",
+        "world.ucg_ip_graph.safe-seg-byte-p",
+        "world.ucg_ip_graph.safe-segment-loop",
+        "world.ucg_ip_graph.valid-ucg-segment-p",
         "world.ucg_ip_graph.valid-hex-color-p",
         "world.ucg_ip_graph.valid-domain-slug-p",
         "world.ucg_ip_graph.parse-ucg-uri",
         "world.ucg_ip_graph.canonical-ucg-string",
+        "world.ucg_ip_graph.same-ucg-anchor-p",
         "world.ucg_ip_graph.build-character-bible",
         "world.ucg_ip_graph.build-cas-chunk",
         "world.ucg_ip_graph.build-fastcdc-manifest",
@@ -3016,10 +3717,6 @@
     "algorithm": "pkg",
     "rationale": "Package-based grouping (depth=1 after common prefix 'world').",
     "component_dependencies": [
-      {
-        "source": "AliendbR2Store",
-        "target": "UcgIpGraph"
-      },
       {
         "source": "AttributionEvals",
         "target": "UcgIpGraph"
@@ -3098,12 +3795,12 @@
           "world.aliendb_r2_store.format-aliendb-r2-json",
           "world.aliendb_r2_store.format-r2-objs-loop",
           "world.aliendb_r2_store.init-episode-aliendb",
-          "world.aliendb_r2_store.make-col",
+          "world.aliendb_r2_store.parse-cols-loop",
           "world.aliendb_r2_store.put-r2-cas-object",
           "world.aliendb_r2_store.query-by-index-int",
           "world.aliendb_r2_store.query-by-index-text",
-          "world.aliendb_r2_store.register-comic-tables",
           "world.aliendb_r2_store.replay-verify-r2-bundle",
+          "world.aliendb_r2_store.safe-cas-key-loop",
           "world.aliendb_r2_store.seal-r2-checkpoint-and-objects",
           "world.aliendb_r2_store.snap-table-count"
         ]
@@ -3111,13 +3808,13 @@
       {
         "name": "AttributionEvals",
         "responsibility": "Entities in attribution_evals",
-        "num_entities": 17,
+        "num_entities": 20,
         "class_count": 6,
-        "function_count": 11,
+        "function_count": 14,
         "method_count": 0,
         "entity_kind_counts": {
           "class": 6,
-          "function": 11
+          "function": 14
         },
         "entities": [
           "world.attribution_evals.AlgorithmDigest",
@@ -3132,32 +3829,37 @@
           "world.attribution_evals.hex-char-p",
           "world.attribution_evals.mint-verified-receipt",
           "world.attribution_evals.new-anti-farming-ledger",
+          "world.attribution_evals.receipt-valid-for-actor-p",
           "world.attribution_evals.settle-release-scores",
           "world.attribution_evals.sha256-digest",
           "world.attribution_evals.sum-ledger-loop",
           "world.attribution_evals.sum-release-receipts",
+          "world.attribution_evals.valid-bps-p",
+          "world.attribution_evals.valid-scorecard-p",
           "world.attribution_evals.weighted-ooda-bps"
         ]
       },
       {
         "name": "ComicCaseStudy",
         "responsibility": "Entities in comic_case_study",
-        "num_entities": 17,
+        "num_entities": 20,
         "class_count": 1,
-        "function_count": 16,
+        "function_count": 19,
         "method_count": 0,
         "entity_kind_counts": {
           "class": 1,
-          "function": 16
+          "function": 19
         },
         "entities": [
           "world.comic_case_study.CaseStudyExecution",
           "world.comic_case_study.bubble-row",
           "world.comic_case_study.build-panel-4layers",
           "world.comic_case_study.case-study-summary-json",
+          "world.comic_case_study.char-row",
           "world.comic_case_study.make-opt-row",
           "world.comic_case_study.make-stage-row",
           "world.comic_case_study.panel-layer-row",
+          "world.comic_case_study.rec-row",
           "world.comic_case_study.run-cyber-lotus-case-study",
           "world.comic_case_study.run-orchestrator-flow",
           "world.comic_case_study.seed-all-orchestrator-stages",
@@ -3167,24 +3869,26 @@
           "world.comic_case_study.stage3-and-4-ops",
           "world.comic_case_study.stage5-render-and-inpaint-ops",
           "world.comic_case_study.stage6-multilocale-bubble-ops",
-          "world.comic_case_study.stage7-qc-and-release-ops"
+          "world.comic_case_study.stage7-qc-and-release-ops",
+          "world.comic_case_study.verified-case-study-p"
         ]
       },
       {
         "name": "ComicPipeline",
         "responsibility": "Entities in comic_pipeline",
-        "num_entities": 14,
-        "class_count": 5,
-        "function_count": 9,
+        "num_entities": 20,
+        "class_count": 6,
+        "function_count": 14,
         "method_count": 0,
         "entity_kind_counts": {
-          "class": 5,
-          "function": 9
+          "class": 6,
+          "function": 14
         },
         "entities": [
           "world.comic_pipeline.AsyncStageLease",
           "world.comic_pipeline.ComicStudioOrchestrator",
           "world.comic_pipeline.IntentPacket",
+          "world.comic_pipeline.LayoutConfig",
           "world.comic_pipeline.PipelineAuditEntry",
           "world.comic_pipeline.SurgicalSuggestionRequest",
           "world.comic_pipeline.append-audit",
@@ -3195,19 +3899,24 @@
           "world.comic_pipeline.submit-stage-intent",
           "world.comic_pipeline.submit-surgical-suggestion",
           "world.comic_pipeline.switch-branch-option",
-          "world.comic_pipeline.validate-intent"
+          "world.comic_pipeline.tension-vals-loop",
+          "world.comic_pipeline.valid-layout-mode-p",
+          "world.comic_pipeline.valid-tension-curve-p",
+          "world.comic_pipeline.validate-intent",
+          "world.comic_pipeline.validate-layout-config",
+          "world.comic_pipeline.validate-surgical-suggestion"
         ]
       },
       {
         "name": "DagStateCore",
         "responsibility": "Entities in dag_state_core",
-        "num_entities": 18,
+        "num_entities": 20,
         "class_count": 4,
-        "function_count": 14,
+        "function_count": 16,
         "method_count": 0,
         "entity_kind_counts": {
           "class": 4,
-          "function": 14
+          "function": 16
         },
         "entities": [
           "world.dag_state_core.EpisodeOptionDag",
@@ -3227,19 +3936,21 @@
           "world.dag_state_core.reconcile-downstream-stage",
           "world.dag_state_core.replace-stage-loop",
           "world.dag_state_core.select-step-option",
-          "world.dag_state_core.stage-at"
+          "world.dag_state_core.stage-at",
+          "world.dag_state_core.valid-quality-bps-p",
+          "world.dag_state_core.valid-step-p"
         ]
       },
       {
         "name": "GovernanceGates",
         "responsibility": "Entities in governance_gates",
-        "num_entities": 13,
+        "num_entities": 20,
         "class_count": 4,
-        "function_count": 9,
+        "function_count": 16,
         "method_count": 0,
         "entity_kind_counts": {
           "class": 4,
-          "function": 9
+          "function": 16
         },
         "entities": [
           "world.governance_gates.GovernanceGatekeeper",
@@ -3249,24 +3960,31 @@
           "world.governance_gates.authorize-draft-with-cycles",
           "world.governance_gates.authorize-plugin-sandbox",
           "world.governance_gates.authorize-public-release",
+          "world.governance_gates.can-publish-role-p",
           "world.governance_gates.debit-budget",
+          "world.governance_gates.engage-kill-switch",
           "world.governance_gates.new-gatekeeper",
           "world.governance_gates.parse-passkey-actor",
+          "world.governance_gates.refund-budget",
+          "world.governance_gates.refund-draft-cycles",
+          "world.governance_gates.release-cycles-conserved",
           "world.governance_gates.reserve-cycles-conserved",
           "world.governance_gates.role-rank-from-code",
-          "world.governance_gates.strict-default-policy"
+          "world.governance_gates.safe-ident-loop",
+          "world.governance_gates.strict-default-policy",
+          "world.governance_gates.valid-org-slug-p"
         ]
       },
       {
         "name": "HotApiMcpPlane",
         "responsibility": "Entities in hot_api_mcp_plane",
-        "num_entities": 19,
+        "num_entities": 20,
         "class_count": 7,
-        "function_count": 12,
+        "function_count": 13,
         "method_count": 0,
         "entity_kind_counts": {
           "class": 7,
-          "function": 12
+          "function": 13
         },
         "entities": [
           "world.hot_api_mcp_plane.A2UiSurfaceDescriptor",
@@ -3287,19 +4005,20 @@
           "world.hot_api_mcp_plane.new-hot-mcp-gateway",
           "world.hot_api_mcp_plane.str-contains-loop",
           "world.hot_api_mcp_plane.substr-at-p",
-          "world.hot_api_mcp_plane.surface-loop"
+          "world.hot_api_mcp_plane.surface-loop",
+          "world.hot_api_mcp_plane.tool-count"
         ]
       },
       {
         "name": "LwwReplicaSync",
         "responsibility": "Entities in lww_replica_sync",
-        "num_entities": 19,
+        "num_entities": 20,
         "class_count": 3,
-        "function_count": 16,
+        "function_count": 17,
         "method_count": 0,
         "entity_kind_counts": {
           "class": 3,
-          "function": 16
+          "function": 17
         },
         "entities": [
           "world.lww_replica_sync.LwwResolutionOutcome",
@@ -3308,6 +4027,7 @@
           "world.lww_replica_sync.apply-lww-stage-switch",
           "world.lww_replica_sync.ascii-ci-match-at",
           "world.lww_replica_sync.count-diff-rows",
+          "world.lww_replica_sync.json-safe-str-loop",
           "world.lww_replica_sync.lww-outcome-json",
           "world.lww_replica_sync.mark-downstream-stages-snap",
           "world.lww_replica_sync.pick-newer-replica",
@@ -3326,13 +4046,13 @@
       {
         "name": "MediaRenderWorkers",
         "responsibility": "Entities in media_render_workers",
-        "num_entities": 11,
+        "num_entities": 20,
         "class_count": 5,
-        "function_count": 6,
+        "function_count": 15,
         "method_count": 0,
         "entity_kind_counts": {
           "class": 5,
-          "function": 6
+          "function": 15
         },
         "entities": [
           "world.media_render_workers.FinalizedPanelRender",
@@ -3340,9 +4060,18 @@
           "world.media_render_workers.LayeredPanelAsset",
           "world.media_render_workers.MediaRenderWorkerPool",
           "world.media_render_workers.PanelLayerEntry",
+          "world.media_render_workers.all-layers-valid-loop",
+          "world.media_render_workers.count-reused-layers",
+          "world.media_render_workers.count-reused-loop",
           "world.media_render_workers.default-media-worker-pool",
           "world.media_render_workers.finalize-layered-panel-option",
+          "world.media_render_workers.has-layer-cid-loop",
+          "world.media_render_workers.layer-stack-role-mask",
+          "world.media_render_workers.role-mask-loop",
           "world.media_render_workers.select-compute-tier",
+          "world.media_render_workers.valid-consistency-bps-p",
+          "world.media_render_workers.valid-layer-role-p",
+          "world.media_render_workers.valid-panel-index-p",
           "world.media_render_workers.valid-render-backend-p",
           "world.media_render_workers.validate-layered-asset",
           "world.media_render_workers.verify-spot-check"
@@ -3351,36 +4080,47 @@
       {
         "name": "TypesettingExportWorker",
         "responsibility": "Entities in typesetting_export_worker",
-        "num_entities": 9,
-        "class_count": 2,
-        "function_count": 7,
+        "num_entities": 20,
+        "class_count": 3,
+        "function_count": 17,
         "method_count": 0,
         "entity_kind_counts": {
-          "class": 2,
-          "function": 7
+          "class": 3,
+          "function": 17
         },
         "entities": [
+          "world.typesetting_export_worker.BubbleRect",
           "world.typesetting_export_worker.PackagedExportArtifact",
           "world.typesetting_export_worker.VectorSpeechBubble",
+          "world.typesetting_export_worker.bubble-in-viewport-p",
+          "world.typesetting_export_worker.clamp-bubble-rect",
           "world.typesetting_export_worker.compile-locale-typesetting",
+          "world.typesetting_export_worker.count-locale-loop",
+          "world.typesetting_export_worker.count-matching-locale-bubbles",
+          "world.typesetting_export_worker.export-format-extension",
           "world.typesetting_export_worker.export-format-mime",
           "world.typesetting_export_worker.insert-bubble-sorted",
           "world.typesetting_export_worker.package-distribution-bundle",
+          "world.typesetting_export_worker.rects-overlap-p",
+          "world.typesetting_export_worker.safe-svg-path-loop",
+          "world.typesetting_export_worker.sfx-safe-zone-clear-p",
           "world.typesetting_export_worker.sort-bubbles-loop",
           "world.typesetting_export_worker.valid-bubble-p",
-          "world.typesetting_export_worker.valid-locale-tag-p"
+          "world.typesetting_export_worker.valid-bubble-style-p",
+          "world.typesetting_export_worker.valid-locale-tag-p",
+          "world.typesetting_export_worker.valid-svg-path-safe-p"
         ]
       },
       {
         "name": "UcgIpGraph",
         "responsibility": "Entities in ucg_ip_graph",
-        "num_entities": 16,
+        "num_entities": 20,
         "class_count": 4,
-        "function_count": 12,
+        "function_count": 16,
         "method_count": 0,
         "entity_kind_counts": {
           "class": 4,
-          "function": 12
+          "function": 16
         },
         "entities": [
           "world.ucg_ip_graph.CasChunkRef",
@@ -3396,9 +4136,13 @@
           "world.ucg_ip_graph.hex6-loop",
           "world.ucg_ip_graph.manifest-total-bytes",
           "world.ucg_ip_graph.parse-ucg-uri",
+          "world.ucg_ip_graph.safe-seg-byte-p",
+          "world.ucg_ip_graph.safe-segment-loop",
+          "world.ucg_ip_graph.same-ucg-anchor-p",
           "world.ucg_ip_graph.sum-chunks-loop",
           "world.ucg_ip_graph.valid-domain-slug-p",
-          "world.ucg_ip_graph.valid-hex-color-p"
+          "world.ucg_ip_graph.valid-hex-color-p",
+          "world.ucg_ip_graph.valid-ucg-segment-p"
         ]
       }
     ]
@@ -3406,64 +4150,64 @@
   "metrics": [
     {
       "name": "RCI",
-      "value": 0.7799,
+      "value": 0.8251,
       "details": {
-        "intra_edges": 248,
-        "inter_edges": 70,
-        "total_edges": 318
+        "intra_edges": 316,
+        "inter_edges": 67,
+        "total_edges": 383
       }
     },
     {
       "name": "TurboMQ",
-      "value": 8.6854,
+      "value": 9.2088,
       "details": {
         "cluster_factors": {
-          "AliendbR2Store": 0.7324,
-          "AttributionEvals": 0.8772,
-          "ComicCaseStudy": 0.6849,
-          "ComicPipeline": 0.5333,
-          "DagStateCore": 0.809,
-          "GovernanceGates": 0.8571,
-          "HotApiMcpPlane": 0.9286,
-          "LwwReplicaSync": 0.9206,
-          "MediaRenderWorkers": 0.8333,
-          "TypesettingExportWorker": 0.7333,
-          "UcgIpGraph": 0.7755
+          "AliendbR2Store": 0.7714,
+          "AttributionEvals": 0.8955,
+          "ComicCaseStudy": 0.7229,
+          "ComicPipeline": 0.5882,
+          "DagStateCore": 0.8283,
+          "GovernanceGates": 0.9014,
+          "HotApiMcpPlane": 0.931,
+          "LwwReplicaSync": 0.9231,
+          "MediaRenderWorkers": 0.9231,
+          "TypesettingExportWorker": 0.8571,
+          "UcgIpGraph": 0.8667
         },
         "num_components": 11,
-        "raw_sum": 8.6854,
-        "normalized": 0.7896
+        "raw_sum": 9.2088,
+        "normalized": 0.8372
       }
     },
     {
       "name": "BasicMQ",
-      "value": 0.7896,
+      "value": 0.8372,
       "details": {}
     },
     {
       "name": "IntraConnectivity",
-      "value": 0.0998,
+      "value": 0.0756,
       "details": {
         "per_component": {
-          "AliendbR2Store": 0.0684,
-          "AttributionEvals": 0.0919,
-          "ComicCaseStudy": 0.0919,
-          "ComicPipeline": 0.1099,
-          "DagStateCore": 0.1176,
-          "GovernanceGates": 0.1346,
-          "HotApiMcpPlane": 0.076,
-          "LwwReplicaSync": 0.0848,
-          "MediaRenderWorkers": 0.0909,
-          "TypesettingExportWorker": 0.1528,
-          "UcgIpGraph": 0.0792
+          "AliendbR2Store": 0.0711,
+          "AttributionEvals": 0.0789,
+          "ComicCaseStudy": 0.0789,
+          "ComicPipeline": 0.0658,
+          "DagStateCore": 0.1079,
+          "GovernanceGates": 0.0842,
+          "HotApiMcpPlane": 0.0711,
+          "LwwReplicaSync": 0.0789,
+          "MediaRenderWorkers": 0.0632,
+          "TypesettingExportWorker": 0.0632,
+          "UcgIpGraph": 0.0684
         }
       }
     },
     {
       "name": "InterConnectivity",
-      "value": 0.021,
+      "value": 0.0129,
       "details": {
-        "num_connected_pairs": 14
+        "num_connected_pairs": 13
       }
     },
     {
@@ -3471,12 +4215,12 @@
       "value": 0.0,
       "details": {
         "bidirectional_pairs": 0,
-        "total_pairs": 14
+        "total_pairs": 13
       }
     },
     {
       "name": "DependencyHealth",
-      "value": 0.9885,
+      "value": 0.9929,
       "details": {
         "group": "Balanced / Principle-aligned Scores",
         "higher_is_better": true,
@@ -3485,7 +4229,7 @@
     },
     {
       "name": "ComponentBalance",
-      "value": 0.8802,
+      "value": 1.0,
       "details": {
         "group": "Balanced / Principle-aligned Scores",
         "higher_is_better": true,
@@ -3494,7 +4238,7 @@
     },
     {
       "name": "HubBalance",
-      "value": 0.6,
+      "value": 0.7,
       "details": {
         "group": "Balanced / Principle-aligned Scores",
         "higher_is_better": true,
@@ -3503,7 +4247,7 @@
     },
     {
       "name": "BoundaryClarity",
-      "value": 0.9545,
+      "value": 0.9636,
       "details": {
         "group": "Balanced / Principle-aligned Scores",
         "higher_is_better": true,
@@ -3512,7 +4256,7 @@
     },
     {
       "name": "DependencyDistribution",
-      "value": 0.7143,
+      "value": 0.7203,
       "details": {
         "group": "Balanced / Principle-aligned Scores",
         "higher_is_better": true,
@@ -3530,20 +4274,20 @@
     },
     {
       "name": "PrincipleAlignmentScore",
-      "value": 0.9191,
+      "value": 0.9431,
       "details": {
         "group": "Balanced / Principle-aligned Scores",
         "higher_is_better": true,
         "formula": "weighted average of principle-oriented normalized signals (see PRINCIPLE_SIGNAL_WEIGHTS)",
         "signals": {
           "AcyclicDependencies": 1.0,
-          "LayeringHealth": 0.9913,
+          "LayeringHealth": 0.9947,
           "ResponsibilityFocus": 1.0,
           "InterfaceSegregation": 1.0,
-          "ComponentBalance": 0.8802,
-          "HubBalance": 0.6,
-          "BoundaryClarity": 0.9545,
-          "DependencyDistribution": 0.7143,
+          "ComponentBalance": 1.0,
+          "HubBalance": 0.7,
+          "BoundaryClarity": 0.9636,
+          "DependencyDistribution": 0.7203,
           "SmellDiscipline": 1.0
         },
         "weights": {
@@ -3560,7 +4304,7 @@
     },
     {
       "name": "BalancedArchitectureScore",
-      "value": 0.8648,
+      "value": 0.8966,
       "details": {
         "group": "Balanced / Principle-aligned Scores",
         "higher_is_better": true,

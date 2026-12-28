@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AIKit-WORLD SI — 100% Pure-Alien (.aln) 7-Step Comic Studio on AlienDB + Cloudflare R2</title>
   <meta name="description" content="100% Pure-Alien (.aln, --caps none --strict-types) 7-Step Async Multi-Option Comic Production Case Study (Cyber-Lotus Ep.01) persisted entirely on AlienDB ADBW v3 + Castagnoli CRC32C over Cloudflare R2, compiled to a 0-import wasm32 kernel." />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="alternate" type="text/plain" title="LLMs Index" href="./llms.txt" />
   <link rel="stylesheet" href="./styles.css" />
   <script type="application/ld+json">
@@ -19,7 +20,7 @@
         "programmingLanguage": ["Alien", "WebAssembly", "HTML", "JavaScript"],
         "license": "https://opensource.org/licenses/Apache-2.0",
         "url": "https://aikitllc.github.io/aikit-world-si/",
-        "description": "10-module Pure-Alien (.aln, --caps none --strict-types) & zero-import wasm32 7-stage async multi-option comic production engine persisted 100% on official AlienDB (MVCC DbSnap, O(1) db.branch fork/diff, CRC32C ADBW v3 checkpoints & WAL frames) over Cloudflare R2."
+        "description": "11-module Pure-Alien (.aln, --caps none --strict-types) & zero-import wasm32 7-stage async multi-option comic production engine persisted 100% on official AlienDB (MVCC DbSnap, O(1) db.branch fork/diff, CRC32C ADBW v3 checkpoints & WAL frames) over Cloudflare R2."
       },
       {
         "@type": "WebAPI",
@@ -42,7 +43,9 @@
         </div>
       </div>
       <div class="topbar-actions">
-        <span class="pill pill-pass mono" id="header-arcade-pill">ARCADE 0.8592 &middot; PASS &middot; 0 Smells</span>
+        <a class="btn btn-sm" href="./index.html">&larr; Studio</a>
+        <a class="btn btn-sm mono" href="./mcp.html">MCP Guide</a>
+        <span class="pill pill-pass mono" id="header-arcade-pill">ARCADE 0.8966 &middot; PASS &middot; 0 Smells</span>
         <span class="pill mono" id="header-wasm-pill">AlienDB WASM: loading...</span>
         <a class="btn btn-sm mono" href="./llms.txt">/llms.txt</a>
         <a class="btn btn-sm mono" href="./onboard.md">/onboard.md</a>
@@ -55,7 +58,7 @@
   <main class="container">
     <section class="hero">
       <div>
-        <span class="pill mono">10 Pure-Alien Modules &middot; AlienDB ADBW v3 + R2 CAS &middot; MCP 2026-07-28</span>
+        <span class="pill mono">11 Pure-Alien Modules &middot; AlienDB ADBW v3 + R2 CAS &middot; MCP 2026-07-28 (23 tools)</span>
         <h1>7-Step Async Multi-Option Comic Studio Managed 100% on AlienDB + Cloudflare R2</h1>
         <p>
           Complete end-to-end comic production case study &mdash; <strong>Cyber-Lotus Ep.01: Signal Above Sector 9</strong>
@@ -70,7 +73,7 @@
           <a class="btn" href="#level-2" data-jump-level="2">Cloudflare Worker + R2 Architecture</a>
           <a class="btn" href="#level-3" data-jump-level="3">Live ARCADE Scorecard</a>
           <a class="btn mono" href="./contracts/openapi.yaml">OpenAPI 3.1 + AGUL</a>
-          <a class="btn mono" href="./aikit-world-si.wasm">aikit-world-si.wasm (81 KiB gz)</a>
+          <a class="btn mono" href="./aikit-world-si.wasm">aikit-world-si.wasm (82.0 KiB gz)</a>
           <a class="btn" href="https://github.com/AIKitLLC/aikit-world-si">GitHub Repo</a>
         </div>
       </div>
@@ -82,13 +85,13 @@
         </div>
         <div class="kpi-box">
           <div class="kpi-label">Balanced Arch Score</div>
-          <div class="kpi-val" id="kpi-balanced">0.8648</div>
+          <div class="kpi-val" id="kpi-balanced">0.8966</div>
           <div class="kpi-note">0 cycles &middot; 0 smells (11 .aln modules)</div>
         </div>
         <div class="kpi-box">
           <div class="kpi-label">0-Import AlienDB WASM</div>
-          <div class="kpi-val">86.3 KiB</div>
-          <div class="kpi-note">gzip9 (ABI v3 &middot; 0 host imports)</div>
+          <div class="kpi-val">82.0 KiB</div>
+          <div class="kpi-note">zlib9 (202,902 B raw &middot; ABI v3 &middot; 0 imports)</div>
         </div>
         <div class="kpi-box">
           <div class="kpi-label">AlienDB State</div>
@@ -113,7 +116,7 @@
       </button>
       <button class="level-tab" type="button" data-level="3">
         <span class="lvl-tag">LEVEL 3</span>
-        <span class="lvl-name">10-Module ARCADE &amp; AGUL Contracts</span>
+        <span class="lvl-name">11-Module ARCADE &amp; AGUL Contracts</span>
       </button>
       <button class="level-tab" type="button" data-level="4">
         <span class="lvl-tag">LEVEL 4</span>
@@ -327,7 +330,7 @@
         <div class="card">
           <span class="pill pill-pass mono">Pure AlienDB Engine</span>
           <h3 style="margin-top:0.5rem;">aliendb_r2_store.aln</h3>
-          <p>Official <code>db.store</code> + <code>db.branch</code> + <code>db.embed_wasm_wal</code> compiled to <code>81.2 KiB</code> gzipped 0-import WASM; writes <code>MANIFEST.json</code>, <code>base.adbw</code>, <code>wal.adbw</code> &amp; <code>cas/sha256/*</code> to R2.</p>
+          <p>Official <code>db.store</code> + <code>db.branch</code> + <code>db.embed_wasm_wal</code> compiled to <code>82.0 KiB</code> zlib9 0-import WASM; writes <code>MANIFEST.json</code>, <code>base.adbw</code>, <code>wal.adbw</code> &amp; <code>cas/sha256/*</code> to R2.</p>
         </div>
         <div class="card">
           <span class="pill pill-amber mono">Media Queue Plane</span>
@@ -401,7 +404,7 @@
     <section class="level-panel" id="panel-level-3">
       <div class="section-head">
         <h2>Level 3 &mdash; 11-Module Pure-Alien Boundaries, Live ARCADE Scorecard &amp; AGUL Contracts</h2>
-        <p>Deterministic static S-expression AST verification from <code>arcade-agent v0.7.0</code> against <code>architecture.spec.json</code> (<code>173</code> Alien entities, <code>0</code> unmapped, <code>0</code> smells).</p>
+        <p>Deterministic static S-expression AST verification from <code>arcade-agent v0.7.0</code> against <code>architecture.spec.json</code> (<code>220</code> Alien entities, <code>0</code> unmapped, <code>0</code> smells).</p>
       </div>
 
       <div class="grid-2">
@@ -524,12 +527,12 @@
         <div class="card">
           <span class="pill pill-pass mono">1. Static Capability Isolation</span>
           <h3 style="margin-top:0.5rem;"><code>--caps none --strict-types</code></h3>
-          <p>All 10 modules in <code>src/world/*.aln</code> (including <code>aliendb_r2_store.aln</code> and <code>comic_case_study.aln</code>) compile with zero ambient I/O capabilities and pass <code>alien-fmt --check</code>.</p>
+          <p>All 11 modules in <code>src/world/*.aln</code> (including <code>aliendb_r2_store.aln</code>, <code>lww_replica_sync.aln</code>, and <code>comic_case_study.aln</code>) compile with zero ambient I/O capabilities and pass <code>alien-fmt --check</code>.</p>
         </div>
         <div class="card">
           <span class="pill pill-pass mono">2. Multi-Tier Verification</span>
           <h3 style="margin-top:0.5rem;">Native + WASM + R2 Replay Gates</h3>
-          <p><code>make test-fast</code> runs the 29-check native Alien binary, 0-import <code>wasm32</code> contract gate, and <code>tests/cloudflare_r2_worker_test.mjs</code> (cold-start R2 <code>ADBW</code> replay + 1-bit tamper HTTP 422 check).</p>
+          <p><code>make test-fast</code> runs the 57-check native Alien binary, 0-import <code>wasm32</code> contract gate, and <code>tests/cloudflare_r2_worker_test.mjs</code> (cold-start R2 <code>ADBW</code> replay + 1-bit tamper HTTP 422 check).</p>
         </div>
         <div class="card">
           <span class="pill pill-amber mono">3. Deterministic PR Verdict</span>

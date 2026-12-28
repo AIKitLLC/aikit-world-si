@@ -14,7 +14,9 @@
           MediaRenderWorkerPool make-mediarenderworkerpool
           FinalizedPanelRender make-finalizedpanelrender
           finalizedpanelrender-asset finalizedpanelrender-receipt finalizedpanelrender-candidate
-          valid-render-backend-p default-media-worker-pool
+          valid-render-backend-p valid-layer-role-p valid-panel-index-p
+          valid-consistency-bps-p layer-stack-role-mask count-reused-layers
+          default-media-worker-pool
           select-compute-tier verify-spot-check finalize-layered-panel-option)
 
   (import result :as res)
@@ -58,18 +60,91 @@
         (equal slug "veo3-9x16-teaser")
         (equal slug "kling-motion")))
 
+  ;; Validates decomposed panel layer roles (including legacy character_foreground alias).
+  (def valid-layer-role-p ((role str)) -> bool
+    (or (equal role "background")
+        (equal role "character")
+        (equal role "character_foreground")
+        (equal role "prop")
+        (equal role "fx")))
+
+  ;; Validates Stage-5 panel indices bounded in [1, 24].
+  (def valid-panel-index-p ((pidx i64)) -> bool
+    (and (fx>= pidx 1) (fx<= pidx 24)))
+
+  ;; Validates Stage-5 continuity basis-point scores bounded in [0, 10000].
+  (def valid-consistency-bps-p ((bps i64)) -> bool
+    (and (fx>= bps 0) (fx<= bps 10000)))
+
+  ;; Verifies every layer entry carries a supported role and non-empty CAS CID.
+  (def- all-layers-valid-loop ((ls (pvec PanelLayerEntry)) (idx i64) (n i64)) -> bool
+    (if (fx>= idx n)
+      t
+      (let ((entry (pvec-ref ls idx)))
+        (if (and (valid-layer-role-p (panellayerentry-role entry))
+                 (fx> (len (panellayerentry-layer-cid entry)) 0))
+          (all-layers-valid-loop ls (fx+ idx 1) n)
+          nil))))
+
+  ;; Accumulates the layer-role presence bitmask across a panel stack.
+  (def- role-mask-loop ((ls (pvec PanelLayerEntry)) (idx i64) (n i64) (acc i64)) -> i64
+    (if (fx>= idx n)
+      acc
+      (let* ((role (panellayerentry-role (pvec-ref ls idx)))
+             (bit (cond
+                    ((equal role "background") 1)
+                    ((or (equal role "character") (equal role "character_foreground")) 2)
+                    ((equal role "prop") 4)
+                    ((equal role "fx") 8)
+                    (t 0))))
+        (role-mask-loop ls (fx+ idx 1) n (fxor acc bit)))))
+
+  ;; Returns the 4-bit role coverage mask (15 = full background/character/prop/fx stack).
+  (def layer-stack-role-mask ((layers (pvec PanelLayerEntry))) -> i64
+    (role-mask-loop layers 0 (pvec-len layers) 0))
+
+  ;; Checks whether a layer CID is present in a previous panel layer stack.
+  (def- has-layer-cid-loop ((ls (pvec PanelLayerEntry)) (cid str) (idx i64) (n i64)) -> bool
+    (cond
+      ((fx>= idx n) nil)
+      ((equal (panellayerentry-layer-cid (pvec-ref ls idx)) cid) t)
+      (t (has-layer-cid-loop ls cid (fx+ idx 1) n))))
+
+  ;; Tail-recursively counts how many layers in next reuse an existing CID from prev.
+  (def- count-reused-loop ((prev (pvec PanelLayerEntry)) (pn i64) (next (pvec PanelLayerEntry))
+                           (idx i64) (nn i64) (acc i64)) -> i64
+    (if (fx>= idx nn)
+      acc
+      (let ((hit (if (has-layer-cid-loop prev (panellayerentry-layer-cid (pvec-ref next idx)) 0 pn)
+                   1
+                   0)))
+        (count-reused-loop prev pn next (fx+ idx 1) nn (fx+ acc hit)))))
+
+  ;; Counts exact unchanged CAS layers reused during a surgical single-layer inpaint.
+  (def count-reused-layers ((prev (pvec PanelLayerEntry)) (next (pvec PanelLayerEntry))) -> i64
+    (count-reused-loop prev (pvec-len prev) next 0 (pvec-len next) 0))
+
   ;; Default media worker pool enforcing a 10% deterministic spot-check cadence.
   (def default-media-worker-pool () -> MediaRenderWorkerPool
     (make-mediarenderworkerpool 10))
 
-  ;; Validates that a LayeredPanelAsset carries a known adapter and non-empty layer stack.
+  ;; Validates that a LayeredPanelAsset carries a valid adapter, panel index, score, and layer stack.
   (def- validate-layered-asset ((asset LayeredPanelAsset)) -> (res/Result LayeredPanelAsset str)
-    (cond
-      ((not (valid-render-backend-p (layeredpanelasset-backend-slug asset)))
-       (res/Err "Unsupported render backend adapter slug"))
-      ((fx<= (pvec-len (layeredpanelasset-layers asset)) 0)
-       (res/Err "LayeredPanelAsset requires at least one decomposed layer"))
-      (t (res/Ok asset))))
+    (let ((ls (layeredpanelasset-layers asset)))
+      (cond
+        ((not (valid-render-backend-p (layeredpanelasset-backend-slug asset)))
+         (res/Err "Unsupported render backend adapter slug"))
+        ((not (valid-panel-index-p (layeredpanelasset-panel-index asset)))
+         (res/Err "LayeredPanelAsset panel-index must be in 1..24"))
+        ((not (valid-consistency-bps-p (layeredpanelasset-consistency-bps asset)))
+         (res/Err "LayeredPanelAsset consistency-bps must be in 0..10000"))
+        ((fx<= (pvec-len ls) 0)
+         (res/Err "LayeredPanelAsset requires at least one decomposed layer"))
+        ((not (all-layers-valid-loop ls 0 (pvec-len ls)))
+         (res/Err "LayeredPanelAsset contains invalid layer role or empty CID"))
+        ((fx= (layer-stack-role-mask ls) 0)
+         (res/Err "LayeredPanelAsset must expose at least one valid role bit"))
+        (t (res/Ok asset)))))
 
   ;; Routes a job across 0-LLM -> Tier 1 Warm MLX/CUDA -> Tier 2 TEE -> Tier 3 Cloud without leaking org_private IP.
   (def select-compute-tier ((security-tier str) (fleet FleetAvailabilitySnapshot))

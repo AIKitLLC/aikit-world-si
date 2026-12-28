@@ -22,7 +22,7 @@
           mcpprotocolerror-code mcpprotocolerror-message
           HotMcpGateway make-hotmcpgateway
           hotmcpgateway-server-card
-          canonical-server-card new-hot-mcp-gateway
+          canonical-server-card new-hot-mcp-gateway tool-count
           negotiate-protocol-version discover-tools
           find-surface-for-operation dispatch-stage-enqueue)
 
@@ -78,7 +78,7 @@
   (def canonical-server-card () -> McpServerCard
     (make-mcpservercard "aikit-world-si-mcp" "/mcp/v2" t "none" "2026-07-28"))
 
-  ;; Builds the compact 16-verb progressive MCP 2026-07-28 tool catalog for full Comic Studio execution + AlienDB-on-R2.
+  ;; Builds the compact 23-verb progressive MCP 2026-07-28 tool catalog for full Comic Studio execution + AlienDB-on-R2.
   (def- default-tool-catalog () -> (pvec McpToolEntry)
     (let* ((c0 (pvec-empty))
            (c1 (pvec-push c0 (make-mcptoolentry "studio.projects.list" "listStudioEpisodes" t
@@ -91,27 +91,41 @@
                                                 "Delete or archive an episode from R2 (confirm=true)")))
            (c5 (pvec-push c4 (make-mcptoolentry "studio.bible.upsert" "upsertCharacterBible" nil
                                                 "Upsert World setting and Stage-1 Character Bible entries")))
-           (c6 (pvec-push c5 (make-mcptoolentry "studio.stage.option.upsert" "upsertStageOptionBranch" nil
+           (c6 (pvec-push c5 (make-mcptoolentry "studio.character.delete" "deleteCharacterEntry" nil
+                                                "Delete one Character Bible entry by explicit ID")))
+           (c7 (pvec-push c6 (make-mcptoolentry "studio.arc.upsert" "upsertStoryArc" nil
+                                                "Upsert Stage-2 story arc summary, acts, and tension curve")))
+           (c8 (pvec-push c7 (make-mcptoolentry "studio.layout.upsert" "upsertEpisodeLayout" nil
+                                                "Update Stage-4 page/webtoon layout mode, gutters, and safe zones")))
+           (c9 (pvec-push c8 (make-mcptoolentry "studio.stage.option.upsert" "upsertStageOptionBranch" nil
                                                 "Create or update non-destructive A/B/C option at steps 1..7")))
-           (c7 (pvec-push c6 (make-mcptoolentry "studio.stage.option.select" "selectStageOptionBranch" nil
-                                                "O(1) multi-option switch with WASM upstream_changed propagation")))
-           (c8 (pvec-push c7 (make-mcptoolentry "studio.stage.reconcile" "reconcileStaleStage" nil
-                                                "Reconcile upstream_changed stage (keep_current / selective_resync)")))
-           (c9 (pvec-push c8 (make-mcptoolentry "studio.panel.upsert" "upsertComicPanel" nil
-                                                "Create or surgically update one panel and 4 SVG/image layers")))
-           (c10 (pvec-push c9 (make-mcptoolentry "studio.bubble.upsert" "upsertSpeechBubble" nil
-                                                 "Upsert editable vector speech bubbles and SFX for VI/EN/JP/KR")))
-           (c11 (pvec-push c10 (make-mcptoolentry "studio.qc.evaluate" "evaluateEpisodeQc" t
+           (c10 (pvec-push c9 (make-mcptoolentry "studio.stage.option.select" "selectStageOptionBranch" nil
+                                                 "O(1) multi-option switch with WASM upstream_changed propagation")))
+           (c11 (pvec-push c10 (make-mcptoolentry "studio.stage.reconcile" "reconcileStaleStage" nil
+                                                  "Reconcile upstream_changed stage (keep_current / selective_resync)")))
+           (c12 (pvec-push c11 (make-mcptoolentry "studio.panel.upsert" "upsertComicPanel" nil
+                                                  "Create or surgically update one panel and 4 SVG/image layers")))
+           (c13 (pvec-push c12 (make-mcptoolentry "studio.panel.batch_upsert" "batchUpsertComicPanels" nil
+                                                  "Atomically upsert multiple panels in one MCP round-trip")))
+           (c14 (pvec-push c13 (make-mcptoolentry "studio.bubble.upsert" "upsertSpeechBubble" nil
+                                                  "Upsert editable vector speech bubbles and SFX for VI/EN/JP/KR")))
+           (c15 (pvec-push c14 (make-mcptoolentry "studio.bubble.delete" "deleteSpeechBubble" nil
+                                                  "Delete one vector speech bubble by explicit panel/locale/ID")))
+           (c16 (pvec-push c15 (make-mcptoolentry "studio.episode.translate_batch" "translateEpisodeBatch" nil
+                                                  "Atomically upsert multi-locale bubbles without touching artwork")))
+           (c17 (pvec-push c16 (make-mcptoolentry "studio.episode.preview_svg" "previewPanelSvg" t
+                                                  "Render XSS-safe SVG preview with bubble box and overlap warnings")))
+           (c18 (pvec-push c17 (make-mcptoolentry "studio.qc.evaluate" "evaluateEpisodeQc" t
                                                   "Compute 4-axis OODA continuity QC via Pure-Alien WASM")))
-           (c12 (pvec-push c11 (make-mcptoolentry "studio.episode.export" "exportStudioEpisode" t
+           (c19 (pvec-push c18 (make-mcptoolentry "studio.episode.export" "exportStudioEpisode" t
                                                   "Export Webtoon HTML, Print HTML, Layered SVG, ComicInfo, or OTIO")))
-           (c13 (pvec-push c12 (make-mcptoolentry "studio.episode.publish" "acceptOptionAndPublish" nil
+           (c20 (pvec-push c19 (make-mcptoolentry "studio.episode.publish" "acceptOptionAndPublish" nil
                                                   "Verify L0 Owner + L4 OODA gates and publish release to R2")))
-           (c14 (pvec-push c13 (make-mcptoolentry "comic.search" "searchStudioContent" t
+           (c21 (pvec-push c20 (make-mcptoolentry "comic.search" "searchStudioContent" t
                                                   "Search dialogue, SFX, characters, and panels in-memory and R2")))
-           (c15 (pvec-push c14 (make-mcptoolentry "aliendb.r2.snapshot" "getAlienDbR2Snapshot" t
+           (c22 (pvec-push c21 (make-mcptoolentry "aliendb.r2.snapshot" "getAlienDbR2Snapshot" t
                                                   "Cold-replay verify AlienDB ADBW v3 + CRC32C on R2"))))
-      (pvec-push c15 (make-mcptoolentry "aliendb.lww.sync" "syncThreeTierLwwReplica" nil
+      (pvec-push c22 (make-mcptoolentry "aliendb.lww.sync" "syncThreeTierLwwReplica" nil
                                         "Parallel 3-tier Last-Write-Wins sync (RAM, LocalStorage, R2)"))))
 
   ;; Builds the 10 declarative OpenAPI 3.1 -> AGUL / A2UI v0.8 surface bindings.
@@ -168,6 +182,10 @@
                       (str-contains-loop nm q 0 (fx- (len nm) qlen) qlen))))
         (filter-tools-loop cat-vec q (fx+ idx 1) n
                            (if hit (pvec-push acc entry) acc)))))
+
+  ;; Returns the exact number of MCP tools registered in the gateway catalog.
+  (def tool-count ((gw HotMcpGateway)) -> i64
+    (pvec-len (hotmcpgateway-catalog gw)))
 
   ;; Progressive tool discovery returning only matching compact projections.
   (def discover-tools ((gw HotMcpGateway) (query str)) -> (pvec McpToolEntry)

@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: AIKit-WORLD SI — Pure-Alien 7-Step Comic Studio on AlienDB + Cloudflare R2
   version: 0.2.0
-  summary: Stateless MCP 2026-07-28 & OpenAPI 3.1 contract backed by Pure-Alien AlienDB ADBW v3 on Cloudflare R2.
+  summary: Stateless MCP 2026-07-28 (23 tools) & OpenAPI 3.1 contract backed by Pure-Alien AlienDB ADBW v3 on Cloudflare R2.
   description: >
     Thin hot control plane (`hot-api-mcp-plane`) and Cloudflare Worker + Durable Object gateway (`cloud/entry.mjs`)
     orchestrating the 7-stage Async Multi-Option Comic & Webtoon Studio over the Universal Content Graph
@@ -44,16 +44,16 @@ paths:
     post:
       tags: [ComicStudio]
       operationId: createStudioEpisode
-      summary: Create a blank comic episode or clone the Cyber-Lotus starter template in R2
+      summary: Create a blank comic episode or clone the Cyber-Lotus starter template in R2 (supports MCP summaryOnly=true)
       responses:
         "201":
-          description: Newly created episode
+          description: Newly created episode (or concise <1.5 KB summary when MCP summaryOnly=true)
 
   /v1/studio/episodes/{episodeId}:
     get:
       tags: [ComicStudio]
       operationId: getStudioEpisode
-      summary: Fetch complete structured comic episode state and LWW HLC clock
+      summary: Fetch complete structured comic episode state and LWW HLC clock (supports MCP summaryOnly=true)
       parameters:
         - $ref: "#/components/parameters/EpisodeId"
       responses:
@@ -78,6 +78,44 @@ paths:
         "200":
           description: Deleted confirmation
 
+  /v1/studio/episodes/{episodeId}/characters/{characterId}:
+    delete:
+      tags: [ComicStudio]
+      operationId: deleteCharacterEntry
+      summary: Remove one character by explicit characterId without altering sibling characters
+      parameters:
+        - $ref: "#/components/parameters/EpisodeId"
+        - name: characterId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Character deletion result
+
+  /v1/studio/episodes/{episodeId}/arc:
+    put:
+      tags: [ComicStudio]
+      operationId: upsertStoryArc
+      summary: Update Step-2 story arc (logline, act1/2/3, cliffhanger, tensionCurve 0..100)
+      parameters:
+        - $ref: "#/components/parameters/EpisodeId"
+      responses:
+        "200":
+          description: Updated story arc
+
+  /v1/studio/episodes/{episodeId}/layout:
+    put:
+      tags: [ComicStudio]
+      operationId: upsertEpisodeLayout
+      summary: Update Step-4 layout config (mode, gutterPx, columns, pageWidth, webtoonWidth, showSafeZones)
+      parameters:
+        - $ref: "#/components/parameters/EpisodeId"
+      responses:
+        "200":
+          description: Updated layout config
+
   /v1/studio/episodes/{episodeId}/panels:
     post:
       tags: [ComicStudio]
@@ -89,6 +127,140 @@ paths:
       responses:
         "200":
           description: Updated panel
+
+  /v1/studio/episodes/{episodeId}/panels/batch:
+    post:
+      tags: [ComicStudio]
+      operationId: batchUpsertComicPanels
+      summary: Atomically create or surgically update 1..24 panels in one round-trip
+      parameters:
+        - $ref: "#/components/parameters/EpisodeId"
+      responses:
+        "200":
+          description: Batch panel upsert summary
+
+  /v1/studio/episodes/{episodeId}/panels/{panelIndex}/bubbles/{locale}/{bubbleId}:
+    delete:
+      tags: [ComicStudio]
+      operationId: deleteSpeechBubble
+      summary: Delete one speech bubble by explicit panelIndex, locale, and bubbleId
+      parameters:
+        - $ref: "#/components/parameters/EpisodeId"
+        - name: panelIndex
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 24
+        - name: locale
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [vi-VN, en-US, ja-JP, ko-KR]
+        - name: bubbleId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Bubble deletion result
+
+  /v1/studio/episodes/{episodeId}/panels/{panelIndex}/preview.svg:
+    get:
+      tags: [ComicStudio]
+      operationId: previewPanelSvg
+      summary: Render XSS-safe 360x220 SVG preview with bubble/SFX/head bounds and collision warnings
+      parameters:
+        - $ref: "#/components/parameters/EpisodeId"
+        - name: panelIndex
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 24
+        - name: locale
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [vi-VN, en-US, ja-JP, ko-KR]
+        - name: safeZones
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: format
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [svg, json]
+      responses:
+        "200":
+          description: Rendered SVG (`CSP: sandbox`, `nosniff`) or JSON layout diagnostic envelope with actionable `warnings[].suggestedFix`
+          content:
+            image/svg+xml:
+              schema:
+                type: string
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  warningCount:
+                    type: integer
+                  svg:
+                    type: string
+                  bubbles:
+                    type: array
+                  sfxBox:
+                    type: [object, "null"]
+                  headZones:
+                    type: array
+                  warnings:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        code:
+                          type: string
+                        bubbleId:
+                          type: string
+                        target:
+                          type: string
+                        message:
+                          type: string
+                        suggestedFix:
+                          type: object
+                          properties:
+                            x:
+                              type: integer
+                              minimum: 6
+                              maximum: 228
+                            y:
+                              type: integer
+                              minimum: 6
+                              maximum: 166
+                            width:
+                              type: integer
+                              minimum: 120
+                              maximum: 342
+
+  /v1/studio/episodes/{episodeId}/translate/batch:
+    post:
+      tags: [ComicStudio]
+      operationId: translateEpisodeBatch
+      summary: Atomically upsert 1..96 speech bubbles across panels and locales without altering artwork
+      parameters:
+        - $ref: "#/components/parameters/EpisodeId"
+      responses:
+        "200":
+          description: Batch translation result
 
   /v1/studio/episodes/{episodeId}/bubbles:
     post:
@@ -123,13 +295,43 @@ paths:
         - $ref: "#/components/parameters/EpisodeId"
       responses:
         "200":
-          description: QC scorecard
+          description: QC scorecard with structured `remediation[]` actions pointing to existing MCP tools
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  weightedOodaBps:
+                    type: integer
+                  eligibleToPublish:
+                    type: boolean
+                  issues:
+                    type: array
+                    items:
+                      type: string
+                  advisories:
+                    type: array
+                    items:
+                      type: string
+                  remediation:
+                    type: array
+                    items:
+                      type: object
+                      required: [severity, tool, hint]
+                      properties:
+                        severity:
+                          type: string
+                          enum: [blocking, advisory]
+                        tool:
+                          type: string
+                        hint:
+                          type: string
 
   /v1/studio/episodes/{episodeId}/export/{format}:
     get:
       tags: [ComicStudio]
       operationId: exportStudioEpisode
-      summary: Export Webtoon HTML, Print HTML, Layered SVG JSON, ComicInfo XML, OTIO 9:16, or Markdown Script
+      summary: Export Webtoon HTML, Print HTML (@page), Layered SVG JSON, ComicInfo XML (<Characters>/<Summary>), OTIO 9:16, or Markdown Script
       x-agul-surface: agul.comic.export
       parameters:
         - $ref: "#/components/parameters/EpisodeId"
@@ -161,7 +363,7 @@ paths:
     post:
       tags: [ComicStudio, AlienDBR2]
       operationId: uploadStudioAsset
-      summary: Upload PNG/JPEG/WEBP/SVG panel artwork to Cloudflare R2 CAS
+      summary: Upload magic-byte-verified PNG/JPEG/WEBP/SVG panel artwork to Cloudflare R2 CAS (415 on MIME spoof)
       responses:
         "201":
           description: Stored CAS asset metadata
@@ -521,7 +723,7 @@ components:
           type: [string, integer]
         method:
           type: string
-          enum: ["server/discover", "tools/list", "tools/call", "ui/render"]
+          enum: ["server/discover", "tools/list", "tools/call", "resources/list", "resources/read", "prompts/list", "prompts/get", "ui/render"]
         params:
           type: object
           additionalProperties: true

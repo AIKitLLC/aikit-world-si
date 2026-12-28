@@ -32,14 +32,20 @@
          (pf1 (match u-ok
                 ((res/Ok u)
                  (check "ucg-roundtrip"
-                        (equal (ucg/canonical-ucg-string u) "ucg://cyber-lotus/comic/ep01-p04#bubble-2")
+                        (and (equal (ucg/canonical-ucg-string u) "ucg://cyber-lotus/comic/ep01-p04#bubble-2")
+                             (ucg/same-ucg-anchor-p u u))
                         pf))
                 ((res/Err _) (check "ucg-parse-ok" nil pf))))
          (pf2 (check "ucg-reject-scheme" (res/err-p (ucg/parse-ucg-uri "https://bad")) pf1))
          (pf3 (check "ucg-reject-domain" (res/err-p (ucg/parse-ucg-uri "ucg://p/unknown/n#a")) pf2))
+         (pf3b (check "ucg-reject-traversal-and-xss"
+                      (and (res/err-p (ucg/parse-ucg-uri "ucg://../comic/ep01#a"))
+                           (res/err-p (ucg/parse-ucg-uri "ucg://p/comic/<script>#a"))
+                           (res/err-p (ucg/build-cas-chunk 0 128 "../secret")))
+                      pf3))
          (bible (ucg/build-character-bible "ucg://cyber-lotus/comic/bible#linh"
                                            "char-linh" "Linh" "#0F766E" "pilot-jacket" "calm"))
-         (pf4 (check "character-bible-valid" (res/ok-p bible) pf3))
+         (pf4 (check "character-bible-valid" (res/ok-p bible) pf3b))
          (pf5 (check "character-bible-bad-hex"
                      (res/err-p (ucg/build-character-bible "ucg://cyber-lotus/comic/bible#linh"
                                                            "char-linh" "Linh" "0F766E" "coat" "calm"))
@@ -77,10 +83,32 @@
          (pf4 (check "plugin-audit-blocks-unverified"
                      (res/err-p (gov/authorize-plugin-sandbox pol0 "c1" "aikit" "creator"))
                      pf3))
-         (pol1 (gov/make-hardgatepolicy nil t t nil)))
-    (check "plugin-audit-allows-verified"
-           (res/ok-p (gov/authorize-plugin-sandbox pol1 "c1" "aikit" "creator"))
-           pf4)))
+         (pol1 (gov/make-hardgatepolicy nil t t nil))
+         (pf5 (check "plugin-audit-allows-verified"
+                     (res/ok-p (gov/authorize-plugin-sandbox pol1 "c1" "aikit" "creator"))
+                     pf4))
+         (pf6 (check "governance-invalid-org-rejected"
+                     (and (not (gov/valid-org-slug-p "../bad"))
+                          (res/err-p (gov/parse-passkey-actor "c1" "bad org" "creator")))
+                     pf5))
+         (pf7 (match (gov/authorize-draft-with-cycles gk1 "c1" "aikit" "creator" 400)
+                ((res/Err _) (check "cycles-refund-setup" nil pf6))
+                ((res/Ok gk-resv)
+                 (match (gov/refund-draft-cycles gk-resv 150)
+                   ((res/Err _) (check "cycles-refund-ok" nil pf6))
+                   ((res/Ok gk-ref)
+                    (check "cycles-refund-conserved-750"
+                           (fx= (gov/reversegasbudget-remaining (gov/governancegatekeeper-budget gk-ref)) 750)
+                           pf6))))))
+         (pf8 (check "kill-switch-owner-only"
+                     (res/err-p (gov/engage-kill-switch gk1 "m1" "aikit" "maintainer"))
+                     pf7)))
+    (match (gov/engage-kill-switch gk1 "o1" "aikit" "owner")
+      ((res/Err _) (check "kill-switch-owner-ok" nil pf8))
+      ((res/Ok gk-dead)
+       (check "kill-switch-blocks-draft"
+              (res/err-p (gov/authorize-draft-with-cycles gk-dead "c1" "aikit" "creator" 10))
+              pf8)))))
 
 ;; Tests dag_state_core (O(1) non-destructive Multi-Option switch, upstream_changed, idempotency).
 (def- test-dag-state-core ((pf (pair i64 i64))) -> (pair i64 i64) !io
@@ -114,17 +142,21 @@
                                  (st3 (dag/stage-at d4 3))
                                  (pf1 (check "non-destructive-siblings-kept"
                                              (fx= (pvec-len (dag/stagenode-options st2)) 2) pf))
-                                 (pf2 (check "downstream-marked-upstream-changed"
-                                             (and (fx= (pvec-len imp) 1)
-                                                  (equal (dag/stagenode-status st3) "upstream_changed")
-                                                  (equal (dag/stagenode-upstream-snapshot st3) "arc-A"))
-                                             pf1)))
-                            (match (dag/enqueue-step-job d4 5 "job-ep01-p04")
-                              ((res/Err _) (check "idempotent-first-enqueue" nil pf2))
-                              ((res/Ok d5)
-                               (check "idempotent-duplicate-rejected"
-                                      (res/err-p (dag/enqueue-step-job d5 5 "job-ep01-p04"))
-                                      pf2)))))))))))))))))))))
+                                (pf2 (check "downstream-marked-upstream-changed"
+                                            (and (fx= (pvec-len imp) 1)
+                                                 (equal (dag/stagenode-status st3) "upstream_changed")
+                                                 (equal (dag/stagenode-upstream-snapshot st3) "arc-A"))
+                                            pf1))
+                                (pf2b (check "dag-rejects-out-of-range-bps"
+                                             (and (res/err-p (dag/build-option-candidate "bad" "ucg://lotus/comic/ep01#a" "p" "s" 10001 t "c"))
+                                                  (res/err-p (dag/build-option-candidate "bad2" "ucg://lotus/comic/ep01#a" "p" "s" -1 t "c")))
+                                             pf2)))
+                           (match (dag/enqueue-step-job d4 5 "job-ep01-p04")
+                             ((res/Err _) (check "idempotent-first-enqueue" nil pf2b))
+                             ((res/Ok d5)
+                              (check "idempotent-duplicate-rejected"
+                                     (res/err-p (dag/enqueue-step-job d5 5 "job-ep01-p04"))
+                                     pf2b)))))))))))))))))))))
 
 ;; Tests attribution_evals, media_render_workers, typesetting_export_worker, comic_pipeline, and hot_api_mcp_plane.
 (def- test-workers-evals-and-mcp ((pf (pair i64 i64))) -> (pair i64 i64) !io
@@ -146,6 +178,24 @@
                                                    "layout-A" "agent-synth" shaA shaB shaC
                                                    "abcdef0123456789abcdef0123456789" asset))
          (pf3 (check "media-worker-finalizes-layered-panel" (res/ok-p fin) pf2))
+         (bad-asset (media/make-layeredpanelasset 25 "nano-banana-3-layered" "tier1_warm_local_mlx_cuda"
+                                                  (pvec-push (pvec-empty) layer) 9420))
+         (prev-ls (pvec-push (pvec-push (pvec-push (pvec-push (pvec-empty)
+                    (media/make-panellayerentry "background" "cid-bg"))
+                    (media/make-panellayerentry "character" "cid-ch-v1"))
+                    (media/make-panellayerentry "prop" "cid-pr"))
+                    (media/make-panellayerentry "fx" "cid-fx")))
+         (next-ls (pvec-push (pvec-push (pvec-push (pvec-push (pvec-empty)
+                    (media/make-panellayerentry "background" "cid-bg"))
+                    (media/make-panellayerentry "character" "cid-ch-v2"))
+                    (media/make-panellayerentry "prop" "cid-pr"))
+                    (media/make-panellayerentry "fx" "cid-fx")))
+         (pf3b (check "media-bounds-mask-and-75pct-reuse"
+                      (and (res/err-p (media/finalize-layered-panel-option "opt-bad" "ucg://lotus/comic/ep01#l"
+                                        "l" "a" shaA shaB shaC "abcdef0123456789abcdef0123456789" bad-asset))
+                           (fx= (media/layer-stack-role-mask next-ls) 15)
+                           (fx= (media/count-reused-layers prev-ls next-ls) 3))
+                      pf3))
          (b2 (typo/make-vectorspeechbubble "b2" "vi-VN" "shout" "Chay mau!" "M10 10 L50 50 Z" 2))
          (b1 (typo/make-vectorspeechbubble "b1" "vi-VN" "ellipse" "Tin hieu L3 da khoa." "M0 0 L20 20 Z" 1))
          (ty-res (typo/compile-locale-typesetting "type-vi-A" "ucg://lotus/comic/ep01-p04#bubbles"
@@ -153,30 +203,55 @@
                                                   (pvec-push (pvec-push (pvec-empty) b2) b1)
                                                   "cid-bubbles-vi"))
          (pf4 (match ty-res
-                ((res/Err _) (check "typesetting-sort" nil pf3))
+                ((res/Err _) (check "typesetting-sort" nil pf3b))
                 ((res/Ok pair-out)
                  (check "typesetting-reading-order-sorted"
                         (equal (typo/vectorspeechbubble-bubble-id (pvec-ref (car pair-out) 0)) "b1")
-                        pf3))))
+                        pf3b))))
+         (bad-rect (typo/clamp-bubble-rect (typo/make-bubblerect 320 180 120 80)))
+         (pf4b (check "typesetting-xss-path-and-viewport-clamp"
+                      (and (not (typo/valid-svg-path-safe-p "<script>alert(1)</script>"))
+                           (typo/bubble-in-viewport-p bad-rect)
+                           (not (typo/sfx-safe-zone-clear-p (typo/make-bubblerect 260 175 60 30)))
+                           (equal (typo/export-format-extension "cbz") ".cbz")
+                           (res/err-p (typo/compile-locale-typesetting "bad-loc" "ucg://lotus/comic/ep01-p04#bubbles"
+                                        "opt-p4-A" "en-US" (pvec-push (pvec-empty) b1) "cid-bad"))
+                           (fx= (typo/count-matching-locale-bubbles
+                                  (pvec-push (pvec-push (pvec-empty) b1) b2) "vi-VN") 2))
+                      pf4))
          (pkg (typo/package-distribution-bundle "pub-cbz-vi" "ucg://lotus/comic/ep01#release"
                                                 "type-vi-A" "cbz" "vi-VN" 131072 "sha256:cbz1"))
-         (pf5 (check "export-cbz-bundle-ok" (res/ok-p pkg) pf4))
+         (pf5 (check "export-cbz-bundle-ok" (res/ok-p pkg) pf4b))
          (led0 (ev/new-anti-farming-ledger))
          (pf6 (check "anti-farming-blocks-low-consistency"
-                     (res/err-p (ev/settle-release-scores led0 "rel-bad" "merkle0"
-                                                          7900 9000 9000 9000 (pvec-empty)))
+                     (and (res/err-p (ev/settle-release-scores led0 "rel-bad" "merkle0"
+                                                               7900 9000 9000 9000 (pvec-empty)))
+                          (res/err-p (ev/settle-release-scores led0 "rel-ovr" "merkle0"
+                                                               15000 0 9000 9000 (pvec-empty))))
                      pf5))
+         (layout-ok (pipe/make-layoutconfig "dual" 18 2 1200 800 t))
+         (layout-bad (pipe/make-layoutconfig "grid" 18 2 1200 800 t))
+         (pf6b (check "pipeline-layout-and-tension-validation"
+                      (and (res/ok-p (pipe/validate-layout-config layout-ok))
+                           (res/err-p (pipe/validate-layout-config layout-bad))
+                           (pipe/valid-tension-curve-p
+                             (pvec-push (pvec-push (pvec-empty) 35) 97))
+                           (not (pipe/valid-tension-curve-p
+                                  (pvec-push (pvec-empty) 101))))
+                      pf6))
          (gw (mcp/new-hot-mcp-gateway))
          (pf7 (check "mcp-2026-07-28-stateless-card"
                      (and (mcp/mcpservercard-stateless (mcp/hotmcpgateway-server-card gw))
                           (equal (mcp/mcpservercard-primary-version (mcp/hotmcpgateway-server-card gw))
                              "2026-07-28"))
-                     pf6))
+                     pf6b))
          (pf8 (match (mcp/negotiate-protocol-version "1999-01-01")
                 ((res/Ok _) (check "mcp-32022-reject" nil pf7))
                 ((res/Err e) (check "mcp-32022-error-code" (fx= (mcp/mcpprotocolerror-code e) -32022) pf7))))
          (pf9 (check "mcp-agul-surface-lookup"
-                     (res/some-p (mcp/find-surface-for-operation gw "selectStageOptionBranch"))
+                     (and (res/some-p (mcp/find-surface-for-operation gw "selectStageOptionBranch"))
+                          (fx= (mcp/tool-count gw) 23)
+                          (fx= (pvec-len (mcp/discover-tools gw "batch")) 2))
                      pf8)))
     (match (pipe/new-comic-orchestrator "lotus" "ep01" 2000 t)
       ((res/Err _) (check "orchestrator-init" nil pf9))
@@ -200,47 +275,55 @@
        (print (cat "[CASE-STUDY-ERR] " e))
        (check "cyber-lotus-case-study-runs" nil pf)))
     ((res/Ok ex)
-     (let* ((snap (cs/casestudyexecution-recovered-snap ex))
-            (dbs (cs/casestudyexecution-db-state ex))
-            (objs (cs/casestudyexecution-r2-objects ex))
-            (c2 (r2db/aliendbr2state-gen2-ckpt-adbw dbs))
-            (b1 (r2db/aliendbr2state-gen1-base-adbw dbs))
-            (w1 (r2db/aliendbr2state-gen1-wal-adbw dbs))
-            (tampered (cat (sub c2 0 (fx- (len c2) 1))
-                           (if (equal (sub c2 (fx- (len c2) 1) (len c2)) "A") "B" "A")))
-            (vi-bubbles (r2db/query-by-index-text snap 7 "idx_bubble_locale" "vi-VN"))
-            (ja-bubbles (r2db/query-by-index-text snap 7 "idx_bubble_locale" "ja-JP"))
-            (p4-layers (r2db/query-by-index-int snap 6 "idx_layer_panel" 4))
-            (summary (cs/case-study-summary-json ex))
-            (pf1 (check "aliendb-8-tables-87-rows"
-                        (and (fx= (r2db/snap-table-count snap 1) 1)
-                             (fx= (r2db/snap-table-count snap 2) 2)
-                             (fx= (r2db/snap-table-count snap 3) 1)
-                             (fx= (r2db/snap-table-count snap 4) 7)
-                             (fx= (r2db/snap-table-count snap 5) 22)
-                             (fx= (r2db/snap-table-count snap 6) 24)
-                             (fx= (r2db/snap-table-count snap 7) 24)
-                             (fx= (r2db/snap-table-count snap 8) 6))
-                        pf))
-            (pf2 (check "aliendb-secondary-indexes-multilocale-and-panel4"
-                        (and (not (null vi-bubbles))
-                             (not (null ja-bubbles))
-                             (not (null p4-layers)))
-                        pf1))
-            (pf3 (check "aliendb-o1-branch-fork-diff-6-rows-and-5-downstream"
-                        (and (fx= (r2db/aliendbr2state-alt-diff-rows dbs) 6)
-                             (fx= (cs/casestudyexecution-impacted-downstream-count ex) 5))
-                        pf2))
-            (pf4 (check "aliendb-ooda-9500-and-r2-8-objects"
-                        (and (fx= (cs/casestudyexecution-weighted-ooda-bps ex) 9500)
-                             (fx= (pvec-len objs) 8)
-                             (fx> (len w1) 2000)
-                             (fx> (len c2) 2000)
-                             (fx> (len summary) 400))
-                        pf3)))
-       (check "aliendb-adbw-crc32c-tamper-fails-closed"
-              (res/err-p (r2db/replay-verify-r2-bundle "aliendb-cyber-lotus-ep01" (cat b1 w1) tampered))
-              pf4)))))
+      (let* ((snap (cs/casestudyexecution-recovered-snap ex))
+             (dbs (cs/casestudyexecution-db-state ex))
+             (objs (cs/casestudyexecution-r2-objects ex))
+             (c2 (r2db/aliendbr2state-gen2-ckpt-adbw dbs))
+             (b1 (r2db/aliendbr2state-gen1-base-adbw dbs))
+             (w1 (r2db/aliendbr2state-gen1-wal-adbw dbs))
+             (tampered (cat (sub c2 0 (fx- (len c2) 1))
+                            (if (equal (sub c2 (fx- (len c2) 1) (len c2)) "A") "B" "A")))
+             (vi-bubbles (r2db/query-by-index-text snap 7 "idx_bubble_locale" "vi-VN"))
+             (ja-bubbles (r2db/query-by-index-text snap 7 "idx_bubble_locale" "ja-JP"))
+             (p4-layers (r2db/query-by-index-int snap 6 "idx_layer_panel" 4))
+             (summary (cs/case-study-summary-json ex))
+             (pf1 (check "aliendb-8-tables-87-rows"
+                         (and (fx= (r2db/snap-table-count snap 1) 1)
+                              (fx= (r2db/snap-table-count snap 2) 2)
+                              (fx= (r2db/snap-table-count snap 3) 1)
+                              (fx= (r2db/snap-table-count snap 4) 7)
+                              (fx= (r2db/snap-table-count snap 5) 22)
+                              (fx= (r2db/snap-table-count snap 6) 24)
+                              (fx= (r2db/snap-table-count snap 7) 24)
+                              (fx= (r2db/snap-table-count snap 8) 6))
+                         pf))
+             (pf2 (check "aliendb-secondary-indexes-multilocale-and-panel4"
+                         (and (not (null vi-bubbles))
+                              (not (null ja-bubbles))
+                              (not (null p4-layers)))
+                         pf1))
+             (pf3 (check "aliendb-o1-branch-fork-diff-6-rows-and-5-downstream"
+                         (and (fx= (r2db/aliendbr2state-alt-diff-rows dbs) 6)
+                              (fx= (cs/casestudyexecution-impacted-downstream-count ex) 5))
+                         pf2))
+             (pf4 (check "aliendb-ooda-9500-and-r2-8-objects"
+                         (and (fx= (cs/casestudyexecution-weighted-ooda-bps ex) 9500)
+                              (fx= (pvec-len objs) 8)
+                              (fx> (len w1) 2000)
+                              (fx> (len c2) 2000)
+                              (fx> (len summary) 400))
+                         pf3))
+             (pf5 (check "aliendb-adbw-crc32c-tamper-fails-closed"
+                         (res/err-p (r2db/replay-verify-r2-bundle "aliendb-cyber-lotus-ep01" (cat b1 w1) tampered))
+                         pf4)))
+        (check "aliendb-cas-key-traversal-rejected"
+               (and (cs/verified-case-study-p ex)
+                    (res/err-p (r2db/init-episode-aliendb "db-bad" "../escape" "ep01" 100))
+                    (res/err-p (r2db/init-episode-aliendb "db-bad" "cyber-lotus" "a/b" 100))
+                    (res/err-p (r2db/put-r2-cas-object dbs "ucg://p/comic/e#a" "cas/../secret" "text/plain" "x"))
+                    (res/err-p (r2db/put-r2-cas-object dbs "https://bad" "cas/sha256/a" "text/plain" "x"))
+                    (res/err-p (r2db/put-r2-cas-object dbs "ucg://p/comic/e#a" "cas/sha256/a" "" "x")))
+               pf5)))))
 
 ;; Tests lww_replica_sync (3-tier parallel LWW election, same-ms HLC counter, >24h skew quarantine, corrupt R2 self-heal, in-memory search).
 (def- test-lww-three-tier-sync ((pf (pair i64 i64))) -> (pair i64 i64) !io
@@ -299,14 +382,172 @@
                                      (fx= (lww/lwwresolutionoutcome-repair-mask out3) 5))
                                 pf3))))
                  ;; Far-future clock skew (+48h > 24h ceiling) is quarantined and cannot hijack LWW!
-                 (r2-skew (lww/make-replicaenvelope 3 1798614000000 0 c2)))
+                 (r2-skew (lww/make-replicaenvelope 3 1798614000000 0 c2))
+                 (pf4b (check "lww-rejects-json-injection-option-id"
+                              (res/err-p (lww/apply-lww-stage-switch mem0 2 1798441005000 2 "bad\",\"x\":1"))
+                              pf4)))
             (match (lww/resolve-three-tier-lww mem0 loc-env r2-skew 1798441010000)
-              ((res/Err _) (check "lww-skew-quarantine" nil pf4))
+              ((res/Err _) (check "lww-skew-quarantine" nil pf4b))
               ((res/Ok out4)
                (check "lww-far-future-skew-quarantined"
                       (and (fx= (lww/verifiedreplica-tier-id (lww/lwwresolutionoutcome-winner out4)) 2)
                            (fx= (lww/lwwresolutionoutcome-quarantined-mask out4) 4))
-                      pf4))))))))))
+                      pf4b))))))))))
+
+;; Flips a single byte at offset off within s using ASCII 'A'/'B' substitution for CRC32C tamper tests.
+(def- flip-byte-at ((s str) (off i64)) -> str
+  (let* ((n (len s))
+         (ch (sub s off (fx+ off 1)))
+         (alt (if (equal ch "A") "B" "A")))
+    (cat (sub s 0 off) alt (sub s (fx+ off 1) n))))
+
+;; Round 5 differential boundary tests: OODA grid, LWW tie-breaking, and multi-offset ADBW bit-flips.
+(def- test-differential-boundaries ((pf (pair i64 i64))) -> (pair i64 i64) !io
+  (let* ((led (ev/new-anti-farming-ledger))
+         (pf1 (check "ooda-boundary-grid-native"
+                     (and (res/err-p (ev/settle-release-scores led "r0" "m" 0 0 0 0 (pvec-empty)))
+                          (res/err-p (ev/settle-release-scores led "r1" "m" 8500 8300 8300 8445 (pvec-empty)))
+                          (res/err-p (ev/settle-release-scores led "r2" "m" 8499 9000 9000 9000 (pvec-empty)))
+                          (res/ok-p (ev/settle-release-scores led "r3" "m" 8500 8300 8300 8450 (pvec-empty)))
+                          (res/ok-p (ev/settle-release-scores led "r4" "m" 10000 10000 10000 10000 (pvec-empty)))
+                          (res/err-p (ev/settle-release-scores led "r5" "m" -1 9000 9000 9000 (pvec-empty)))
+                          (res/err-p (ev/settle-release-scores led "r6" "m" 10001 9000 9000 9000 (pvec-empty))))
+                     pf)))
+    (match (cs/run-cyber-lotus-case-study)
+      ((res/Err _) (check "diff-seed-case-study" nil pf1))
+      ((res/Ok ex)
+       (let* ((dbs (cs/casestudyexecution-db-state ex))
+              (b1 (r2db/aliendbr2state-gen1-base-adbw dbs))
+              (w1 (r2db/aliendbr2state-gen1-wal-adbw dbs))
+              (c2 (r2db/aliendbr2state-gen2-ckpt-adbw dbs))
+              (g1 (cat b1 w1))
+              (mid (fx/ (len c2) 2))
+              (tail (fx- (len c2) 1))
+              (pf2 (check "adbw-bitflip-header-mid-tail-and-control"
+                          (and (res/ok-p (r2db/replay-verify-r2-bundle "aliendb-cyber-lotus-ep01" g1 c2))
+                               (res/err-p (r2db/replay-verify-r2-bundle "aliendb-cyber-lotus-ep01" g1 (flip-byte-at c2 0)))
+                               (res/err-p (r2db/replay-verify-r2-bundle "aliendb-cyber-lotus-ep01" g1 (flip-byte-at c2 mid)))
+                               (res/err-p (r2db/replay-verify-r2-bundle "aliendb-cyber-lotus-ep01" g1 (flip-byte-at c2 tail))))
+                          pf1))
+              (m1 (lww/make-replicaenvelope 1 1798441005000 0 c2))
+              (l2 (lww/make-replicaenvelope 2 1798441005000 0 c2))
+              (r3 (lww/make-replicaenvelope 3 1798441005000 0 c2))
+              (r0 (lww/make-replicaenvelope 3 1798441005000 0 ""))
+              (pf3 (match (lww/resolve-three-tier-lww m1 l2 r3 1798441010000)
+                     ((res/Err _) (check "lww-tie-3-res" nil pf2))
+                     ((res/Ok out)
+                      (check "lww-tiebreak-tier3-wins"
+                             (fx= (lww/verifiedreplica-tier-id (lww/lwwresolutionoutcome-winner out)) 3)
+                             pf2)))))
+         (match (lww/resolve-three-tier-lww m1 l2 r0 1798441010000)
+           ((res/Err _) (check "lww-tie-2-res" nil pf3))
+           ((res/Ok out2)
+            (check "lww-tiebreak-tier2-beats-1"
+                   (fx= (lww/verifiedreplica-tier-id (lww/lwwresolutionoutcome-winner out2)) 2)
+                   pf3))))))))
+
+;; Round 6 domain edge-case property checks (UCG URI forms, overflow bounds, DAG idempotency, governance, royalty split).
+(def- test-domain-edge-invariants ((pf (pair i64 i64))) -> (pair i64 i64) !io
+  (let* ((shaA (repeat-char "a" 64 ""))
+         (shaB (repeat-char "b" 64 ""))
+         (shaC (repeat-char "c" 64 ""))
+         (pf1 (check "ucg-edge-slashes-query-dot-and-chunk-bounds"
+                     (and (res/err-p (ucg/parse-ucg-uri "ucg://p//n#a"))
+                          (res/err-p (ucg/parse-ucg-uri "ucg://p/comic/#a"))
+                          (res/err-p (ucg/parse-ucg-uri "ucg://p/comic/n?x=1#a"))
+                          (res/err-p (ucg/parse-ucg-uri "ucg://p/comic/n#a#b"))
+                          (res/err-p (ucg/parse-ucg-uri "ucg://./comic/n#a"))
+                          (res/err-p (ucg/parse-ucg-uri "ucg://p/comic/n#."))
+                          (res/err-p (ucg/build-cas-chunk 0 2000000000 "sha256:big"))
+                          (res/err-p (r2db/init-episode-aliendb "db-dot" "." "ep01" 100)))
+                     pf))
+         (gk0 (gov/new-gatekeeper 500 t))
+         (pf2 (check "gov-edge-empty-actor-role-and-refund-bounds"
+                     (and (res/err-p (gov/authorize-draft-with-cycles gk0 "" "aikit" "creator" 10))
+                          (res/err-p (gov/authorize-public-release gk0 "c1" "aikit" "creator"))
+                          (res/err-p (gov/refund-draft-cycles gk0 -1))
+                          (res/err-p (gov/refund-draft-cycles gk0 1)))
+                     pf1))
+         (pf3 (check "royalty-overflow-units-rejected-and-empty-zero"
+                     (and (res/err-p (ev/mint-verified-receipt "r-ovr" "ucg://p/comic/e#a" "u1"
+                                       shaA shaB shaC "abcdef0123456789abcdef0123456789" 1000000001))
+                          (fx= (ev/actor-royalty-share-bps (ev/new-anti-farming-ledger) "u1") 0))
+                     pf2)))
+    (match (ev/mint-verified-receipt "r1" "ucg://p/comic/e#a" "author"
+             shaA shaB shaC "abcdef0123456789abcdef0123456789" 50)
+      ((res/Err _) (check "royalty-r1" nil pf3))
+      ((res/Ok r1)
+       (match (ev/mint-verified-receipt "r2" "ucg://p/comic/e#a" "gpu"
+                shaA shaB shaC "abcdef0123456789abcdef0123456789" 30)
+         ((res/Err _) (check "royalty-r2" nil pf3))
+         ((res/Ok r2)
+          (match (ev/mint-verified-receipt "r3" "ucg://p/comic/e#a" "l10n"
+                   shaA shaB shaC "abcdef0123456789abcdef0123456789" 20)
+            ((res/Err _) (check "royalty-r3" nil pf3))
+            ((res/Ok r3)
+             (let ((rs (pvec-push (pvec-push (pvec-push (pvec-empty) r1) r2) r3)))
+               (match (ev/settle-release-scores (ev/new-anti-farming-ledger) "rel1" "m1" 9500 9400 9500 9400 rs)
+                 ((res/Err _) (check "royalty-settle" nil pf3))
+                 ((res/Ok pair-led)
+                  (let* ((led (car pair-led))
+                         (pf4 (check "royalty-5000-3000-2000-exact"
+                                     (and (fx= (ev/actor-royalty-share-bps led "author") 5000)
+                                          (fx= (ev/actor-royalty-share-bps led "gpu") 3000)
+                                          (fx= (ev/actor-royalty-share-bps led "l10n") 2000))
+                                     pf3)))
+                    (match (dag/new-episode-dag "lotus" "ep02")
+                      ((res/Err _) (check "dag-edge-init" nil pf4))
+                      ((res/Ok d0)
+                       (match (dag/build-option-candidate "a1" "ucg://lotus/comic/ep02#arc" "root" "A" 9200 t "c1")
+                         ((res/Err _) (check "dag-edge-a1" nil pf4))
+                         ((res/Ok ca)
+                          (match (dag/attach-stage-option d0 2 ca t)
+                            ((res/Err _) (check "dag-edge-attach" nil pf4))
+                            ((res/Ok d1)
+                             (match (dag/select-step-option d1 2 "a1")
+                               ((res/Err _) (check "dag-edge-idem" nil pf4))
+                               ((res/Ok sw0)
+                                (check "dag-select-idempotent-and-reconcile-guards"
+                                       (and (fx= (pvec-len (dag/switchoutcome-impacted-steps sw0)) 0)
+                                            (res/err-p (dag/reconcile-downstream-stage d1 3 "keep_current"))
+                                            (res/err-p (dag/reconcile-downstream-stage d1 2 "bogus"))
+                                            (res/ok-p (dag/reconcile-downstream-stage d1 2 "keep_current")))
+                                       pf4)))))))))))))))))))))
+
+;; Builds a vector of count bubbles in descending reading order for max-scale sorting checks.
+(def- make-bubbles-scale ((i i64) (n i64) (acc (pvec typo/VectorSpeechBubble)))
+  -> (pvec typo/VectorSpeechBubble)
+  (if (fx> i n)
+    acc
+    (let* ((ord (fx- (fx+ n 1) i))
+           (b (typo/make-vectorspeechbubble
+                (cat "sc-" (number-to-string i)) "vi-VN" "ellipse"
+                "Xin chao Sai Gon!" "M10 10 L50 50 Z" ord)))
+      (make-bubbles-scale (fx+ i 1) n (pvec-push acc b)))))
+
+;; Round 8 max-scale boundary tests: panelIndex=24, 96-bubble sort, and duplicate bubble-id rejection.
+(def- test-max-scale-24panel ((pf (pair i64 i64))) -> (pair i64 i64) !io
+  (let* ((b96 (make-bubbles-scale 1 96 (pvec-empty)))
+         (dup1 (typo/make-vectorspeechbubble "dup" "vi-VN" "caption" "A" "M0 0 Z" 1))
+         (dup2 (typo/make-vectorspeechbubble "dup" "vi-VN" "caption" "B" "M0 0 Z" 2))
+         (dups (pvec-push (pvec-push (pvec-empty) dup1) dup2))
+         (pf1 (check "typeset-dup-bubble-id-rejected"
+                     (res/err-p (typo/compile-locale-typesetting "dup-opt" "ucg://p/comic/e#b" "p" "vi-VN" dups "cid"))
+                     pf))
+         (pf2 (match (typo/compile-locale-typesetting "sc-opt" "ucg://p/comic/e#b" "p" "vi-VN" b96 "cid-96")
+                ((res/Err _) (check "typeset-96-bubbles-ok" nil pf1))
+                ((res/Ok pair-out)
+                 (check "typeset-96-bubbles-sorted"
+                        (and (fx= (pvec-len (car pair-out)) 96)
+                             (fx= (typo/vectorspeechbubble-reading-order (pvec-ref (car pair-out) 0)) 1)
+                             (fx= (typo/vectorspeechbubble-reading-order (pvec-ref (car pair-out) 95)) 96))
+                        pf1)))))
+    (check "media-panel-index-1-and-24-boundaries"
+           (and (not (media/valid-panel-index-p 0))
+                (media/valid-panel-index-p 1)
+                (media/valid-panel-index-p 24)
+                (not (media/valid-panel-index-p 25)))
+           pf2)))
 
 ;; Runs the complete zero-orphan Pure-Alien verification suite across all 11 modules.
 (def main () -> i64 !io
@@ -317,8 +558,11 @@
          (pf4 (test-workers-evals-and-mcp pf3))
          (pf5 (test-aliendb-r2-case-study pf4))
          (pf6 (test-lww-three-tier-sync pf5))
-         (passed (car pf6))
-         (failed (cdr pf6)))
+         (pf7 (test-differential-boundaries pf6))
+         (pf8 (test-domain-edge-invariants pf7))
+         (pf9 (test-max-scale-24panel pf8))
+         (passed (car pf9))
+         (failed (cdr pf9)))
     (print (cat "[ALIEN-TEST] AIKit-WORLD SI 11-module Pure-Alien + 3-Tier LWW AlienDB suite: "
                 (number-to-string passed) " passed, "
                 (number-to-string failed) " failed"))

@@ -9,6 +9,11 @@
   "use strict";
 
   const LOCALES = ["vi-VN", "en-US", "ja-JP", "ko-KR"];
+  const LAYOUT_MODES = ["webtoon", "page", "widescreen", "diagonal"];
+  const SECURITY_TIERS = ["org_private", "tee_attested", "public_spot"];
+  const POSE_TYPES = ["standing", "distant", "duo", "hands", "closeup-visor", "action"];
+  const PROP_TYPES = ["tower", "console", "oscilloscope", "rail", "none"];
+  const FX_TYPES = ["rain", "beacon", "burst", "glow", "scanline", "none"];
   const STAGE_NAMES = [
     "",
     "World & Cast",
@@ -30,11 +35,33 @@
 
   function esc(raw) {
     return String(raw ?? "")
+      .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, "")
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
+  }
+
+  function hasTraversal(raw) {
+    const s = String(raw ?? "");
+    return s.includes("\0") || s.includes("\\") || /(?:^|[/?#])\.{2}(?:[/?#]|$)/.test(s) || s.includes("..") || /%2e|%2f|%5c|%00/i.test(s);
+  }
+
+  function safeAssetUrl(raw) {
+    const s = String(raw ?? "").trim();
+    if (!s || s.length > 2048 || /[\u0000-\u001f\u007f\s]/.test(s)) return "";
+    if (/^\/v1\/studio\/assets\/[0-9a-f]{64}$/i.test(s)) return s;
+    if (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/i.test(s)) return s;
+    if (/^https:\/\/[A-Za-z0-9.-]+(?::\d+)?\/[^\s"'<>\\]*$/i.test(s)) {
+      try {
+        const u = new URL(s);
+        return u.protocol === "https:" && !u.username && !u.password && !hasTraversal(u.pathname) ? s : "";
+      } catch {
+        return "";
+      }
+    }
+    return "";
   }
 
   function safeHex(raw, fb) {
@@ -52,20 +79,30 @@
     return s || fb || "comic";
   }
 
+  const MAX_SAFE_MS = 8640000000000000;
+
+  function safeMs(v, fallback) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(0, Math.min(MAX_SAFE_MS, Math.trunc(n)));
+  }
+
   function compareLww(a, b) {
-    const ams = Number(a?.writeMs ?? 0), bms = Number(b?.writeMs ?? 0);
+    const ams = safeMs(a?.writeMs, 0), bms = safeMs(b?.writeMs, 0);
     if (ams !== bms) return ams > bms ? 1 : -1;
-    const ac = Number(a?.hlcCounter ?? 0), bc = Number(b?.hlcCounter ?? 0);
+    const ac = Math.max(0, Math.trunc(Number.isFinite(Number(a?.hlcCounter)) ? Number(a.hlcCounter) : 0));
+    const bc = Math.max(0, Math.trunc(Number.isFinite(Number(b?.hlcCounter)) ? Number(b.hlcCounter) : 0));
     if (ac !== bc) return ac > bc ? 1 : -1;
-    const at = Number(a?.writerTier ?? 0), bt = Number(b?.writerTier ?? 0);
+    const at = Math.max(0, Math.trunc(Number.isFinite(Number(a?.writerTier)) ? Number(a.writerTier) : 0));
+    const bt = Math.max(0, Math.trunc(Number.isFinite(Number(b?.writerTier)) ? Number(b.writerTier) : 0));
     if (at !== bt) return at > bt ? 1 : -1;
     return 0;
   }
 
   function advanceLww(prev, writerTier, nowMs) {
-    const t = Math.max(0, Math.trunc(nowMs || Date.now()));
-    const pm = Math.max(0, Math.trunc(prev?.writeMs ?? 0));
-    const pc = Math.max(0, Math.trunc(prev?.hlcCounter ?? 0));
+    const t = safeMs(nowMs, Date.now());
+    const pm = safeMs(prev?.writeMs, 0);
+    const pc = Math.max(0, Math.trunc(Number.isFinite(Number(prev?.hlcCounter)) ? Number(prev.hlcCounter) : 0));
     if (t > pm) return { writeMs: t, hlcCounter: 0, writerTier, updatedAt: new Date(t).toISOString() };
     return { writeMs: pm, hlcCounter: pc + 1, writerTier, updatedAt: new Date(pm).toISOString() };
   }
@@ -152,7 +189,7 @@
         }
       ],
       arc: {
-        logline: "One-sentence summary of the central conflict.",
+        logline: DEFAULT_ARC_LOGLINE,
         act1: "Opening hook and inciting discovery.",
         act2: "Rising tension and twist.",
         act3: "Climax and resolution.",
@@ -345,6 +382,9 @@
   }
 
   function renderCharacterCardSvg(c) {
+    if (global.ProRenderer && typeof global.ProRenderer.renderHeroPortraitSvg === "function") {
+      return global.ProRenderer.renderHeroPortraitSvg(c);
+    }
     const p = safeHex(c.primaryHex, "#0f766e");
     const s = safeHex(c.secondaryHex, "#ccfbf1");
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 112" width="112" height="112">
@@ -414,7 +454,145 @@
     return lines;
   }
 
+  const SVG_VIEWBOX_W = 360;
+  const SVG_VIEWBOX_H = 220;
+  const SFX_BOX = { x: 242, y: 184, width: 106, height: 24 };
+  const BUBBLE_SAFE_ZONE = { x: 10, y: 10, width: 340, height: 64 };
+  const LINE_HEIGHT_PX = 14.5;
+
+  function rectsOverlap(a, b) {
+    return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+  }
+
+  function getHeadZonesForPose(pose) {
+    if (pose === "closeup-visor") return [{ label: "primary-head-visor", x: 146, y: 78, width: 68, height: 64 }];
+    if (pose === "duo") return [
+      { label: "left-actor-head", x: 98, y: 94, width: 42, height: 42 },
+      { label: "right-actor-head", x: 220, y: 88, width: 44, height: 44 }
+    ];
+    if (pose === "action") return [{ label: "action-actor-head", x: 180, y: 82, width: 48, height: 48 }];
+    if (pose === "distant" || pose === "hands") return [{ label: "mid-actor-head", x: 164, y: 112, width: 32, height: 32 }];
+    return [{ label: "lead-actor-head", x: 164, y: 110, width: 34, height: 34 }];
+  }
+
+  function findSafeBubbleFix(rawText, prefWidth, headZones, sfxBox, occupiedRects) {
+    const targetW = Math.max(120, Math.min(268, prefWidth));
+    const widths = Array.from(new Set([targetW, 224, 168, 136, 120]));
+    const xs = [6, 12, 120, 146, 184, 228];
+    const ys = [6, 10, 46, 52, 92, 126, 160];
+    const candidates = [
+      { x: 14, y: 10, width: targetW },
+      { x: 6, y: 6, width: 164 },
+      { x: 180, y: 6, width: 168 },
+      { x: 6, y: 6, width: 132 },
+      { x: 218, y: 6, width: 130 },
+      { x: 6, y: 10, width: 120 },
+      { x: 228, y: 10, width: 120 }
+    ];
+    for (const prev of occupiedRects) {
+      if (prev.height > 0) {
+        candidates.push({ x: prev.x, y: prev.y + prev.height + 6, width: Math.min(targetW, prev.width) });
+        candidates.push({ x: prev.x + prev.width + 6, y: prev.y, width: 132 });
+      }
+    }
+    for (const cy of ys) {
+      for (const cx of xs) {
+        for (const cw of widths) candidates.push({ x: cx, y: cy, width: cw });
+      }
+    }
+    const testCand = (c, allowHeadOverlap) => {
+      const cx = Math.max(6, Math.min(228, Math.round(c.x)));
+      const cy = Math.max(6, Math.min(166, Math.round(c.y)));
+      const cw = Math.max(120, Math.min(SVG_VIEWBOX_W - 12 - cx, Math.round(c.width)));
+      const ch = Math.round(23 + Math.max(1, wrapBubbleLines(rawText, cw).length) * LINE_HEIGHT_PX);
+      if (cy + ch > SVG_VIEWBOX_H - 6) return null;
+      const rect = { x: cx, y: cy, width: cw, height: ch };
+      if (sfxBox && rectsOverlap(rect, sfxBox)) return null;
+      if (!allowHeadOverlap && headZones.some((hz) => rectsOverlap(rect, hz))) return null;
+      if (occupiedRects.some((ob) => ob.height > 0 && rectsOverlap(rect, ob))) return null;
+      return rect;
+    };
+    for (const c of candidates) {
+      const hit = testCand(c, false);
+      if (hit) return hit;
+    }
+    for (const c of candidates) {
+      const hit = testCand(c, true);
+      if (hit) return hit;
+    }
+    return { x: 6, y: 6, width: 120, height: Math.round(23 + LINE_HEIGHT_PX) };
+  }
+
+  function analyzePanelLayout(ep, panel, locale) {
+    const loc = locale || ep.activeLocale || ep.defaultLocale || "vi-VN";
+    const pose = panel.layers?.character?.pose || "standing";
+    const headZones = panel.layers?.character?.visible === false ? [] : getHeadZonesForPose(pose);
+    const bs = ((panel.bubbles && panel.bubbles[loc]) || [])
+      .slice()
+      .sort((a, b) => Number(a.readingOrder || 1) - Number(b.readingOrder || 1))
+      .filter((b) => (b.text && String(b.text).trim()) || (b.sfx && String(b.sfx).trim()));
+    const boxes = [];
+    const reservedRects = [];
+    const warnings = [];
+    const panelSfx = bs.find((b) => b.sfx && String(b.sfx).trim());
+    let activeSfxBox = panelSfx ? { ...SFX_BOX, text: String(panelSfx.sfx).trim().slice(0, 14) } : null;
+
+    for (const b of bs) {
+      const rawX = Number(b.x ?? 14);
+      const rawY = Number(b.y ?? 12);
+      const rawW = Number(b.width ?? 268);
+      const bx = Math.max(6, Math.min(228, Number.isFinite(rawX) ? rawX : 14));
+      const by = Math.max(6, Math.min(166, Number.isFinite(rawY) ? rawY : 12));
+      const bw = Math.max(120, Math.min(SVG_VIEWBOX_W - 12 - bx, Number.isFinite(rawW) ? rawW : 268));
+      if (bx !== rawX || by !== rawY || bw !== rawW) {
+        warnings.push({ code: "bubble_clamped", bubbleId: b.bubbleId, message: `Bubble clamped to x=${bx}, y=${by}, width=${bw}` });
+      }
+      const lines = wrapBubbleLines(b.text, bw);
+      const bh = lines.length ? Math.round(23 + lines.length * LINE_HEIGHT_PX) : 0;
+      const truncated = lines.length === 4 && lines[3].endsWith("…");
+      const hasSfx = Boolean(b.sfx && String(b.sfx).trim());
+      if (hasSfx) activeSfxBox = { ...SFX_BOX, text: String(b.sfx).trim().slice(0, 14) };
+
+      const rect = { bubbleId: b.bubbleId || "", x: bx, y: by, width: bw, height: bh, lines: lines.length };
+      const before = warnings.length;
+      let allocatedFix = null;
+      const getFix = () => {
+        if (!allocatedFix) {
+          const placed = findSafeBubbleFix(b.text, bw, headZones, activeSfxBox, reservedRects);
+          allocatedFix = { x: placed.x, y: placed.y, width: placed.width };
+          reservedRects.push(placed);
+        }
+        return allocatedFix;
+      };
+      if (truncated) {
+        warnings.push({ code: "text_truncated", bubbleId: b.bubbleId, message: "Bubble exceeded 4 lines and was truncated with ellipsis" });
+      }
+      if (bh > 0 && by + bh > SVG_VIEWBOX_H - 6) {
+        warnings.push({ code: "bubble_viewport_overflow", bubbleId: b.bubbleId, message: `Bubble bottom (${by + bh}px) exceeds safe viewport (${SVG_VIEWBOX_H - 6}px)`, suggestedFix: getFix() });
+      }
+      for (const hz of headZones) {
+        if (bh > 0 && rectsOverlap(rect, hz)) {
+          warnings.push({ code: "head_collision", bubbleId: b.bubbleId, target: hz.label, message: `Bubble overlaps ${hz.label}`, suggestedFix: getFix() });
+        }
+      }
+      if (bh > 0 && activeSfxBox && rectsOverlap(rect, activeSfxBox)) {
+        warnings.push({ code: "sfx_overlap", bubbleId: b.bubbleId, message: "Bubble overlaps bottom-right SFX safe zone (x:242..348, y:184..208)", suggestedFix: getFix() });
+      }
+      for (const prev of boxes) {
+        if (bh > 0 && prev.height > 0 && rectsOverlap(rect, prev)) {
+          warnings.push({ code: "bubble_overlap", bubbleId: b.bubbleId, target: prev.bubbleId, message: `Bubble overlaps sibling bubble '${prev.bubbleId}'`, suggestedFix: getFix() });
+        }
+      }
+      if (warnings.length === before && bh > 0) reservedRects.push({ x: bx, y: by, width: bw, height: bh });
+      boxes.push(rect);
+    }
+    return { locale: loc, bubbles: boxes, sfxBox: activeSfxBox, headZones, safeZone: BUBBLE_SAFE_ZONE, warnings, warningCount: warnings.length, ok: warnings.length === 0 };
+  }
+
   function renderPanelSvg(ep, panel, locale, opts) {
+    if (global.ProRenderer && typeof global.ProRenderer.renderProPanelSvg === "function") {
+      return global.ProRenderer.renderProPanelSvg(ep, panel, locale, opts);
+    }
     const showSafe = opts && opts.showSafeZones;
     const loc = locale || ep.activeLocale || ep.defaultLocale || "vi-VN";
     const chars = ep.characters || [];
@@ -429,8 +607,9 @@
 
     const imgOr = (layer, fb) => {
       if (!layer || layer.visible === false) return "";
-      if (layer.assetUrl && /^(\/v1\/studio\/assets\/|data:image\/(png|jpeg|webp|svg\+xml);base64,|https:\/\/)/.test(layer.assetUrl)) {
-        return `<image href="${esc(layer.assetUrl)}" x="0" y="0" width="360" height="220" preserveAspectRatio="xMidYMid slice" />`;
+      const url = safeAssetUrl(layer.assetUrl);
+      if (url) {
+        return `<image href="${esc(url)}" x="0" y="0" width="360" height="220" preserveAspectRatio="xMidYMid slice" />`;
       }
       return fb;
     };
@@ -483,22 +662,24 @@
       ${fx.fxType === "glow" ? '<circle cx="180" cy="98" r="56" fill="#14b8a6" fill-opacity="0.14" />' : ""}
     </g>`;
 
-    const safeSvg = showSafe ? '<rect x="10" y="10" width="340" height="62" rx="6" fill="none" stroke="#f59e0b" stroke-width="1" stroke-dasharray="4 4" opacity="0.7" />' : "";
+    const safeSvg = showSafe
+      ? `<rect x="${BUBBLE_SAFE_ZONE.x}" y="${BUBBLE_SAFE_ZONE.y}" width="${BUBBLE_SAFE_ZONE.width}" height="${BUBBLE_SAFE_ZONE.height}" rx="6" fill="none" stroke="#14b8a6" stroke-width="1" stroke-dasharray="4 4" opacity="0.75" /><rect x="${SFX_BOX.x}" y="${SFX_BOX.y}" width="${SFX_BOX.width}" height="${SFX_BOX.height}" rx="6" fill="none" stroke="#f59e0b" stroke-width="1" stroke-dasharray="3 3" opacity="0.7" />`
+      : "";
     const bs = ((panel.bubbles && panel.bubbles[loc]) || [])
       .filter((b) => (b.text && String(b.text).trim()) || (b.sfx && String(b.sfx).trim()))
       .slice()
       .sort((a, b) => Number(a.readingOrder || 1) - Number(b.readingOrder || 1));
     const secName = (secondary.name || "").toUpperCase();
     const bubblesSvg = bs.map((b) => {
-      const bx = Math.max(6, Math.min(280, Number(b.x ?? 14)));
-      const by = Math.max(6, Math.min(170, Number(b.y ?? 12)));
-      const bw = Math.max(120, Math.min(336 - bx, Number(b.width ?? 268)));
+      const bx = Math.max(6, Math.min(228, Number.isFinite(Number(b.x)) ? Number(b.x) : 14));
+      const by = Math.max(6, Math.min(166, Number.isFinite(Number(b.y)) ? Number(b.y) : 12));
+      const bw = Math.max(120, Math.min(348 - bx, Number.isFinite(Number(b.width)) ? Number(b.width) : 268));
       const isShout = b.style === "shout", isTech = b.style === "tech", isCap = b.style === "caption";
       const fill = isShout ? "#fef3c7" : isTech ? "#ecfeff" : isCap ? "#0f172a" : "#f8fafc";
       const stroke = isShout ? "#b45309" : isTech ? "#0e7490" : isCap ? "#f59e0b" : "#0f172a";
       const tFill = isCap ? "#f8fafc" : "#0f172a";
       const lines = wrapBubbleLines(b.text, bw);
-      const bh = Math.max(38, 22 + lines.length * 14);
+      const bh = Math.max(38, 22 + lines.length * LINE_HEIGHT_PX);
       const speakerUp = String(b.speaker || "").trim().toUpperCase();
       const tailRight = ch.pose === "duo" && secName && speakerUp.includes(secName.split(" ")[0]);
       const tailX = tailRight ? Math.min(bx + bw - 54, Math.max(bx + 150, 218)) : bx + 62;
@@ -506,10 +687,10 @@
         ? ""
         : `<polygon points="${tailX},${by + bh} ${tailX + 14},${by + bh + 12} ${tailX + 16},${by + bh}" fill="${fill}" stroke="${stroke}" stroke-width="1.2" /><line x1="${tailX + 1}" y1="${by + bh}" x2="${tailX + 15}" y2="${by + bh}" stroke="${fill}" stroke-width="2.5" />`;
       const sfxSvg = b.sfx && String(b.sfx).trim()
-        ? `<rect x="242" y="184" width="106" height="24" rx="6" fill="#0c151a" stroke="#f59e0b" stroke-width="1.4" />
+        ? `<rect x="${SFX_BOX.x}" y="${SFX_BOX.y}" width="${SFX_BOX.width}" height="${SFX_BOX.height}" rx="6" fill="#0c151a" stroke="#f59e0b" stroke-width="1.4" />
            <text x="295" y="200" text-anchor="middle" fill="#f59e0b" font-size="9" font-weight="700" font-family="monospace">${esc(String(b.sfx).slice(0, 14))}</text>`
         : "";
-      const textEls = lines.map((ln, idx) => `<text x="${bx + 11}" y="${by + 28 + idx * 14}" fill="${tFill}" font-size="9.6" font-weight="700" font-family="sans-serif">${esc(ln)}</text>`).join("");
+      const textEls = lines.map((ln, idx) => `<text x="${bx + 11}" y="${by + 28 + idx * LINE_HEIGHT_PX}" fill="${tFill}" font-size="9.6" font-weight="700" font-family="sans-serif">${esc(ln)}</text>`).join("");
       const txtSvg = lines.length
         ? `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="${isCap ? 4 : isTech ? 6 : 12}" fill="${fill}" stroke="${stroke}" stroke-width="2" />
            ${tail}
@@ -525,31 +706,67 @@
     </svg>`;
   }
 
+  const DEFAULT_ARC_LOGLINE = "Summarize the episode conflict in one compelling sentence.";
+
   function evaluateQc(ep, wasmExports) {
     const panels = ep.panels || [];
     const chars = ep.characters || [];
-    const loc = ep.activeLocale || ep.defaultLocale || "vi-VN";
-    const colorsOk = chars.length > 0 && chars.every((c) => /^#[0-9a-fA-F]{6}$/.test(c.primaryHex || ""));
-    const avgC = panels.length ? Math.round(panels.reduce((a, p) => a + Number(p.consistencyBps || 9000), 0) / panels.length) : 0;
+    const loc = LOCALES.includes(ep.activeLocale)
+      ? ep.activeLocale
+      : (LOCALES.includes(ep.defaultLocale) ? ep.defaultLocale : "vi-VN");
+    const colorsOk = chars.length > 0 && chars.every((c) => /^#[0-9a-fA-F]{6}$/.test(String(c.primaryHex || "")));
+    const avgC = panels.length
+      ? Math.round(panels.reduce((a, p) => a + Math.max(0, Math.min(10000, Number(p.consistencyBps ?? 9000))), 0) / panels.length)
+      : 0;
     const consistencyBps = colorsOk ? Math.min(9900, avgC) : Math.min(7900, avgC);
     const descOk = panels.filter((p) => (p.description || "").trim().length >= 8).length;
     const spatialBps = panels.length ? Math.round((descOk / panels.length) * 9500) : 0;
     const bubOk = panels.filter((p) => ((p.bubbles && p.bubbles[loc]) || []).some((b) => (b.text || "").trim().length > 0)).length;
     const dialogueBps = panels.length ? Math.round((bubOk / panels.length) * 9600) : 0;
-    const layoutBps = panels.length ? 9460 : 0;
+    const layoutOk = LAYOUT_MODES.includes(ep.layout?.mode) && panels.length >= 1;
+    const layoutBps = layoutOk ? 9460 : 7200;
     const weightedOodaBps = wasmExports
       ? wasmExports.world_wasm_weighted_ooda_bps(consistencyBps, spatialBps, dialogueBps, layoutBps)
       : Math.floor((consistencyBps * 35 + spatialBps * 25 + dialogueBps * 20 + layoutBps * 20) / 100);
     const eligibleToPublish = wasmExports
       ? wasmExports.world_wasm_release_eligible(consistencyBps, spatialBps, dialogueBps, layoutBps, ep.ownerApproved ? 1 : 0) === 1
       : Boolean(ep.ownerApproved && consistencyBps >= 8500 && weightedOodaBps >= 8400);
+    const layoutWarnings = panels.reduce((sum, p) => sum + analyzePanelLayout(ep, p, loc).warnings.length, 0);
     const issues = [];
-    if (!chars.length) issues.push("Step 1: Add at least 1 character.");
-    if (!colorsOk) issues.push("Step 1: Every character needs a valid #RRGGBB color.");
-    if (consistencyBps < 8500) issues.push(`Step 5: Consistency ${consistencyBps} bps < 8500 floor.`);
-    if (bubOk < panels.length) issues.push(`Step 6: ${panels.length - bubOk} panel(s) missing dialogue in ${loc}.`);
-    if (!ep.ownerApproved) issues.push("Step 7: Owner Approval Hard Gate is OFF.");
-    return { consistencyBps, spatialBps, dialogueBps, layoutBps, weightedOodaBps, eligibleToPublish, issues, loc };
+    const advisories = [];
+    const remediation = [];
+    if (!chars.length) {
+      issues.push("Step 1: Add at least 1 character.");
+      remediation.push({ severity: "blocking", tool: "studio.bible.upsert", hint: "Add at least 1 character with valid #RRGGBB primaryHex and secondaryHex." });
+    }
+    if (!colorsOk) {
+      issues.push("Step 1: Every character needs a valid #RRGGBB color.");
+      remediation.push({ severity: "blocking", tool: "studio.bible.upsert", hint: "Fix invalid character primaryHex values to strict #RRGGBB format." });
+    }
+    if (consistencyBps < 8500) {
+      issues.push(`Step 5: Consistency ${consistencyBps} bps < 8500 floor.`);
+      remediation.push({ severity: "blocking", tool: "studio.panel.batch_upsert", hint: "Raise panel consistencyBps to >= 8500 (or regenerate inconsistent character layers)." });
+    }
+    if (bubOk < panels.length) {
+      issues.push(`Step 6: ${panels.length - bubOk} panel(s) missing dialogue in ${loc}.`);
+      remediation.push({ severity: "blocking", tool: "studio.episode.translate_batch", hint: `Fill missing dialogue bubbles in locale '${loc}' without modifying artwork layers.` });
+    }
+    if (!layoutOk) {
+      remediation.push({ severity: "blocking", tool: "studio.layout.upsert", hint: "Set layout.mode to webtoon, page, widescreen, or diagonal with >= 1 panel." });
+    }
+    if (!ep.ownerApproved) {
+      issues.push("Step 7: Owner Approval Hard Gate is OFF.");
+      remediation.push({ severity: "blocking", tool: "studio.episode.publish", hint: "Obtain explicit Owner Approval and re-call with ownerApproved: true." });
+    }
+    if (!ep.arc?.logline || ep.arc.logline === DEFAULT_ARC_LOGLINE) {
+      advisories.push("Story arc logline is still the default placeholder; call studio.arc.upsert to customize ComicInfo.xml.");
+      remediation.push({ severity: "advisory", tool: "studio.arc.upsert", hint: "Replace the default logline placeholder so ComicInfo.xml and markdown_script are populated." });
+    }
+    if (layoutWarnings > 0) {
+      advisories.push(`${layoutWarnings} SVG bubble layout warning(s) detected; inspect with studio.episode.preview_svg.`);
+      remediation.push({ severity: "advisory", tool: "studio.episode.preview_svg", hint: "Inspect colliding panels and apply each warning's sequential suggestedFix via studio.episode.translate_batch." });
+    }
+    return { consistencyBps, spatialBps, dialogueBps, layoutBps, weightedOodaBps, layoutWarnings, eligibleToPublish, issues, advisories, remediation, loc };
   }
 
   // Zero-dependency IEEE CRC32 + STORE-mode ZIP builder for valid .cbz comic archives
@@ -642,27 +859,42 @@
   function buildExportHtml(ep, isPrint, locale) {
     const loc = locale || ep.activeLocale || ep.defaultLocale || "vi-VN";
     const panels = ep.panels || [];
+    const rawGutter = Number(ep.layout?.gutterPx);
+    const gutter = Number.isFinite(rawGutter) ? Math.max(4, Math.min(36, Math.trunc(rawGutter))) : 16;
     const figs = panels
-      .map((p) => `<figure class="panel"><figcaption>Panel ${p.panelIndex} &middot; ${esc(p.lens)} ${esc(p.camera)}</figcaption>${renderPanelSvg(ep, p, loc)}</figure>`)
+      .map((p, i) => {
+        const idx = Number.isInteger(Number(p.panelIndex)) && Number(p.panelIndex) >= 1 ? Math.trunc(Number(p.panelIndex)) : i + 1;
+        return `<figure class="panel"><figcaption>Panel ${idx} &middot; ${esc(p.lens)} ${esc(p.camera)}</figcaption>${renderPanelSvg(ep, p, loc)}</figure>`;
+      })
       .join("\n");
     return `<!DOCTYPE html><html lang="${esc(loc.slice(0, 2))}"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>${esc(ep.title)}</title>
-<style>body{margin:0;font-family:system-ui,sans-serif;background:${isPrint ? "#fff" : "#0b1115"};color:${isPrint ? "#111" : "#ecf3f6"}}main{max-width:${isPrint ? "960px" : "520px"};margin:0 auto;padding:24px 16px}.grid{display:grid;grid-template-columns:${isPrint ? "1fr 1fr" : "1fr"};gap:${Number(ep.layout?.gutterPx ?? 16)}px}.panel{margin:0;border:1px solid #334155;border-radius:8px;padding:8px;background:#081014}figcaption{font:11px monospace;color:#94a3b8;margin-bottom:6px}@media print{body{background:#fff;color:#000}.panel{break-inside:avoid}}</style>
+<style>body{margin:0;font-family:system-ui,sans-serif;background:${isPrint ? "#fff" : "#0b1115"};color:${isPrint ? "#111" : "#ecf3f6"}}main{max-width:${isPrint ? "960px" : "520px"};margin:0 auto;padding:24px 16px}.grid{display:grid;grid-template-columns:${isPrint ? "1fr 1fr" : "1fr"};gap:${gutter}px}.panel{margin:0;border:1px solid #334155;border-radius:8px;padding:8px;background:#081014}figcaption{font:11px monospace;color:#94a3b8;margin-bottom:6px}@media print{body{background:#fff;color:#000}.panel{break-inside:avoid}}</style>
 </head><body><main><h1>${esc(ep.title)}</h1><p>${esc(ep.seriesTitle || ep.seriesSlug)} &middot; ${esc(loc)} &middot; ${panels.length} panels</p><div class="grid">${figs}</div></main></body></html>`;
   }
 
   global.StudioLib = {
     LOCALES,
+    LAYOUT_MODES,
+    SECURITY_TIERS,
+    POSE_TYPES,
+    PROP_TYPES,
+    FX_TYPES,
+    SFX_BOX,
+    BUBBLE_SAFE_ZONE,
+    LINE_HEIGHT_PX,
     STAGE_NAMES,
     BACKENDS,
     BUBBLE_STYLES,
     esc,
     safeHex,
+    safeAssetUrl,
     slugify,
     compareLww,
     advanceLww,
     createBlankEpisode,
     createStarterCyberLotus,
     renderCharacterCardSvg,
+    analyzePanelLayout,
     renderPanelSvg,
     evaluateQc,
     buildZipBlob,

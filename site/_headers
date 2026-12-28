@@ -1,0 +1,55 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+/
+  Cache-Control: public, max-age=300
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://aikitllc.github.io; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
+
+/index.html
+  Cache-Control: public, max-age=300
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://aikitllc.github.io; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
+
+/mcp
+  Cache-Control: public, max-age=300
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://aikitllc.github.io; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
+
+/mcp.html
+  Cache-Control: public, max-age=300
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://aikitllc.github.io; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
+
+/architecture
+  Cache-Control: public, max-age=300
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://aikitllc.github.io; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
+
+/architecture.html
+  Cache-Control: public, max-age=300
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://aikitllc.github.io; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
+
+/arcade/*
+  Cache-Control: public, max-age=300
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'
+
+/.well-known/mcp/server-card.json
+  Cache-Control: public, max-age=300
+  Content-Security-Policy: default-src 'none'; frame-ancestors 'none'
+
+/llms.txt
+  Cache-Control: public, max-age=300
+  Content-Security-Policy: default-src 'none'; frame-ancestors 'none'
+
+/onboard.md
+  Cache-Control: public, max-age=300
+  Content-Security-Policy: default-src 'none'; frame-ancestors 'none'
+
+/contracts/*
+  Cache-Control: public, max-age=300
+  Content-Security-Policy: default-src 'none'; frame-ancestors 'none'
+
+/aikit-world-si.wasm
+  Cache-Control: public, max-age=3600
+
+/favicon.svg
+  Cache-Control: public, max-age=86400

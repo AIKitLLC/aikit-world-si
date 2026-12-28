@@ -106,18 +106,20 @@
                    (match (dbt/dec-u60 raw 12)
                      ((res/Err e2) (res/Err (dbt/db-err-msg e2)))
                      ((res/Ok gen)
-                      (match (r2db/build-empty-comic-template "aliendb-cyber-lotus-ep01")
-                        ((res/Err e3) (res/Err e3))
-                        ((res/Ok tmpl)
-                         (match (wal/wasm-wal-replay tmpl (r2db/comic-aliendb-schema-id) gen raw)
-                           ((res/Err e4) (res/Err e4))
-                           ((res/Ok tup)
-                            (let* ((snap (at tup 0))
-                                   (lsn (at tup 1))
-                                   (rows (total-comic-rows snap 1 0))
-                                   (crc (bytes-crc32c raw 0 (len raw))))
-                              (res/Ok (make-verifiedreplica tid wms cnt (rg/make-regver packed tid)
-                                                            gen lsn rows crc snap raw)))))))))))))))))))
+                      (if (fx< gen 1)
+                        (res/Err "Invalid ADBW generation (expected >= 1)")
+                        (match (r2db/build-empty-comic-template "aliendb-cyber-lotus-ep01")
+                          ((res/Err e3) (res/Err e3))
+                          ((res/Ok tmpl)
+                           (match (wal/wasm-wal-replay tmpl (r2db/comic-aliendb-schema-id) gen raw)
+                             ((res/Err e4) (res/Err e4))
+                             ((res/Ok tup)
+                              (let* ((snap (at tup 0))
+                                     (lsn (at tup 1))
+                                     (rows (total-comic-rows snap 1 0))
+                                     (crc (bytes-crc32c raw 0 (len raw))))
+                                (res/Ok (make-verifiedreplica tid wms cnt (rg/make-regver packed tid)
+                                                              gen lsn rows crc snap raw))))))))))))))))))))
 
   ;; Total-order Last-Write-Wins comparator over two optional VerifiedReplicas via db_mobile.registers/regver-cmp.
   (def- pick-newer-replica ((a (? VerifiedReplica)) (b (? VerifiedReplica))) -> (? VerifiedReplica)
@@ -197,13 +199,25 @@
              ((res/Err e) (res/Err (dbt/db-err-msg e)))
              ((res/Ok s1) (mark-downstream-stages-snap s1 (fx+ cur-step 1) prev-sel lsn))))))))
 
+  ;; Rejects JSON-breaking quotes, backslashes, and control bytes inside option identifiers.
+  (def- json-safe-str-loop ((s str) (idx i64) (n i64)) -> bool
+    (if (fx>= idx n)
+      t
+      (let ((b (byte s idx)))
+        (if (or (fx< b 32) (fx= b 34) (fx= b 92))
+          nil
+          (json-safe-str-loop s (fx+ idx 1) n)))))
+
   ;; Advances HLC monotonically, applies an O(1) stage option mutation to DbSnap, and seals a new ADBW v3 checkpoint.
   (def apply-lww-stage-switch ((base ReplicaEnvelope) (writer-tier-id i64) (now-ms i64)
                                (step i64) (new-option-id str))
     -> (res/Result VerifiedReplica str)
-    (if (or (fx< step 1) (fx> step 7) (fx= (len new-option-id) 0)
-            (fx< writer-tier-id 1) (fx> writer-tier-id 3))
-      (res/Err "Invalid stage switch step (1..7), empty option-id, or invalid tier-id")
+    (let ((olen (len new-option-id)))
+      (if (or (fx< step 1) (fx> step 7)
+              (fx= olen 0) (fx> olen 96)
+              (not (json-safe-str-loop new-option-id 0 olen))
+              (fx< writer-tier-id 1) (fx> writer-tier-id 3))
+        (res/Err "Invalid stage switch step (1..7), unsafe option-id, or invalid tier-id")
       (match (verify-replica-envelope base (if (fx> now-ms (replicaenvelope-write-ms base))
                                              now-ms
                                              (replicaenvelope-write-ms base)))
@@ -252,7 +266,7 @@
                                              (total-comic-rows stamped 1 0)
                                              (bytes-crc32c ckpt 0 (len ckpt))
                                              stamped
-                                             ckpt))))))))))))))))))))))
+                                             ckpt)))))))))))))))))))))))
 
   ;; Case-insensitive ASCII substring matcher used for fast in-memory DbSnap dialogue/bible search.
   (def- ascii-ci-match-at ((hay str) (needle str) (pos i64) (idx i64) (nlen i64)) -> bool

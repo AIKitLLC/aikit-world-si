@@ -11,7 +11,11 @@
           PackagedExportArtifact make-packagedexportartifact
           packagedexportartifact-format-slug packagedexportartifact-locale
           packagedexportartifact-manifest packagedexportartifact-candidate
-          valid-locale-tag-p export-format-mime
+          BubbleRect make-bubblerect
+          bubblerect-x bubblerect-y bubblerect-width bubblerect-height
+          valid-locale-tag-p valid-bubble-style-p valid-svg-path-safe-p
+          bubble-in-viewport-p rects-overlap-p sfx-safe-zone-clear-p clamp-bubble-rect
+          export-format-mime export-format-extension count-matching-locale-bubbles
           compile-locale-typesetting package-distribution-bundle)
 
   (import result :as res)
@@ -34,6 +38,90 @@
     (manifest ucg/FastCdcManifest)
     (candidate dag/OptionCandidate))
 
+  ;; Axis-aligned bubble geometry box inside the canonical 360x220 SVG panel viewBox.
+  (struct BubbleRect
+    (x i64)
+    (y i64)
+    (width i64)
+    (height i64))
+
+  ;; Checks whether a speech-bubble visual style belongs to the supported vector styles.
+  (def valid-bubble-style-p ((style str)) -> bool
+    (or (equal style "caption")
+        (equal style "ellipse")
+        (equal style "tech")
+        (equal style "thought")
+        (equal style "shout")))
+
+  ;; Rejects HTML/script/quote injection characters inside SVG path strings.
+  (def- safe-svg-path-loop ((s str) (idx i64) (n i64)) -> bool
+    (if (fx>= idx n)
+      t
+      (let ((b (byte s idx)))
+        (if (or (fx< b 32) (fx= b 34) (fx= b 39) (fx= b 60) (fx= b 62) (fx= b 92))
+          nil
+          (safe-svg-path-loop s (fx+ idx 1) n)))))
+
+  ;; Validates a non-empty XSS-safe SVG path command string.
+  (def valid-svg-path-safe-p ((path str)) -> bool
+    (let ((n (len path)))
+      (and (fx> n 0) (fx<= n 2048) (safe-svg-path-loop path 0 n))))
+
+  ;; Checks whether a BubbleRect lies completely within the 360x220 panel viewport.
+  (def bubble-in-viewport-p ((b BubbleRect)) -> bool
+    (let ((x (bubblerect-x b))
+          (y (bubblerect-y b))
+          (w (bubblerect-width b))
+          (h (bubblerect-height b)))
+      (and (fx>= x 0) (fx>= y 0) (fx> w 0) (fx> h 0)
+           (fx<= (fx+ x w) 360) (fx<= (fx+ y h) 220))))
+
+  ;; Tests axis-aligned bounding-box overlap between two speech bubble rectangles.
+  (def rects-overlap-p ((a BubbleRect) (b BubbleRect)) -> bool
+    (and (fx< (bubblerect-x a) (fx+ (bubblerect-x b) (bubblerect-width b)))
+         (fx< (bubblerect-x b) (fx+ (bubblerect-x a) (bubblerect-width a)))
+         (fx< (bubblerect-y a) (fx+ (bubblerect-y b) (bubblerect-height b)))
+         (fx< (bubblerect-y b) (fx+ (bubblerect-y a) (bubblerect-height a)))))
+
+  ;; Verifies a speech bubble avoids the bottom-right kinetic SFX safe zone (x>=250, y>=170).
+  (def sfx-safe-zone-clear-p ((b BubbleRect)) -> bool
+    (not (rects-overlap-p b (make-bubblerect 250 170 110 50))))
+
+  ;; Deterministically clamps a BubbleRect inside the canonical 360x220 SVG panel viewBox.
+  (def clamp-bubble-rect ((b BubbleRect)) -> BubbleRect
+    (let* ((rw (bubblerect-width b))
+           (rh (bubblerect-height b))
+           (w (cond ((fx< rw 24) 24) ((fx> rw 352) 352) (t rw)))
+           (h (cond ((fx< rh 18) 18) ((fx> rh 212) 212) (t rh)))
+           (rx (bubblerect-x b))
+           (ry (bubblerect-y b))
+           (max-x (fx- 360 w))
+           (max-y (fx- 220 h))
+           (x (cond ((fx< rx 0) 0) ((fx> rx max-x) max-x) (t rx)))
+           (y (cond ((fx< ry 0) 0) ((fx> ry max-y) max-y) (t ry))))
+      (make-bubblerect x y w h)))
+
+  ;; Maps standardized Stage-7 export formats to their canonical filename extensions.
+  (def export-format-extension ((fmt str)) -> str
+    (cond
+      ((equal fmt "webtoon_scroll") ".html")
+      ((equal fmt "print_pdf") ".pdf")
+      ((equal fmt "cbz") ".cbz")
+      ((equal fmt "layered_svg") ".svg")
+      ((equal fmt "otio_9x16_teaser") ".otio")
+      (t "")))
+
+  ;; Counts VectorSpeechBubbles belonging to the target locale tag.
+  (def- count-locale-loop ((xs (pvec VectorSpeechBubble)) (locale str) (idx i64) (n i64) (acc i64)) -> i64
+    (if (fx>= idx n)
+      acc
+      (let ((hit (if (equal (vectorspeechbubble-locale (pvec-ref xs idx)) locale) 1 0)))
+        (count-locale-loop xs locale (fx+ idx 1) n (fx+ acc hit)))))
+
+  ;; Returns number of bubbles tagged with the specified translation locale.
+  (def count-matching-locale-bubbles ((xs (pvec VectorSpeechBubble)) (locale str)) -> i64
+    (count-locale-loop xs locale 0 (pvec-len xs) 0))
+
   ;; Checks whether a locale tag belongs to supported parallel translation branches.
   (def valid-locale-tag-p ((tag str)) -> bool
     (or (equal tag "vi-VN")
@@ -51,28 +139,34 @@
       ((equal fmt "otio_9x16_teaser") "application/vnd.pixar.opentimelineio+json")
       (t "")))
 
-  ;; Validates non-empty text and vector path on a single VectorSpeechBubble.
+  ;; Validates non-empty text, supported style, and XSS-safe vector path on a single VectorSpeechBubble.
   (def- valid-bubble-p ((b VectorSpeechBubble)) -> bool
     (and (fx> (len (vectorspeechbubble-bubble-id b)) 0)
+         (valid-bubble-style-p (vectorspeechbubble-style b))
          (fx> (len (vectorspeechbubble-editable-text b)) 0)
-         (fx> (len (vectorspeechbubble-svg-path b)) 0)))
+         (valid-svg-path-safe-p (vectorspeechbubble-svg-path b))))
 
-  ;; Inserts one bubble into a reading-order-sorted vector.
+  ;; Inserts one bubble into a reading-order-sorted vector while rejecting duplicate bubble-id values.
   (def- insert-bubble-sorted ((xs (pvec VectorSpeechBubble)) (item VectorSpeechBubble)
                               (idx i64) (n i64) (inserted bool)
-                              (acc (pvec VectorSpeechBubble))) -> (pvec VectorSpeechBubble)
+                              (acc (pvec VectorSpeechBubble)))
+    -> (res/Result (pvec VectorSpeechBubble) str)
     (if (fx>= idx n)
-      (if inserted acc (pvec-push acc item))
+      (res/Ok (if inserted acc (pvec-push acc item)))
       (let ((cur (pvec-ref xs idx)))
-        (if (and (not inserted)
-                 (fx< (vectorspeechbubble-reading-order item)
-                      (vectorspeechbubble-reading-order cur)))
-          (insert-bubble-sorted xs item (fx+ idx 1) n t
-                                (pvec-push (pvec-push acc item) cur))
-          (insert-bubble-sorted xs item (fx+ idx 1) n inserted
-                                (pvec-push acc cur))))))
+        (cond
+          ((equal (vectorspeechbubble-bubble-id item) (vectorspeechbubble-bubble-id cur))
+           (res/Err "Duplicate VectorSpeechBubble bubble-id"))
+          ((and (not inserted)
+                (fx< (vectorspeechbubble-reading-order item)
+                     (vectorspeechbubble-reading-order cur)))
+           (insert-bubble-sorted xs item (fx+ idx 1) n t
+                                 (pvec-push (pvec-push acc item) cur)))
+          (t
+           (insert-bubble-sorted xs item (fx+ idx 1) n inserted
+                                 (pvec-push acc cur)))))))
 
-  ;; Validates and sorts all bubbles in a page/panel batch.
+  ;; Validates uniqueness, style, XSS-safe path, and sorts all bubbles in a panel/locale batch.
   (def- sort-bubbles-loop ((raw (pvec VectorSpeechBubble)) (idx i64) (n i64)
                            (acc (pvec VectorSpeechBubble)))
     -> (res/Result (pvec VectorSpeechBubble) str)
@@ -81,8 +175,9 @@
       (let ((b (pvec-ref raw idx)))
         (if (not (valid-bubble-p b))
           (res/Err "VectorSpeechBubble requires non-empty id, editable-text, and svg-path")
-          (sort-bubbles-loop raw (fx+ idx 1) n
-                             (insert-bubble-sorted acc b 0 (pvec-len acc) nil (pvec-empty)))))))
+          (match (insert-bubble-sorted acc b 0 (pvec-len acc) nil (pvec-empty))
+            ((res/Err e) (res/Err e))
+            ((res/Ok next-acc) (sort-bubbles-loop raw (fx+ idx 1) n next-acc)))))))
 
   ;; Compiles a parallel Stage-6 locale typesetting branch without rasterizing text into Stage-5 pixels.
   (def compile-locale-typesetting ((option-id str) (raw-uri str) (parent-lineage str)
@@ -91,6 +186,8 @@
     (cond
       ((not (valid-locale-tag-p locale)) (res/Err "Unsupported Stage-6 locale branch tag"))
       ((fx<= (pvec-len bubbles) 0) (res/Err "Stage-6 typesetting requires at least one bubble"))
+      ((not (fx= (count-matching-locale-bubbles bubbles locale) (pvec-len bubbles)))
+       (res/Err "All Stage-6 bubbles must match the target locale branch"))
       (t
        (match (sort-bubbles-loop bubbles 0 (pvec-len bubbles) (pvec-empty))
          ((res/Err e0) (res/Err e0))
@@ -109,7 +206,8 @@
     -> (res/Result PackagedExportArtifact str)
     (let ((mime (export-format-mime format-slug)))
       (cond
-        ((fx= (len mime) 0) (res/Err "Unsupported Stage-7 export format"))
+        ((or (fx= (len mime) 0) (fx= (len (export-format-extension format-slug)) 0))
+         (res/Err "Unsupported Stage-7 export format"))
         ((not (valid-locale-tag-p locale)) (res/Err "Unsupported export locale tag"))
         (t
          (match (ucg/build-cas-chunk 0 chunk-bytes chunk-digest)

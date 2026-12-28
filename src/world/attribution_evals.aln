@@ -15,7 +15,8 @@
           PublishedReleaseRecord make-publishedreleaserecord
           AntiFarmingLedger make-antifarmingledger
           antifarmingledger-releases
-          sha256-digest mint-verified-receipt weighted-ooda-bps
+          sha256-digest valid-bps-p valid-scorecard-p receipt-valid-for-actor-p
+          mint-verified-receipt weighted-ooda-bps
           default-comic-ooda-gate new-anti-farming-ledger
           settle-release-scores actor-royalty-share-bps)
 
@@ -88,8 +89,8 @@
     -> (res/Result CalcReceiptV2 str)
     (if (or (fx= (len receipt-id) 0) (fx= (len contributor-id) 0)
             (fx< (len sig-hex) 16) (not (all-hex-loop sig-hex 0 (len sig-hex)))
-            (fx<= units 0))
-      (res/Err "Invalid CalcReceiptV2 fields, signature, or zero units")
+            (fx<= units 0) (fx> units 1000000000))
+      (res/Err "Invalid CalcReceiptV2 fields, signature, or units bounds")
       (match (ucg/parse-ucg-uri raw-uri)
         ((res/Err e) (res/Err e))
         ((res/Ok uri)
@@ -104,6 +105,23 @@
                  ((res/Ok d-out)
                   (res/Ok (make-calcreceiptv2 receipt-id uri contributor-id
                                               d-mod d-lin d-out sig-hex units))))))))))))
+
+  ;; Validates that a basis-point score lies strictly in [0, 10000].
+  (def valid-bps-p ((bps i64)) -> bool
+    (and (fx>= bps 0) (fx<= bps 10000)))
+
+  ;; Validates that all 4 Stage-7 ContinuityScorecard axes are bounded in [0, 10000].
+  (def valid-scorecard-p ((c ContinuityScorecard)) -> bool
+    (and (valid-bps-p (continuityscorecard-character-consistency-bps c))
+         (valid-bps-p (continuityscorecard-outfit-spatial-bps c))
+         (valid-bps-p (continuityscorecard-dialogue-flow-bps c))
+         (valid-bps-p (continuityscorecard-layout-readability-bps c))))
+
+  ;; Checks whether a CalcReceiptV2 belongs to actor-id with non-empty ID and positive units.
+  (def receipt-valid-for-actor-p ((r CalcReceiptV2) (actor-id str)) -> bool
+    (and (fx> (len (calcreceiptv2-receipt-id r)) 0)
+         (equal (calcreceiptv2-contributor-id r) actor-id)
+         (fx> (calcreceiptv2-units r) 0)))
 
   ;; Computes weighted Stage-7 OODA score in basis points (35% consistency, 25% spatial, 20% dialogue, 20% layout).
   (def weighted-ooda-bps ((c ContinuityScorecard)) -> i64
@@ -133,6 +151,8 @@
       (cond
         ((or (fx= (len release-id) 0) (fx= (len merkle-root) 0))
          (res/Err "release-id and git-merkle-root must be non-empty"))
+        ((not (valid-scorecard-p card))
+         (res/Err "ContinuityScorecard axes must be in 0..10000 bps"))
         ((fx< consistency-bps (oodaevalgate-min-consistency-bps gate))
          (res/Err "Character consistency below L4 floor (8500 bps)"))
         ((fx< total (oodaevalgate-min-weighted-ooda-bps gate))
@@ -149,8 +169,9 @@
       (cons acc-a acc-t)
       (let* ((r (pvec-ref rs idx))
              (u (calcreceiptv2-units r))
-             (next-a (if (equal (calcreceiptv2-contributor-id r) actor) (fx+ acc-a u) acc-a)))
-        (sum-release-receipts rs actor (fx+ idx 1) n next-a (fx+ acc-t u)))))
+             (next-a (if (receipt-valid-for-actor-p r actor) (fx+ acc-a u) acc-a))
+             (next-t (if (fx> u 0) (fx+ acc-t u) acc-t)))
+        (sum-release-receipts rs actor (fx+ idx 1) n next-a next-t))))
 
   ;; Sums (actor_units . total_units) across all verified releases in the ledger.
   (def- sum-ledger-loop ((rels (pvec PublishedReleaseRecord)) (actor str) (idx i64) (n i64)

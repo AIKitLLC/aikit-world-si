@@ -13,8 +13,10 @@
           hardgatepolicy-plugin-sandbox-ok hardgatepolicy-owner-signoff
           GovernanceGatekeeper make-governancegatekeeper
           governancegatekeeper-policy governancegatekeeper-budget
-          role-rank-from-code parse-passkey-actor strict-default-policy
-          new-gatekeeper reserve-cycles-conserved
+          role-rank-from-code valid-org-slug-p can-publish-role-p
+          parse-passkey-actor strict-default-policy
+          new-gatekeeper reserve-cycles-conserved release-cycles-conserved
+          engage-kill-switch refund-draft-cycles
           authorize-draft-with-cycles authorize-public-release authorize-plugin-sandbox)
 
   (import result :as res)
@@ -53,12 +55,37 @@
       ((equal code "owner") 4)
       (t -1)))
 
+  ;; Checks whether all bytes in s belong to [A-Za-z0-9._-] for safe actor and org slugs.
+  (def- safe-ident-loop ((s str) (idx i64) (n i64)) -> bool
+    (if (fx>= idx n)
+      t
+      (let ((b (byte s idx)))
+        (if (or (and (fx>= b 48) (fx<= b 57))
+                (and (fx>= b 65) (fx<= b 90))
+                (and (fx>= b 97) (fx<= b 122))
+                (fx= b 45)
+                (fx= b 46)
+                (fx= b 95))
+          (safe-ident-loop s (fx+ idx 1) n)
+          nil))))
+
+  ;; Validates a non-empty bounded organization slug free of control or traversal characters.
+  (def valid-org-slug-p ((slug str)) -> bool
+    (let ((n (len slug)))
+      (and (fx> n 0) (fx<= n 64) (safe-ident-loop slug 0 n))))
+
+  ;; Returns t iff role rank meets the Maintainer/Owner publish threshold.
+  (def can-publish-role-p ((role-rank i64)) -> bool
+    (fx>= role-rank 3))
+
   ;; Parses and validates an incoming Passkey principal at the L0 boundary.
   (def parse-passkey-actor ((principal-id str) (org-slug str) (role-code str))
     -> (res/Result PasskeyPrincipal str)
-    (let ((rk (role-rank-from-code role-code)))
-      (if (or (fx= (len principal-id) 0) (fx= (len org-slug) 0) (fx< rk 0))
-        (res/Err "Invalid Passkey principal or unknown RBAC role")
+    (let ((rk (role-rank-from-code role-code))
+          (plen (len principal-id)))
+      (if (or (fx= plen 0) (fx> plen 96) (not (safe-ident-loop principal-id 0 plen))
+              (not (valid-org-slug-p org-slug)) (fx< rk 0))
+        (res/Err "Invalid Passkey principal, org-slug, or unknown RBAC role")
         (res/Ok (make-passkeyprincipal principal-id org-slug rk "studio.ai-kit.net")))))
 
   ;; Returns the fail-closed default L0 HardGatePolicy.
@@ -77,6 +104,12 @@
     (ensures (= (+ (- rem cost) (+ res cost)) (+ rem res)))
     (- rem cost))
 
+  ;; Formal arithmetic invariant: refunding r <= res preserves rem' + res' == rem + res.
+  (def release-cycles-conserved ((rem i64) (res i64) (refund i64)) -> i64
+    (requires (and (>= rem 0) (>= res 0) (>= refund 0) (<= refund res)))
+    (ensures (= (+ (+ rem refund) (- res refund)) (+ rem res)))
+    (+ rem refund))
+
   ;; Internal pure cycle reservation transformation.
   (def- debit-budget ((b ReverseGasBudget) (cycles i64)) -> (res/Result ReverseGasBudget str)
     (let ((rem (reversegasbudget-remaining b))
@@ -85,6 +118,40 @@
         ((fx< cycles 0) (res/Err "Cycles reservation cannot be negative"))
         ((fx> cycles rem) (res/Err "Insufficient Reverse-Gas Cycles quota"))
         (t (res/Ok (make-reversegasbudget (fx- rem cycles) (fx+ resv cycles)))))))
+
+  ;; Internal pure cycle refund transformation for failed or cancelled async leases.
+  (def- refund-budget ((b ReverseGasBudget) (cycles i64)) -> (res/Result ReverseGasBudget str)
+    (let ((rem (reversegasbudget-remaining b))
+          (resv (reversegasbudget-reserved b)))
+      (cond
+        ((fx< cycles 0) (res/Err "Cycles refund cannot be negative"))
+        ((fx> cycles resv) (res/Err "Refund exceeds reserved Reverse-Gas Cycles"))
+        (t (res/Ok (make-reversegasbudget (fx+ rem cycles) (fx- resv cycles)))))))
+
+  ;; Refunds previously reserved Cycles back to available balance on aborted async leases.
+  (def refund-draft-cycles ((gk GovernanceGatekeeper) (cycles i64))
+    -> (res/Result GovernanceGatekeeper str)
+    (match (refund-budget (governancegatekeeper-budget gk) cycles)
+      ((res/Err e) (res/Err e))
+      ((res/Ok next-b)
+       (res/Ok (make-governancegatekeeper (governancegatekeeper-policy gk) next-b)))))
+
+  ;; Engages the L0 Kill-Switch strictly for an authenticated Owner principal.
+  (def engage-kill-switch ((gk GovernanceGatekeeper) (principal-id str)
+                           (org-slug str) (role-code str))
+    -> (res/Result GovernanceGatekeeper str)
+    (match (parse-passkey-actor principal-id org-slug role-code)
+      ((res/Err e) (res/Err e))
+      ((res/Ok actor)
+       (if (not (fx= (passkeyprincipal-role-rank actor) 4))
+         (res/Err "Only Owner role may engage L0 Kill-Switch")
+         (let ((p (governancegatekeeper-policy gk)))
+           (res/Ok (make-governancegatekeeper
+                     (make-hardgatepolicy t
+                                          (hardgatepolicy-plugin-license-ok p)
+                                          (hardgatepolicy-plugin-sandbox-ok p)
+                                          nil)
+                     (governancegatekeeper-budget gk))))))))
 
   ;; Authorizes an internal draft/stage mutation (min role: subagent) and reserves Cycles.
   (def authorize-draft-with-cycles ((gk GovernanceGatekeeper) (principal-id str)
@@ -114,7 +181,7 @@
           ((res/Ok actor)
            (let ((rk (passkeyprincipal-role-rank actor)))
              (cond
-               ((fx< rk 3) (res/Err "Public release requires Maintainer or Owner role"))
+               ((not (can-publish-role-p rk)) (res/Err "Public release requires Maintainer or Owner role"))
                ((and (not (fx= rk 4)) (not (hardgatepolicy-owner-signoff pol)))
                 (res/Err "Owner approval required for external public release"))
                (t (res/Ok t)))))))))
