@@ -406,6 +406,60 @@ export function createStarterCyberLotusEpisode(nowMs = Date.now()) {
   return base;
 }
 
+function wrapBubbleLines(text, maxWidthPx) {
+  const clean = String(text || "").trim().replace(/\s+/g, " ");
+  if (!clean) return [];
+  const maxUnits = Math.max(18, (maxWidthPx - 22) / 5.55);
+  const charW = (ch) => {
+    const code = ch.codePointAt(0) || 0;
+    if (
+      (code >= 0x1100 && code <= 0x11ff) ||
+      (code >= 0x2e80 && code <= 0x9fff) ||
+      (code >= 0xac00 && code <= 0xd7af) ||
+      (code >= 0xf900 && code <= 0xfaff) ||
+      (code >= 0xff00 && code <= 0xff60)
+    ) {
+      return 1.72;
+    }
+    if (/[A-ZMWĐ]/.test(ch)) return 1.18;
+    if (/[iljt.,:'!;|()\[\] ]/.test(ch)) return 0.56;
+    return 0.96;
+  };
+  const strW = (s) => Array.from(s).reduce((a, ch) => a + charW(ch), 0);
+  const tokens = clean.match(/\S+\s*/g) || [clean];
+  const lines = [];
+  let cur = "";
+  for (const tok of tokens) {
+    if (strW(cur + tok) <= maxUnits) {
+      cur += tok;
+    } else {
+      if (cur.trim()) lines.push(cur.trim());
+      cur = "";
+      if (strW(tok.trim()) <= maxUnits) {
+        cur = tok;
+      } else {
+        let chunk = "";
+        for (const ch of Array.from(tok)) {
+          if (strW(chunk + ch) > maxUnits && chunk.trim()) {
+            lines.push(chunk.trim());
+            chunk = ch;
+          } else {
+            chunk += ch;
+          }
+        }
+        cur = chunk;
+      }
+    }
+  }
+  if (cur.trim()) lines.push(cur.trim());
+  if (lines.length > 4) {
+    const keep = lines.slice(0, 4);
+    keep[3] = keep[3].replace(/[.,;:!?…]*$/, "") + "…";
+    return keep;
+  }
+  return lines;
+}
+
 export function renderPanelSvg(episode, panel, locale, opts = {}) {
   const showSafeZones = opts.showSafeZones === true;
   const activeLoc = locale || episode.activeLocale || episode.defaultLocale || "vi-VN";
@@ -490,40 +544,43 @@ export function renderPanelSvg(episode, panel, locale, opts = {}) {
     .slice()
     .sort((a, b) => Number(a.readingOrder || 1) - Number(b.readingOrder || 1));
 
+  const secName = (altChar.name || "").toUpperCase();
   const bubblesSvg = bubbleList
     .filter((b) => (b.text && b.text.trim()) || (b.sfx && b.sfx.trim()))
     .map((b) => {
       const bx = Math.max(6, Math.min(280, Number(b.x ?? 14)));
       const by = Math.max(6, Math.min(170, Number(b.y ?? 12)));
-      const bw = Math.max(120, Math.min(336 - bx, Number(b.width ?? 258)));
+      const bw = Math.max(120, Math.min(336 - bx, Number(b.width ?? 268)));
       const isShout = b.style === "shout";
       const isTech = b.style === "tech";
       const isCaption = b.style === "caption";
       const fill = isShout ? "#fef3c7" : isTech ? "#ecfeff" : isCaption ? "#0f172a" : "#f8fafc";
       const stroke = isShout ? "#b45309" : isTech ? "#0e7490" : isCaption ? "#f59e0b" : "#0f172a";
       const textFill = isCaption ? "#f8fafc" : "#0f172a";
-      const txt = String(b.text || "").trim();
-      const maxChars = Math.max(22, Math.floor((bw - 20) / 6.2));
-      const line1 = txt.slice(0, maxChars);
-      const line2 = txt.slice(maxChars, maxChars * 2);
-      const bh = line2 ? 52 : 38;
-      const tail = isCaption ? "" : `<polygon points="${bx + 62},${by + bh} ${bx + 76},${by + bh + 12} ${bx + 78},${by + bh}" fill="${fill}" />`;
+      const lines = wrapBubbleLines(b.text, bw);
+      const bh = Math.max(38, 22 + lines.length * 14);
+      const speakerUp = String(b.speaker || "").trim().toUpperCase();
+      const tailRight = ch.pose === "duo" && secName && speakerUp.includes(secName.split(" ")[0]);
+      const tailX = tailRight ? Math.min(bx + bw - 54, Math.max(bx + 150, 218)) : bx + 62;
+      const tail = isCaption
+        ? ""
+        : `<polygon points="${tailX},${by + bh} ${tailX + 14},${by + bh + 12} ${tailX + 16},${by + bh}" fill="${fill}" stroke="${stroke}" stroke-width="1.2" /><line x1="${tailX + 1}" y1="${by + bh}" x2="${tailX + 15}" y2="${by + bh}" stroke="${fill}" stroke-width="2.5" />`;
       const sfxSvg = b.sfx && String(b.sfx).trim()
         ? `<rect x="242" y="184" width="106" height="24" rx="6" fill="#0c151a" stroke="#f59e0b" stroke-width="1.4" />
            <text x="295" y="200" text-anchor="middle" fill="#f59e0b" font-size="9" font-weight="700" font-family="monospace">${escapeXml(String(b.sfx).slice(0, 14))}</text>`
         : "";
-      const txtSvg = txt
+      const textEls = lines.map((ln, idx) => `<text x="${bx + 11}" y="${by + 28 + idx * 14}" fill="${textFill}" font-size="9.6" font-weight="700" font-family="sans-serif">${escapeXml(ln)}</text>`).join("");
+      const txtSvg = lines.length
         ? `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="${isCaption ? 4 : isTech ? 6 : 12}" fill="${fill}" stroke="${stroke}" stroke-width="2" />
            ${tail}
-           <text x="${bx + 10}" y="${by + 14}" fill="#0d9488" font-size="8.2" font-weight="700" font-family="monospace">${escapeXml(String(b.speaker || "").slice(0, 22))}</text>
-           <text x="${bx + 10}" y="${by + 28}" fill="${textFill}" font-size="9.8" font-weight="700" font-family="sans-serif">${escapeXml(line1)}</text>
-           ${line2 ? `<text x="${bx + 10}" y="${by + 42}" fill="${textFill}" font-size="9.8" font-weight="700" font-family="sans-serif">${escapeXml(line2)}</text>` : ""}`
+           <text x="${bx + 11}" y="${by + 14}" fill="#0d9488" font-size="8.2" font-weight="700" font-family="monospace">${escapeXml(String(b.speaker || "").slice(0, 22))}</text>
+           ${textEls}`
         : "";
       return `<g data-layer="vector-bubble" data-bubble-id="${escapeXml(b.bubbleId)}">${txtSvg}${sfxSvg}</g>`;
     })
     .join("");
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" width="100%" height="auto" role="img" aria-label="${escapeXml(panel.title || `Panel ${panel.panelIndex}`)}">
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" width="360" height="220" style="width:100%;height:auto;display:block;" role="img" aria-label="${escapeXml(panel.title || `Panel ${panel.panelIndex}`)}">
     <rect x="0" y="0" width="360" height="220" rx="6" fill="#081014" />
     ${renderLayerMedia(bg, bgFallback)}
     ${renderLayerMedia(pr, propFallback)}

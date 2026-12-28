@@ -267,6 +267,23 @@ assert.equal(assetUp.status, 201);
 const assetJson = await assetUp.json();
 const assetGet = await handleWorldRequest(new Request(`https://api.world.ai-kit.net${assetJson.asset.url}`), env, ctx, wasmMod);
 assert.equal(assetGet.status, 200);
+assert.equal(assetGet.headers.get("content-security-policy"), "sandbox");
+assert.equal(assetGet.headers.get("x-content-type-options"), "nosniff");
+
+const badMimeUp = await handleWorldRequest(
+  new Request("https://api.world.ai-kit.net/v1/studio/assets", {
+    method: "POST",
+    headers: { "content-type": "text/html" },
+    body: "<script>alert(1)</script>"
+  }),
+  env, ctx, wasmMod
+);
+assert.equal(badMimeUp.status, 415, "Unsupported asset MIME must return HTTP 415, not 500");
+
+// Word-boundary SVG bubble wrap & valid SVG height attribute check
+const wtCheck = await callMcpTool("studio.episode.export", { episodeId: "agent-demo-ep01", format: "webtoon_html", locale: "vi-VN" });
+assert.ok(wtCheck.body.includes('width="360" height="220"'), "SVG must use numeric width/height presentation attributes");
+assert.ok(!wtCheck.body.includes('height="auto">'), "SVG must never emit invalid height='auto' presentation attribute");
 
 const stalePut = await handleWorldRequest(
   new Request("https://api.world.ai-kit.net/v1/studio/episodes/agent-demo-ep01", {

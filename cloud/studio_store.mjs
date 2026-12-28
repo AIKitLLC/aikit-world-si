@@ -157,11 +157,11 @@ export async function selectStageOptionWithWasm(r2Bucket, wasmExports, episodeId
   const ep = await getStudioEpisode(r2Bucket, episodeId);
   if (!ep) return { found: false };
   const step = Math.trunc(Number(stepNum));
-  if (step < 1 || step > 7) throw new Error("Stage step must be between 1 and 7");
+  if (step < 1 || step > 7) throw Object.assign(new Error("Stage step must be between 1 and 7"), { status: 400 });
   const stNode = ep.stages.find((s) => s.step === step);
-  if (!stNode) throw new Error(`Stage ${step} not found`);
+  if (!stNode) throw Object.assign(new Error(`Stage ${step} not found`), { status: 404 });
   const exists = (stNode.options || []).some((o) => o.optionId === optionId);
-  if (!exists) throw new Error(`Option '${optionId}' does not exist on Step ${step}`);
+  if (!exists) throw Object.assign(new Error(`Option '${optionId}' does not exist on Step ${step}`), { status: 400 });
 
   const prevSel = stNode.selectedOptionId;
   stNode.selectedOptionId = optionId;
@@ -230,10 +230,13 @@ export async function putStudioAsset(r2Bucket, bytes, contentType = "application
   ]);
   const mime = String(contentType || "").split(";")[0].trim().toLowerCase();
   if (!ALLOWED.has(mime)) {
-    throw new Error(`Unsupported asset content-type: ${mime}`);
+    throw Object.assign(new Error(`Unsupported asset content-type: ${mime}`), { status: 415 });
   }
-  if (bytes.byteLength === 0 || bytes.byteLength > 4 * 1024 * 1024) {
-    throw new Error("Asset size must be between 1 byte and 4 MiB");
+  if (bytes.byteLength === 0) {
+    throw Object.assign(new Error("Asset body cannot be empty"), { status: 400 });
+  }
+  if (bytes.byteLength > 4 * 1024 * 1024) {
+    throw Object.assign(new Error("Asset size exceeds 4 MiB limit"), { status: 413 });
   }
   const hex = await sha256Hex(bytes);
   const key = `studio/assets/${hex}`;

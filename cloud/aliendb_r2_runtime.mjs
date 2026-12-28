@@ -617,6 +617,8 @@ export async function handleWorldRequest(request, env, ctx, wasmSource) {
         headers: {
           "content-type": item.httpMetadata?.contentType || "application/octet-stream",
           "cache-control": "public, max-age=31536000, immutable",
+          "content-security-policy": "sandbox",
+          "x-content-type-options": "nosniff",
           "x-trace-id": traceId,
           ...CORS_HEADERS
         }
@@ -668,6 +670,8 @@ export async function handleWorldRequest(request, env, ctx, wasmSource) {
         headers: {
           "content-type": item.httpMetadata?.contentType || "application/octet-stream",
           "x-aliendb-crc32c": item.customMetadata?.crc32c || "",
+          "content-security-policy": "sandbox",
+          "x-content-type-options": "nosniff",
           "x-trace-id": traceId,
           ...CORS_HEADERS
         }

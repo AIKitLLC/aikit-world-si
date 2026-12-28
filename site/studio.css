@@ -1,6 +1,7 @@
 /* AIKit Comic Studio — Clean Production Workspace Styles (No Purple-on-Dark Cliché) */
 :root,
 [data-theme="dark"] {
+  color-scheme: dark;
   --bg: #0b1014;
   --bg-elevated: #11181e;
   --bg-card: #151e26;
@@ -24,6 +25,7 @@
 }
 
 [data-theme="light"] {
+  color-scheme: light;
   --bg: #f5f7f5;
   --bg-elevated: #eaeeea;
   --bg-card: #ffffff;
@@ -381,7 +383,23 @@ label.field-label {
   background: #081014;
   border: 1px solid var(--border-strong);
   height: 112px;
+  display: grid;
+  place-items: center;
 }
+.char-header-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.45rem;
+}
+.char-header-row input { min-width: 0; flex: 1; }
+.color-chip-field {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.color-chip-field input[type="color"] { width: 42px; height: 32px; flex: 0 0 42px; }
 .panel-item {
   background: var(--bg-subtle);
   border: 1px solid var(--border);
@@ -403,14 +421,27 @@ label.field-label {
   margin-bottom: 0.55rem;
 }
 
+.btn-primary:disabled {
+  opacity: 0.42;
+  filter: grayscale(0.35);
+}
+input[type="range"] { accent-color: var(--accent); cursor: pointer; }
+.code-box, .stepper, textarea {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
 .layout-choice {
   cursor: pointer;
   padding: 0.85rem;
   border-radius: 10px;
   border: 1.5px solid var(--border);
   background: var(--bg-subtle);
+  color: var(--text);
+  font-family: inherit;
   text-align: left;
+  transition: border-color 0.14s ease, background 0.14s ease;
 }
+.layout-choice:hover { border-color: var(--accent); }
 .layout-choice.active { border-color: var(--accent); background: var(--accent-soft); }
 
 /* Reader */

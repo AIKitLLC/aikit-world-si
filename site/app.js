@@ -553,18 +553,18 @@
     charBox.innerHTML = (ep.characters || []).map((c, idx) => `<div class="char-card" data-cidx="${idx}">
       <div class="char-avatar">${L.renderCharacterCardSvg(c)}</div>
       <div>
-        <div class="row-between" style="margin-bottom:0.4rem;">
-          <input type="text" data-cf="name" value="${esc(c.name)}" placeholder="Name" style="max-width:170px;font-weight:700;" />
-          <input type="text" data-cf="role" value="${esc(c.role || "")}" placeholder="Role" style="max-width:140px;" />
-          <button class="btn btn-sm btn-danger" type="button" data-cdel="${idx}">&times;</button>
+        <div class="char-header-row">
+          <input type="text" data-cf="name" value="${esc(c.name)}" placeholder="Name" style="font-weight:700;" />
+          <input type="text" data-cf="role" value="${esc(c.role || "")}" placeholder="Role" />
+          <button class="btn btn-sm btn-danger" type="button" data-cdel="${idx}" style="flex:0 0 auto;">&times;</button>
         </div>
         <div class="grid-2" style="gap:0.45rem;margin-bottom:0.4rem;">
-          <label class="tiny">Primary <input type="color" data-cf="primaryHex" value="${L.safeHex(c.primaryHex, "#0f766e")}" /></label>
-          <label class="tiny">Secondary <input type="color" data-cf="secondaryHex" value="${L.safeHex(c.secondaryHex, "#ccfbf1")}" /></label>
+          <label class="tiny color-chip-field"><span>Primary</span><input type="color" data-cf="primaryHex" value="${L.safeHex(c.primaryHex, "#0f766e")}" /><code class="hex-readout">${L.safeHex(c.primaryHex, "#0f766e").toUpperCase()}</code></label>
+          <label class="tiny color-chip-field"><span>Secondary</span><input type="color" data-cf="secondaryHex" value="${L.safeHex(c.secondaryHex, "#ccfbf1")}" /><code class="hex-readout">${L.safeHex(c.secondaryHex, "#ccfbf1").toUpperCase()}</code></label>
         </div>
         <input type="text" data-cf="outfit" value="${esc(c.outfit || "")}" placeholder="Signature outfit" style="margin-bottom:0.35rem;" />
         <input type="text" data-cf="voiceAnchor" value="${esc(c.voiceAnchor || "")}" placeholder="Voice / tone anchor" style="margin-bottom:0.35rem;" />
-        <textarea data-cf="lore" placeholder="Character backstory..." style="min-height:48px;">${esc(c.lore || "")}</textarea>
+        <textarea data-cf="lore" placeholder="Character backstory..." style="min-height:68px;">${esc(c.lore || "")}</textarea>
       </div>
     </div>`).join("");
 
@@ -576,6 +576,8 @@
           c[inp.dataset.cf] = e.target.value;
           if (inp.dataset.cf === "primaryHex" || inp.dataset.cf === "secondaryHex") {
             card.querySelector(".char-avatar").innerHTML = L.renderCharacterCardSvg(c);
+            const codeEl = inp.parentElement?.querySelector(".hex-readout");
+            if (codeEl) codeEl.textContent = String(e.target.value).toUpperCase();
           }
           markDirtyAndSave(ep);
         });
@@ -682,9 +684,9 @@
 
     $("s3-panels").innerHTML = ep.panels.map((p, idx) => `<div class="panel-item" data-pidx="${idx}">
       <div class="row-between" style="margin-bottom:0.45rem;">
-        <div class="row">
-          <span class="pill pill-accent mono">P${p.panelIndex}</span>
-          <input type="text" data-pf="title" value="${esc(p.title)}" style="max-width:240px;font-weight:700;" />
+        <div class="row" style="flex-wrap:nowrap;flex:1;min-width:220px;">
+          <span class="pill pill-accent mono" style="flex:0 0 auto;">P${p.panelIndex}</span>
+          <input type="text" data-pf="title" value="${esc(p.title)}" style="font-weight:700;min-width:0;flex:1;" />
         </div>
         <div class="row">
           <button class="btn btn-sm" type="button" data-pact="up" data-i="${idx}" ${idx === 0 ? "disabled" : ""}>&uarr;</button>
