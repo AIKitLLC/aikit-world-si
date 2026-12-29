@@ -16,6 +16,13 @@
 
 - [Architecture Boundary Contract (`architecture.spec.json`)](https://aikitllc.github.io/aikit-world-si/contracts/architecture.spec.json): 11 Pure-Alien modules (`220` entities, `20` each) across 5 layers; `0` cycles, `0` smells, `100%` coverage.
 - [OpenAPI 3.1 Control Plane (`openapi.yaml`)](https://aikitllc.github.io/aikit-world-si/contracts/openapi.yaml): Includes `/v1/case-study/generate`, `/v1/aliendb/r2/snapshot`, `/v1/aliendb/r2/lww-sync`, `/v1/aliendb/r2/object/{r2Key}`, batch panel/translation routes, `preview.svg` (`warnings[].suggestedFix`), and async 7-stage comic production endpoints annotated for `@aikitstudio/agul-react` and `A2UI v0.8`.
+- **Stage-3D, Multi-Pass Bridge & Enhancer ADX Routes:**
+  - `GET /v1/studio/adx/schema`: Full machine-readable Agentic DX discovery JSON (Stage-3D, Enhancer defaults, Bridge endpoints, MCP `23` tools).
+  - `GET / PUT /v1/studio/episodes/:id/stage3d`: Persist/fetch `stage3d.scene.v1` Scene IR JSON on Cloudflare R2.
+  - `POST /v1/studio/episodes/:id/stage3d/compile`: Body `{ panelIndex }` -> returns `{ keypoints2d, safeBubbleBands, bobPipeScript, enhancePlan }`.
+  - `POST /v1/studio/episodes/:id/stage3d/capture-panel`: Body `{ panelIndex, stage3d?, enhancedAssetUrl?, renderedPngUrl? }` -> captures 3D keyframe into Panel N and returns updated episode + `keypoints2d`.
+  - `http://127.0.0.1:8421` (`bob-alien` Multi-Pass Bridge): `GET /health`, `POST /v1/validate-pipe`, `POST /v1/render-passes` (`{ pipeScript?, scene?, panelIndex?, width?, height? }` -> `{ ok, ms, passes: { renderedPng, lineartSvg }, visibility, pipeScript }`).
+  - `admin/config` adds `stack.bobBridgeUrl`, `stack.diffusionServerUrl`, and `enhancer` (`backend`, `denoiseStrength`, `controlnetDepthWeight`, `controlnetLineartWeight`, `ipAdapterFaceWeight`, `enableFaceDetailer`, `enableLiblitecaCache`, `targetStyle`, `outputWidth`, `outputHeight`).
 - [Live ARCADE Scorecard JSON](https://aikitllc.github.io/aikit-world-si/arcade/scorecard.json): `BalancedArchitectureScore: 0.8966`, `TurboMQ: 9.2088`, `PrincipleAlignmentScore: 0.9431`, `ComponentBalance: 1.0000`, `SmellDiscipline: 1.0000`.
 - [Full ARCADE HTML Report](https://aikitllc.github.io/aikit-world-si/arcade/arcade-report.html): Interactive 11-module dependency matrix exported by `arcade-agent v0.7.0`.
 

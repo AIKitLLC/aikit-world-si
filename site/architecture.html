@@ -50,6 +50,7 @@
         <a class="btn btn-sm mono" href="./llms.txt">/llms.txt</a>
         <a class="btn btn-sm mono" href="./onboard.md">/onboard.md</a>
         <a class="btn btn-sm mono" href="./arcade/arcade-report.html">ARCADE HTML</a>
+        <button class="btn btn-sm mono" id="lang-toggle" type="button" title="Switch language (Tiếng Việt / English)" aria-label="Switch language (Tiếng Việt / English)">VI / EN</button>
         <button class="btn btn-sm" id="theme-toggle" type="button" aria-label="Toggle color theme">Light / Dark</button>
       </div>
     </div>
@@ -60,7 +61,7 @@
       <div>
         <span class="pill mono">11 Pure-Alien Modules &middot; AlienDB ADBW v3 + R2 CAS &middot; MCP 2026-07-28 (23 tools)</span>
         <h1>7-Step Async Multi-Option Comic Studio Managed 100% on AlienDB + Cloudflare R2</h1>
-        <p>
+        <p data-i18n-html="arch-hero-lead">
           Complete end-to-end comic production case study &mdash; <strong>Cyber-Lotus Ep.01: Signal Above Sector 9</strong>
           (2 sovereign Character Bibles, 3-act tension curve, 6-panel camera/lens script, dual Manga/Webtoon layout,
           <strong>24 decomposed SVG layers + Panel-4 surgical single-layer inpaint</strong>, <strong>24 multi-locale
@@ -128,7 +129,7 @@
     <section class="level-panel" id="panel-level-0">
       <div class="section-head">
         <h2>Level 0 &mdash; AIKit-WORLD SI North Star &amp; 5-Tier Pure-Alien Sovereign Stack (L0&ndash;L4)</h2>
-        <p>Compiled 100% from Pure Alien (<code>src/world/*.aln</code> + official <code>lib/db/*</code> AlienDB stdlib) to native AArch64/x86-64 and zero-import WebAssembly running on Cloudflare Workers + R2.</p>
+        <p data-i18n-html="arch-l0-lead">Compiled 100% from Pure Alien (<code>src/world/*.aln</code> + official <code>lib/db/*</code> AlienDB stdlib) to native AArch64/x86-64 and zero-import WebAssembly running on Cloudflare Workers + R2.</p>
       </div>
 
       <div class="grid-2">
@@ -173,7 +174,7 @@
     <section class="level-panel active" id="panel-level-1">
       <div class="section-head">
         <h2>Level 1 &mdash; Full 7-Step Case Study: <em>Cyber-Lotus Ep.01: Signal Above Sector 9</em> (AlienDB on R2)</h2>
-        <p>Every stage, branch switch (<code>A / B / C</code>), 4-layer panel decomposition, surgical Panel-4 single-layer inpaint, 4-locale (<code>VI/EN/JP/KR</code>) vector speech bubble, and <code>ADBW</code> v3 R2 checkpoint below runs directly against the compiled 0-import <code>aikit-world-si.wasm</code> AlienDB engine.</p>
+        <p data-i18n-html="arch-l1-lead">Every stage, branch switch (<code>A / B / C</code>), 4-layer panel decomposition, surgical Panel-4 single-layer inpaint, 4-locale (<code>VI/EN/JP/KR</code>) vector speech bubble, and <code>ADBW</code> v3 R2 checkpoint below runs directly against the compiled 0-import <code>aikit-world-si.wasm</code> AlienDB engine.</p>
       </div>
 
       <div class="sim-layout">
@@ -183,7 +184,7 @@
               <h3 style="margin:0;">7-Stage Multi-Option Production DAG (<code>stage_nodes</code> + <code>option_candidates</code>)</h3>
               <button class="btn btn-primary btn-sm mono" id="run-wasm-casestudy-btn" type="button">Re-Run AlienDB WASM Case Study</button>
             </div>
-            <p style="margin-top:0.35rem;">Click <strong>Option A / B / C</strong> on any step to perform an <code>O(1)</code> non-destructive pointer switch + <code>db.branch/branch-fork</code> lineage update:</p>
+            <p style="margin-top:0.35rem;" data-i18n-html="arch-dag-lead">Click <strong>Option A / B / C</strong> on any step to perform an <code>O(1)</code> non-destructive pointer switch + <code>db.branch/branch-fork</code> lineage update:</p>
           </div>
           <div class="stage-list" id="comic-stage-list"></div>
         </div>
@@ -239,7 +240,7 @@
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.6rem;margin-bottom:0.65rem;">
           <div>
             <h3 style="margin:0;">3-Replica Parallel Persistence &amp; Last-Write-Wins (LWW) Convergence Lab</h3>
-            <p style="margin-top:0.2rem;">Every stage edit fans out an identical CRC32C-sealed <code>ADBW</code> v3 binary snapshot in parallel (<code>Promise.allSettled</code>) to <strong>In-Memory WASM</strong>, <strong>Browser <code>localStorage</code></strong>, and <strong>Server R2</strong>. Conflicts resolve deterministically via Pure-Alien 60-bit HLC <code>world_wasm_resolve_lww_3way</code> (latest verified write wins; corrupt or &gt;24h future-skewed clocks are quarantined).</p>
+            <p style="margin-top:0.2rem;" data-i18n-html="arch-lww-lead">Every stage edit fans out an identical CRC32C-sealed <code>ADBW</code> v3 binary snapshot in parallel (<code>Promise.allSettled</code>) to <strong>In-Memory WASM</strong>, <strong>Browser <code>localStorage</code></strong>, and <strong>Server R2</strong>. Conflicts resolve deterministically via Pure-Alien 60-bit HLC <code>world_wasm_resolve_lww_3way</code> (latest verified write wins; corrupt or &gt;24h future-skewed clocks are quarantined).</p>
           </div>
           <span class="pill pill-pass mono" id="lww-status-pill">LWW Winner: initializing...</span>
         </div>
@@ -292,7 +293,7 @@
             <h3 style="margin:0;">Cloudflare R2 Bucket Object Tree (<code>env.ALIENDB_R2</code>)</h3>
             <button class="btn btn-sm mono" id="tamper-test-btn" type="button">Test 1-Bit R2 Corruption Guard</button>
           </div>
-          <p style="margin-bottom:0.65rem;">Click <strong>Inspect / Download</strong> on any live object generated by <code>world_wasm_export_r2_object_bytes</code> inside WebAssembly:</p>
+          <p style="margin-bottom:0.65rem;" data-i18n-html="arch-r2-lead">Click <strong>Inspect / Download</strong> on any live object generated by <code>world_wasm_export_r2_object_bytes</code> inside WebAssembly:</p>
           <div class="table-scroll">
             <table class="arch-table">
               <thead>
@@ -318,7 +319,7 @@
     <section class="level-panel" id="panel-level-2">
       <div class="section-head">
         <h2>Level 2 &mdash; Cloudflare Worker + Durable Object + AlienDB-on-R2 Multi-Plane Runtime</h2>
-        <p>Combines a single-writer per-episode Durable Object fence (<code>EpisodeAlienDbCoordinator</code>), Cloudflare R2 immutable <code>ADBW</code> v3 checkpoints/WAL + FastCDC CAS, and isolated coprocessor queues.</p>
+        <p data-i18n-html="arch-l2-lead">Combines a single-writer per-episode Durable Object fence (<code>EpisodeAlienDbCoordinator</code>), Cloudflare R2 immutable <code>ADBW</code> v3 checkpoints/WAL + FastCDC CAS, and isolated coprocessor queues.</p>
       </div>
 
       <div class="grid-4">
@@ -404,7 +405,7 @@
     <section class="level-panel" id="panel-level-3">
       <div class="section-head">
         <h2>Level 3 &mdash; 11-Module Pure-Alien Boundaries, Live ARCADE Scorecard &amp; AGUL Contracts</h2>
-        <p>Deterministic static S-expression AST verification from <code>arcade-agent v0.7.0</code> against <code>architecture.spec.json</code> (<code>220</code> Alien entities, <code>0</code> unmapped, <code>0</code> smells).</p>
+        <p data-i18n-html="arch-l3-lead">Deterministic static S-expression AST verification from <code>arcade-agent v0.7.0</code> against <code>architecture.spec.json</code> (<code>220</code> Alien entities, <code>0</code> unmapped, <code>0</code> smells).</p>
       </div>
 
       <div class="grid-2">
@@ -520,7 +521,7 @@
     <section class="level-panel" id="panel-level-4">
       <div class="section-head">
         <h2>Level 4 &mdash; Pure-Alien Agentic Swarm (<code>tuannx/alien</code>) &amp; Redteam PR Gate</h2>
-        <p>Parallel subagents execute in isolated <code>git worktree</code> checkouts with non-overlapping <code>src/world/*.aln</code> owned files and must pass <code>--caps none --strict-types</code>, <code>alien-fmt --check</code>, 0-import AlienDB WASM, Cloudflare R2 replay, and ARCADE gates.</p>
+        <p data-i18n-html="arch-l4-lead">Parallel subagents execute in isolated <code>git worktree</code> checkouts with non-overlapping <code>src/world/*.aln</code> owned files and must pass <code>--caps none --strict-types</code>, <code>alien-fmt --check</code>, 0-import AlienDB WASM, Cloudflare R2 replay, and ARCADE gates.</p>
       </div>
 
       <div class="grid-3">
@@ -555,5 +556,6 @@
   </main>
 
   <script src="./architecture.js"></script>
+  <script src="./studio_i18n.js"></script>
 </body>
 </html>

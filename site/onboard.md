@@ -95,3 +95,17 @@ Send each JSON-RPC 2.0 body to `POST /mcp/v2` with `content-type: application/js
 {"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"studio.qc.evaluate","compact":true,"fields":["weightedOodaBps","eligibleToPublish","issues"],"arguments":{"episodeId":"signal-9-ep01"}}}
 {"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"studio.episode.publish","compact":true,"arguments":{"episodeId":"signal-9-ep01","ownerApproved":true,"note":"Verified via self-dog loop"}}}
 ```
+
+## 6. Stage-3D, `bob-alien` Multi-Pass Bridge & 3D → Diffusion Enhancer (ADX)
+
+| Endpoint | Method | Purpose |
+|---|---|---|
+| `/v1/studio/adx/schema` | `GET` | Full Agentic DX discovery JSON (Stage-3D IR, Enhancer config, Bridge URLs, MCP 23 tools) |
+| `/v1/studio/episodes/:id/stage3d` | `GET` / `PUT` | Fetch or persist `stage3d.scene.v1` Scene IR (actors, 14-bone poses, lighting, camera, keyframes) on R2 |
+| `/v1/studio/episodes/:id/stage3d/compile` | `POST` | `{ panelIndex }` → `{ traceId, panelIndex, keypoints2d, safeBubbleBands, bobPipeScript, enhancePlan }` |
+| `/v1/studio/episodes/:id/stage3d/capture-panel` | `POST` | `{ panelIndex, stage3d?, enhancedAssetUrl?, renderedPngUrl? }` → updates Panel N + returns `{ panel, episode, keypoints2d }` |
+| `http://127.0.0.1:8421/health` | `GET` | Local `bob-alien` Multi-Pass Bridge readiness (`bobBinReady`) |
+| `http://127.0.0.1:8421/v1/validate-pipe` | `POST` | Validate `bob-alien` `.pipe` script syntax (`{ pipeScript }` → `{ ok }`) |
+| `http://127.0.0.1:8421/v1/render-passes` | `POST` | Render real `bob-alien` PNG + SVG lineart (`{ pipeScript?, scene?, panelIndex?, width?, height? }` → `{ ok, ms, passes: { renderedPng, lineartSvg }, visibility, pipeScript }`) |
+
+Admin configuration (`GET/PUT /v1/studio/admin/config`) also stores `stack.bobBridgeUrl`, `stack.diffusionServerUrl`, and `enhancer` (`backend`, `denoiseStrength`, `controlnetDepthWeight`, `controlnetLineartWeight`, `ipAdapterFaceWeight`, `enableFaceDetailer`, `enableLiblitecaCache`, `targetStyle`, `outputWidth`, `outputHeight`) with secret API keys strictly stripped from R2.

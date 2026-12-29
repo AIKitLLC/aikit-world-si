@@ -28,9 +28,11 @@
       </nav>
 
       <div class="topbar-right">
+        <a class="btn btn-sm mono" href="./admin.html" title="Admin Console: Local Alien Stack, Models Registry &amp; Step 1–7 Configs">Admin</a>
         <button class="btn btn-sm mono" id="btn-runtimes" type="button" title="Alien Web WASM, alien-candle, dllm-alien, liteca-alien &amp; BYO LLM">Runtimes</button>
         <button class="pill pill-ok mono" id="sync-status-pill" type="button" style="cursor:pointer;" title="Open Sync & R2 Settings">LWW: Initializing...</button>
         <a class="btn btn-sm mono" href="./architecture.html">Architecture</a>
+        <button class="btn btn-sm mono" id="lang-toggle" type="button" title="Switch language (Tiếng Việt / English)" aria-label="Switch language (Tiếng Việt / English)">VI / EN</button>
         <button class="btn btn-sm" id="theme-toggle" type="button" aria-label="Toggle theme">Theme</button>
       </div>
     </div>
@@ -42,7 +44,7 @@
       <div class="lib-toolbar">
         <div>
           <h1 style="margin:0;font-size:1.45rem;letter-spacing:-0.02em;">Studio Projects &amp; Episodes</h1>
-          <p class="muted" style="margin:0.15rem 0 0;">Create, manage, branch, and export comics directly. Changes auto-sync in parallel across <strong>In-Memory</strong>, <strong>LocalStorage</strong>, and <strong>Cloudflare R2</strong> (Last-Write-Wins).</p>
+          <p class="muted" style="margin:0.15rem 0 0;" data-i18n-html="index-lib-lead">Create, manage, branch, and export comics directly. Changes auto-sync in parallel across <strong>In-Memory</strong>, <strong>LocalStorage</strong>, and <strong>Cloudflare R2</strong> (Last-Write-Wins).</p>
         </div>
         <div class="row">
           <button class="btn btn-primary" id="btn-new-comic" type="button">+ New Comic</button>
@@ -103,8 +105,8 @@
     <section class="view" id="view-mcp">
       <div class="row-between" style="margin-bottom:1rem;">
         <div>
-          <h1 style="margin:0;font-size:1.45rem;letter-spacing:-0.02em;">Stateless MCP <code>2026-07-28</code> Agent Execution</h1>
-          <p class="muted" style="margin:0.15rem 0 0;">Zero-session Streamable HTTP endpoint so AI agents (Antigravity, Claude Code, Codex, Cursor) can create, edit, branch, QC, export, and publish comics directly on Cloudflare R2.</p>
+          <h1 style="margin:0;font-size:1.45rem;letter-spacing:-0.02em;" data-i18n-html="index-mcp-h1">Stateless MCP <code>2026-07-28</code> Agent Execution</h1>
+          <p class="muted" style="margin:0.15rem 0 0;" data-i18n-html="index-mcp-lead">Zero-session Streamable HTTP endpoint so AI agents (Antigravity, Claude Code, Codex, Cursor) can create, edit, branch, QC, export, and publish comics directly on Cloudflare R2.</p>
         </div>
         <div class="row">
           <a class="btn btn-sm mono" href="./.well-known/mcp/server-card.json" target="_blank" rel="noopener">server-card.json</a>
@@ -193,6 +195,7 @@
     <footer class="footer">
       <div><strong>AIKit Comic Studio</strong> &middot; Pure-Alien (<code>.aln</code>) 0-Import WASM + AlienDB on Cloudflare R2</div>
       <div class="mono">
+        <a href="./admin.html">Admin &amp; Models</a> &middot;
         <a href="./architecture.html">Architecture &amp; ARCADE</a> &middot;
         <a href="./mcp.html">MCP Guide</a> &middot;
         <a href="./llms.txt">llms.txt</a> &middot;
@@ -266,7 +269,7 @@
         <h2 id="sync-settings-heading" style="margin:0;font-size:1.15rem;">3-Tier LWW Sync &amp; Cloudflare R2 Settings</h2>
         <button class="btn btn-sm" type="button" data-close-modal="modal-sync-settings" aria-label="Close Sync Settings modal">&times;</button>
       </div>
-      <p class="muted" style="margin-top:0;">Every edit writes in parallel to <strong>In-Memory WASM</strong>, <strong>Browser <code>localStorage</code></strong>, and your <strong>Cloudflare Worker R2 backend</strong> using Last-Write-Wins (HLC timestamp).</p>
+      <p class="muted" style="margin-top:0;" data-i18n-html="index-sync-lead">Every edit writes in parallel to <strong>In-Memory WASM</strong>, <strong>Browser <code>localStorage</code></strong>, and your <strong>Cloudflare Worker R2 backend</strong> using Last-Write-Wins (HLC timestamp).</p>
       <div class="field">
         <label class="field-label" for="settings-worker-url">Cloudflare Worker API Origin (auto-detected on Workers)</label>
         <input type="url" id="settings-worker-url" class="mono" placeholder="https://aikit-world-si.tony-6ab.workers.dev" />
@@ -289,7 +292,7 @@
         <h2 id="runtimes-heading" style="margin:0;font-size:1.15rem;">Alien Web WASM &amp; LLM Runtimes</h2>
         <button class="btn btn-sm" type="button" data-close-modal="modal-runtimes">&times;</button>
       </div>
-      <p class="muted" style="margin-top:0;">Run your own zero-import Alien WebAssembly/WebGPU engines directly inside the browser, or attach a local/BYO OpenAI-compatible LLM. API keys stay strictly in browser <code>localStorage</code>.</p>
+      <p class="muted" style="margin-top:0;" data-i18n-html="index-runtimes-lead">Run your own zero-import Alien WebAssembly/WebGPU engines directly inside the browser, or attach a local/BYO OpenAI-compatible LLM. API keys stay strictly in browser <code>localStorage</code>.</p>
 
       <div class="card-subtle" style="margin-bottom:0.65rem;">
         <div class="row-between">
@@ -385,10 +388,13 @@
   <script src="./runtimes/studio-ops/comic-studio-ops-sdk.js"></script>
   <script src="./runtimes/raster/comic-raster-sdk.js"></script>
   <script src="./pro_panel_renderer.js"></script>
+  <script src="./studio_skills_scorer.js"></script>
   <script src="./alien_runtimes.js"></script>
   <script src="./studio_exports.js"></script>
   <script src="./studio_client_lib.js"></script>
   <script src="./app.js"></script>
+  <script src="./studio_stage3d.js"></script>
   <script src="./studio_pro_addons.js"></script>
+  <script src="./studio_i18n.js"></script>
 </body>
 </html>

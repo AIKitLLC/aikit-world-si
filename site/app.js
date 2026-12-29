@@ -1061,7 +1061,7 @@
           });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data = await res.json();
-          p.layers[key].assetUrl = `${state.workerUrl}${data.asset.url}`;
+          p.layers[key].assetUrl = (state.workerUrl.startsWith("https://") && state.workerUrl !== location.origin) ? `${state.workerUrl}${data.asset.url}` : data.asset.url;
           markDirtyAndSave(ep);
           showToast(`Uploaded ${key} layer to Cloudflare R2 CAS.`);
           renderStep5Layers(root, ep);
@@ -1138,7 +1138,7 @@
     const refresh = () => {
       $("s6-preview").innerHTML = L.renderPanelSvg(ep, p, loc, { showSafeZones: true });
     };
-    root.querySelectorAll("[data-loc]").forEach((b) => b.addEventListener("click", () => { ep.activeLocale = b.dataset.loc; renderStep6Bubbles(root, ep); }));
+    root.querySelectorAll("[data-loc]").forEach((b) => b.addEventListener("click", () => { ep.activeLocale = b.dataset.loc; persistLocalStorageTier(); renderStep6Bubbles(root, ep); }));
     root.querySelectorAll("[data-selp]").forEach((b) => b.addEventListener("click", () => { state.activePanelIdx = Number(b.dataset.selp); renderStep6Bubbles(root, ep); }));
     $("btn-add-bub")?.addEventListener("click", () => {
       list.push({
@@ -1239,21 +1239,32 @@
     </div>`;
 
     $("s7-owner")?.addEventListener("change", (e) => {
-      ep.ownerApproved = e.target.checked;
-      markDirtyAndSave(ep);
-      renderStep7QcExport(root, ep);
+      const cur = getActiveEpisode() || ep;
+      cur.ownerApproved = e.target.checked;
+      markDirtyAndSave(cur);
+      renderStep7QcExport(root, cur);
     });
-    $("s7-loc")?.addEventListener("change", (e) => { ep.activeLocale = e.target.value; renderStep7QcExport(root, ep); });
-    root.querySelectorAll("[data-rmode]").forEach((b) => b.addEventListener("click", () => { state.readerMode = b.dataset.rmode; renderStep7QcExport(root, ep); }));
+    $("s7-loc")?.addEventListener("change", (e) => {
+      const cur = getActiveEpisode() || ep;
+      cur.activeLocale = e.target.value;
+      persistLocalStorageTier();
+      renderStep7QcExport(root, cur);
+    });
+    root.querySelectorAll("[data-rmode]").forEach((b) => b.addEventListener("click", () => {
+      const cur = getActiveEpisode() || ep;
+      state.readerMode = b.dataset.rmode;
+      renderStep7QcExport(root, cur);
+    }));
 
     $("btn-publish-r2")?.addEventListener("click", async () => {
+      const cur = getActiveEpisode() || ep;
       if (state.workerUrl) {
         try {
-          await pushEpisodeToR2(ep, true);
-          const res = await fetch(`${state.workerUrl}/v1/studio/episodes/${encodeURIComponent(ep.episodeId)}/publish`, {
+          await pushEpisodeToR2(cur, true);
+          const res = await fetch(`${state.workerUrl}/v1/studio/episodes/${encodeURIComponent(cur.episodeId)}/publish`, {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ ownerApproved: ep.ownerApproved, note: "Published from Comic Studio UI" })
+            body: JSON.stringify({ ownerApproved: cur.ownerApproved, note: "Published from Comic Studio UI" })
           });
           const data = await res.json();
           if (!res.ok || !data.published) throw new Error(data.error || "QC gate rejected release");
@@ -1266,16 +1277,16 @@
           return showToast(`Publish failed: ${err.message}`, true);
         }
       }
-      const relId = `rel-${ep.episodeId}-v${(ep.releases || []).length + 1}`;
-      ep.status = "published";
-      ep.releases = [...(ep.releases || []), { releaseId: relId, publishedAt: new Date().toISOString(), qc, receipt: { schema: "calc_receipt_v2", digest: { alg: "sha256", hex: "local-offline" } } }];
-      markDirtyAndSave(ep);
+      const relId = `rel-${cur.episodeId}-v${(cur.releases || []).length + 1}`;
+      cur.status = "published";
+      cur.releases = [...(cur.releases || []), { releaseId: relId, publishedAt: new Date().toISOString(), qc, receipt: { schema: "calc_receipt_v2", digest: { alg: "sha256", hex: "local-offline" } } }];
+      markDirtyAndSave(cur);
       showToast(`Published ${relId} locally.`);
-      renderStep7QcExport(root, ep);
+      renderStep7QcExport(root, cur);
     });
 
     root.querySelectorAll("[data-exp]").forEach((btn) => {
-      btn.addEventListener("click", () => handleExport(ep, btn.dataset.exp, loc));
+      btn.addEventListener("click", () => handleExport(getActiveEpisode() || ep, btn.dataset.exp, loc));
     });
   }
 
@@ -1528,6 +1539,15 @@
       const txt = $(b.dataset.copyTarget)?.textContent || "";
       try { await navigator.clipboard.writeText(txt); showToast("Copied to clipboard."); } catch { showToast("Copy failed.", true); }
     }));
+    window.addEventListener("aikit:episode-updated", (ev) => {
+      const updated = ev?.detail?.episode;
+      if (!updated?.episodeId) return;
+      state.episodes.set(updated.episodeId, updated);
+      persistLocalStorageTier();
+      if (ev?.detail?.rerender && state.activeEpisodeId === updated.episodeId && state.activeView === "wizard") {
+        renderWizard();
+      }
+    });
   }
 
   async function boot() {
