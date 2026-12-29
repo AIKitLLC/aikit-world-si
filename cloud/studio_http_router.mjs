@@ -11,7 +11,11 @@ import {
 import {
   batchUpsertPanels, deleteBubbleById, deleteCharacterById, translateEpisodeBatch, upsertArc, upsertLayout
 } from "./studio_mcp_tools.mjs";
+import { getAdminConfig, putAdminConfig, resetAdminConfig } from "./studio_admin_config.mjs";
+import { getAdminSkills, putAdminSkills, resetAdminSkills } from "./studio_skills.mjs";
+import { applySafeAutoRefinement, evaluateMultiLevelScorecard } from "./studio_multilevel_scorer.mjs";
 import { buildServerCard, handleMcpRequest } from "./studio_mcp_server.mjs";
+import { handleStage3dRoute } from "./studio_stage3d.mjs";
 import {
   assertEnum, assertIntInRange, assertSafeId, assertSafeR2ObjectKey,
   httpError, MAX_JSON_BODY_BYTES, safeJsonParse, STUDIO_LOCALES
@@ -109,12 +113,13 @@ export async function readBytesBounded(request, maxBytes, label = "Payload") {
   return buf;
 }
 
-async function readJsonBounded(request) {
+async function readJsonBounded(request, { allowArray = false } = {}) {
   const bytes = await readBytesBounded(request, MAX_JSON_BODY_BYTES, "Payload");
   const text = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
   const parsed = safeJsonParse(text, MAX_JSON_BODY_BYTES);
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw httpError("Request body must be a JSON object", 400);
+  const isArr = Array.isArray(parsed);
+  if (!parsed || typeof parsed !== "object" || (isArr && !allowArray)) {
+    throw httpError(allowArray ? "Request body must be a JSON object or array" : "Request body must be a JSON object", 400);
   }
   return parsed;
 }
@@ -157,7 +162,52 @@ export async function routeWorldRequest(request, env, ctx, wasmSource, helpers) 
       return handleMcpRequest(request, { env, getWasmExports, syncLwwFn, verifyR2Fn }, { corsHeaders: CORS_HEADERS, traceId });
     }
 
-    // 2. Comic Studio Manager & 7-Step Wizard REST API
+    // 2. Comic Studio Admin Config & Manager / 7-Step Wizard REST API
+    if (url.pathname === "/v1/studio/admin/config") {
+      if (isGet) {
+        const res = await getAdminConfig(env.ALIENDB_R2);
+        return jsonResponse({ traceId, ...res }, 200, h, isHead);
+      }
+      if (method === "PUT") {
+        const body = await readJsonBounded(request);
+        const res = await putAdminConfig(env.ALIENDB_R2, body);
+        console.log(JSON.stringify({ level: "info", event: "studio_admin_config_saved", traceId, models: res.config.models.length }));
+        return jsonResponse({ traceId, ...res }, 200, h);
+      }
+      return methodNotAllowed("GET, HEAD, PUT, OPTIONS", traceId);
+    }
+    if (url.pathname === "/v1/studio/admin/config/reset") {
+      if (method !== "POST") return methodNotAllowed("POST, OPTIONS", traceId);
+      const res = await resetAdminConfig(env.ALIENDB_R2);
+      console.log(JSON.stringify({ level: "info", event: "studio_admin_config_reset", traceId }));
+      return jsonResponse({ traceId, ...res }, 200, h);
+    }
+    if (url.pathname === "/v1/studio/admin/skills") {
+      if (isGet) {
+        const res = await getAdminSkills(env.ALIENDB_R2);
+        return jsonResponse({ traceId, ...res }, 200, h, isHead);
+      }
+      if (method === "PUT") {
+        const body = await readJsonBounded(request, { allowArray: true });
+        const res = await putAdminSkills(env.ALIENDB_R2, body);
+        console.log(JSON.stringify({ level: "info", event: "studio_admin_skills_saved", traceId, count: res.skills.length }));
+        return jsonResponse({ traceId, ...res }, 200, h);
+      }
+      return methodNotAllowed("GET, HEAD, PUT, OPTIONS", traceId);
+    }
+    if (url.pathname === "/v1/studio/admin/skills/reset") {
+      if (method !== "POST") return methodNotAllowed("POST, OPTIONS", traceId);
+      const res = await resetAdminSkills(env.ALIENDB_R2);
+      console.log(JSON.stringify({ level: "info", event: "studio_admin_skills_reset", traceId }));
+      return jsonResponse({ traceId, ...res }, 200, h);
+    }
+
+    // 2b. Stage-3D Scene IR, bob-alien compiler, Enhance Plan & ADX discovery
+    const stage3dRes = await handleStage3dRoute(request, url, env, {
+      jsonResponse, readJsonBounded, methodNotAllowed, traceId, isGet, isHead, wasmSource, instantiateAlienDbKernel
+    });
+    if (stage3dRes) return stage3dRes;
+
     if (url.pathname === "/v1/studio/episodes") {
       if (isGet) {
         const episodes = await listStudioEpisodes(env.ALIENDB_R2);
@@ -282,6 +332,36 @@ export async function routeWorldRequest(request, env, ctx, wasmSource, helpers) 
       if (!ep) return jsonResponse({ traceId, error: "NotFound" }, 404, h);
       const kernel = instantiateAlienDbKernel(wasmSource);
       return jsonResponse({ traceId, qc: evaluateEpisodeQc(ep, kernel.exports) }, 200, h);
+    }
+    const epScoreMatch = url.pathname.match(/^\/v1\/studio\/episodes\/([^/]+)\/scorecard$/);
+    if (epScoreMatch) {
+      if (!isGet) return methodNotAllowed("GET, HEAD, OPTIONS", traceId);
+      const epId = assertSafeId(epScoreMatch[1], "episodeId");
+      const ep = await getStudioEpisode(env.ALIENDB_R2, epId);
+      if (!ep) return jsonResponse({ traceId, error: "NotFound" }, 404, h, isHead);
+      const rawLoc = url.searchParams.get("locale");
+      const locale = rawLoc ? assertEnum(rawLoc, STUDIO_LOCALES, "locale") : undefined;
+      const kernel = instantiateAlienDbKernel(wasmSource);
+      return jsonResponse({ traceId, episodeId: epId, scorecard: evaluateMultiLevelScorecard(ep, kernel.exports, { locale }) }, 200, h, isHead);
+    }
+    const epRefineMatch = url.pathname.match(/^\/v1\/studio\/episodes\/([^/]+)\/refine-step$/);
+    if (epRefineMatch && method === "POST") {
+      const epId = assertSafeId(epRefineMatch[1], "episodeId");
+      const ep = await getStudioEpisode(env.ALIENDB_R2, epId);
+      if (!ep) return jsonResponse({ traceId, error: "NotFound" }, 404, h);
+      const body = await readJsonBounded(request);
+      const kernel = instantiateAlienDbKernel(wasmSource);
+      const result = applySafeAutoRefinement(ep, {
+        targetAxis: body.targetAxis || null,
+        targetStep: body.targetStep ?? null,
+        strictRatchet: body.strictRatchet !== false,
+        externalPatch: body.externalPatch || null,
+        wasmExports: kernel.exports
+      });
+      if (result.accepted && (result.deltaBps > 0 || result.appliedChanges.length > 0)) {
+        await putStudioEpisodeLww(env.ALIENDB_R2, result.episode, { writerTier: 3, force: true });
+      }
+      return jsonResponse({ traceId, episodeId: epId, ...result }, 200, h);
     }
     const epSelectMatch = url.pathname.match(/^\/v1\/studio\/episodes\/([^/]+)\/stages\/([^/]+)\/select$/);
     if (epSelectMatch && request.method === "POST") {

@@ -10,6 +10,8 @@
   const P = window.ProRenderer;
   const R = window.AlienRuntimes;
   const E = window.StudioExports;
+  const SK = window.StudioSkills;
+  const LOOP = window.StudioRefinementLoop;
   if (!L || !P || !R || !E) return;
 
   const esc = L.esc;
@@ -38,7 +40,7 @@
     }
   }
 
-  function saveActiveEp(ep) {
+  function saveActiveEp(ep, opts = {}) {
     if (!ep) return;
     ep.lww = L.advanceLww(ep.lww, 2, Date.now());
     try {
@@ -46,6 +48,9 @@
       const next = list.filter((x) => x.episodeId !== ep.episodeId);
       next.unshift(ep);
       localStorage.setItem("aikit_comic_studio_episodes_v2", JSON.stringify(next));
+    } catch { /* ignore */ }
+    try {
+      window.dispatchEvent(new CustomEvent("aikit:episode-updated", { detail: { episode: ep, rerender: Boolean(opts.rerender) } }));
     } catch { /* ignore */ }
     // Push directly to Worker R2 if on Worker origin
     const savedWorker = localStorage.getItem("aikit_comic_studio_worker_url") || "";
@@ -65,8 +70,22 @@
   }
 
   function getActiveStepNum() {
-    const m = ($("wiz-step-meta")?.textContent || "").match(/Step\s+(\d)/i);
+    const m = ($("wiz-step-meta")?.textContent || "").match(/(?:Step|Bước)\s+(\d)/i);
     return m ? Number(m[1]) : 1;
+  }
+
+  function extractJsonLoose(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return null;
+    const stripped = s.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+    for (const cand of [stripped, s]) {
+      try { return JSON.parse(cand); } catch { /* continue */ }
+    }
+    const match = stripped.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
+    if (match) {
+      try { return JSON.parse(match[1]); } catch { /* continue */ }
+    }
+    return null;
   }
 
   function showAiModal(heading, sourceLabel, text, onApply) {
@@ -179,6 +198,14 @@
     box.setAttribute("data-pro-addon", String(step));
     box.style.marginTop = "1rem";
 
+    // Small assigned skills badge chip shown cleanly across Steps 1–7
+    const scStep = R.getStepConfig(step) || {};
+    const assignedSkills = Array.isArray(scStep.skillIds) ? scStep.skillIds : [];
+    const skillChipBar = `<div class="row" style="justify-content:flex-end;margin-bottom:0.45rem;gap:0.35rem;">
+      <a class="pill mono pill-accent" href="./admin.html#skills" title="${esc(assignedSkills.join(", ") || "Configure skills in Admin")}">Skills: ${assignedSkills.length}</a>
+      ${assignedSkills.slice(0, 3).map((sid) => `<span class="tiny mono pill">${esc(sid)}</span>`).join("")}
+    </div>`;
+
     if (step === 1) {
       box.innerHTML = `<div class="card">
         <div class="row-between" style="margin-bottom:0.6rem;">
@@ -187,6 +214,7 @@
             <p class="tiny" style="margin:0.15rem 0 0;">Model-agnostic IP sheets (FRONT / 3-4 / SIDE / BACK + 4 Expressions) &amp; <code>book-to-music-pipeline</code> zero-copy check.</p>
           </div>
           <div class="row">
+            <a class="btn btn-sm mono" href="./admin.html#step-1">Step 1 Config</a>
             <button class="btn btn-sm btn-primary" id="pro-ai-bible" type="button">AI Brainstorm Cast (WASM / LLM)</button>
           </div>
         </div>
@@ -207,15 +235,63 @@
       body.appendChild(box);
 
       $("pro-ai-bible")?.addEventListener("click", async () => {
+        const sc = R.getStepConfig(1);
         const res = await R.generateText(
-          "You are a comic IP bible architect. Reply concisely with JSON {setting, characters:[{name,role,primaryHex,secondaryHex,outfit,voiceAnchor,lore}]}.",
+          sc.systemPrompt || "You are a comic IP bible architect. Reply concisely with JSON {setting, characters:[{name,role,primaryHex,secondaryHex,outfit,voiceAnchor,lore}]}.",
           `Series: ${ep.title}. Genre: ${ep.genre}. Primary locale: ${ep.defaultLocale}. Create 1 compelling rival character matching our visual world.`,
-          { maxTokens: 280 }
+          { step: 1, maxTokens: sc.maxTokens, temperature: sc.temperature }
         );
         showAiModal(
           "Step 1 — Alien WASM / LLM Bible Assist",
-          res.source === "no-llm-connected" ? "No LLM connected — Copy Prompt or open Runtimes" : res.source,
-          res.text || res.prompt
+          res.source === "no-llm-connected" ? "No LLM connected — Copy Prompt or open Admin" : res.source,
+          res.text || res.prompt,
+          res.source === "no-llm-connected" ? null : (raw) => {
+            const curEp = getActiveEp() || ep;
+            curEp.characters = Array.isArray(curEp.characters) ? curEp.characters : [];
+            const parsed = extractJsonLoose(raw);
+            const list = parsed && Array.isArray(parsed.characters)
+              ? parsed.characters
+              : (parsed && parsed.name ? [parsed] : null);
+            if (parsed?.setting) {
+              curEp.arc = curEp.arc || {};
+              if (!curEp.arc.logline) curEp.arc.logline = String(parsed.setting).slice(0, 320);
+            }
+            if (list && list.length) {
+              list.forEach((c) => {
+                const nm = String(c?.name || "").trim();
+                if (!nm) return;
+                const cid = L.slugify(nm) || `char-${Date.now().toString(36)}`;
+                if (curEp.characters.some((x) => x.charId === cid)) return;
+                curEp.characters.push({
+                  charId: cid,
+                  name: nm,
+                  role: String(c.role || "Rival").slice(0, 60),
+                  primaryHex: /^#[0-9a-f]{6}$/i.test(c.primaryHex || "") ? c.primaryHex : "#e11d48",
+                  secondaryHex: /^#[0-9a-f]{6}$/i.test(c.secondaryHex || "") ? c.secondaryHex : "#1e293b",
+                  outfit: String(c.outfit || "Tactical cyber coat").slice(0, 120),
+                  voiceAnchor: String(c.voiceAnchor || "Sharp, measured").slice(0, 80),
+                  lore: String(c.lore || "").slice(0, 280),
+                  signatureProp: String(c.signatureProp || "Signal blade").slice(0, 80)
+                });
+              });
+            } else {
+              const firstLine = String(raw || "").split(/\r?\n/).map((l) => l.replace(/^[#*\-\s]+/, "").trim()).find(Boolean) || "AI Rival";
+              const nm = firstLine.slice(0, 36);
+              curEp.characters.push({
+                charId: L.slugify(nm) || `char-${Date.now().toString(36)}`,
+                name: nm,
+                role: "Rival",
+                primaryHex: "#e11d48",
+                secondaryHex: "#1e293b",
+                outfit: "Tactical coat",
+                voiceAnchor: "Sharp",
+                lore: String(raw || "").trim().slice(0, 280),
+                signatureProp: "Encrypted key"
+              });
+            }
+            saveActiveEp(curEp, { rerender: true });
+            notify("Applied AI cast suggestion to Step 1!");
+          }
         );
       });
       $("pro-orig-btn")?.addEventListener("click", async () => {
@@ -248,17 +324,46 @@
             <h3 style="margin:0;">Pro Step 2 — Pacing Metrics &amp; AI Arc Options</h3>
             <div class="tiny mono" style="margin-top:0.2rem;">Dialogue Words (${esc(loc)}): <strong>${words}</strong> &middot; Est. Read Time: <strong>${readSec}s</strong> &middot; Panels: <strong>${(ep.panels || []).length}</strong></div>
           </div>
-          <button class="btn btn-sm btn-primary" id="pro-ai-arc" type="button">AI Brainstorm Options A/B/C</button>
+          <div class="row">
+            <a class="btn btn-sm mono" href="./admin.html#step-2">Step 2 Config</a>
+            <button class="btn btn-sm btn-primary" id="pro-ai-arc" type="button">AI Brainstorm Options A/B/C</button>
+          </div>
         </div>
       </div>`;
       body.appendChild(box);
       $("pro-ai-arc")?.addEventListener("click", async () => {
+        const sc = R.getStepConfig(2);
         const res = await R.generateText(
-          "You are a comic story editor. Propose 3 crisp alternative story arc twists (Option A, B, C) with cliffhangers.",
+          sc.systemPrompt || "You are a comic story editor. Propose 3 crisp alternative story arc twists (Option A, B, C) with cliffhangers.",
           `Title: ${ep.title}. Logline: ${ep.arc?.logline || ""}. Characters: ${(ep.characters || []).map((c) => c.name).join(", ")}.`,
-          { maxTokens: 320 }
+          { step: 2, maxTokens: sc.maxTokens, temperature: sc.temperature }
         );
-        showAiModal("Step 2 — AI Arc Branch Generator", res.source === "no-llm-connected" ? "No LLM connected — Copy Prompt or open Runtimes" : res.source, res.text || res.prompt);
+        showAiModal(
+          "Step 2 — AI Arc Branch Generator",
+          res.source === "no-llm-connected" ? "No LLM connected — Copy Prompt or open Admin" : res.source,
+          res.text || res.prompt,
+          res.source === "no-llm-connected" ? null : (raw) => {
+            const curEp = getActiveEp() || ep;
+            curEp.arc = curEp.arc || {};
+            const parsed = extractJsonLoose(raw);
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+              if (parsed.logline) curEp.arc.logline = String(parsed.logline).slice(0, 360);
+              if (parsed.act1) curEp.arc.act1 = String(parsed.act1).slice(0, 360);
+              if (parsed.act2) curEp.arc.act2 = String(parsed.act2).slice(0, 360);
+              if (parsed.act3) curEp.arc.act3 = String(parsed.act3).slice(0, 360);
+              if (parsed.cliffhanger) curEp.arc.cliffhanger = String(parsed.cliffhanger).slice(0, 220);
+            } else {
+              const lines = String(raw || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+              const optText = lines.join(" ").slice(0, 320);
+              const cliffLine = lines.find((l) => /cliff|hook|kết|móc/i.test(l)) || lines[lines.length - 1] || optText;
+              if (!curEp.arc.act2) curEp.arc.act2 = optText;
+              else curEp.arc.act3 = optText;
+              curEp.arc.cliffhanger = cliffLine.replace(/^[#*\-\s]+/, "").slice(0, 200);
+            }
+            saveActiveEp(curEp, { rerender: true });
+            notify("Applied AI arc brainstorm to Step 2!");
+          }
+        );
       });
     } else if (step === 3) {
       box.innerHTML = `<div class="card">
@@ -267,7 +372,10 @@
             <h3 style="margin:0;">Pro Step 3 — Character Expression &amp; <code>dllm-alien /v1/infill</code> Dialogue Copilot</h3>
             <p class="tiny" style="margin:0.15rem 0 0;">Lock Panel N-1 &amp; Panel N+1 and infill Panel N surgically via Block-Diffusion LLM, or set panel facial expressions.</p>
           </div>
-          <button class="btn btn-sm btn-primary" id="pro-dllm-infill" type="button">Run dllm-alien /v1/infill (P2)</button>
+          <div class="row">
+            <a class="btn btn-sm mono" href="./admin.html#step-3">Step 3 Config</a>
+            <button class="btn btn-sm btn-primary" id="pro-dllm-infill" type="button">Run dllm-alien /v1/infill (P2)</button>
+          </div>
         </div>
         <div class="grid-3" style="gap:0.5rem;">
           ${(ep.panels || []).map((p, idx) => `<label class="tiny card-subtle" style="padding:0.45rem 0.6rem;">
@@ -286,23 +394,67 @@
         notify(`Panel ${p.panelIndex} expression -> ${e.target.value}`);
       }));
       $("pro-dllm-infill")?.addEventListener("click", async () => {
+        const sc = R.getStepConfig(3);
         const p1 = ep.panels?.[0]?.bubbles?.[loc]?.[0]?.text || "";
         const p3 = ep.panels?.[2]?.bubbles?.[loc]?.[0]?.text || "";
+        const applyInfill = (raw) => {
+          const curEp = getActiveEp() || ep;
+          const curLoc = curEp.activeLocale || curEp.defaultLocale || loc;
+          const pTarget = curEp.panels?.[1] || curEp.panels?.[0];
+          if (!pTarget) return;
+          const clean = String(raw || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean)[0] || "";
+          const line = clean.replace(/^(?:Panel|Khung)\s*\d+\s*:\s*/i, "").replace(/^[A-Z0-9_ ]{2,20}:\s*/, "").trim().slice(0, 240);
+          if (!line) return;
+          pTarget.bubbles = pTarget.bubbles || {};
+          pTarget.bubbles[curLoc] = Array.isArray(pTarget.bubbles[curLoc]) ? pTarget.bubbles[curLoc] : [];
+          if (pTarget.bubbles[curLoc].length > 0) {
+            pTarget.bubbles[curLoc][0].text = line;
+          } else {
+            pTarget.bubbles[curLoc].push({
+              bubbleId: `p${pTarget.panelIndex}-b1-${curLoc}`,
+              speaker: curEp.characters?.[0]?.name?.toUpperCase() || "CHAR",
+              style: "ellipse",
+              text: line,
+              sfx: "",
+              x: 18, y: 16, width: 260,
+              readingOrder: 1
+            });
+          }
+          saveActiveEp(curEp, { rerender: true });
+          notify(`Applied infill dialogue to Panel ${pTarget.panelIndex}!`);
+        };
         try {
-          const out = await R.runDllmInfill(`Panel 1: ${p1}\nPanel 2: `, `\nPanel 3: ${p3}`);
-          showAiModal("Step 3 — dllm-alien /v1/infill Result", out.source, out.text);
+          const out = await R.runDllmInfill(`Panel 1: ${p1}\nPanel 2: `, `\nPanel 3: ${p3}`, sc.infillMaxTokens);
+          showAiModal("Step 3 — dllm-alien /v1/infill Result", out.source, out.text, applyInfill);
         } catch (err) {
-          showAiModal("Step 3 — dllm-alien /v1/infill Prompt", "Local dllm-alien server not configured (open Runtimes)", `PREFIX:\nPanel 1: ${p1}\nPanel 2: \n\nSUFFIX:\nPanel 3: ${p3}\n\nNote: ${err.message}`);
+          const fb = await R.generateText(
+            sc.systemPrompt || "You are a comic script writer. Write the single missing dialogue line for Panel 2.",
+            `Panel 1: ${p1}\nPanel 2: [INFILL]\nPanel 3: ${p3}`,
+            { step: 3, maxTokens: sc.infillMaxTokens || sc.maxTokens, temperature: sc.temperature }
+          );
+          if (fb.text) {
+            showAiModal("Step 3 — Fallback Script Infill Result", fb.source, fb.text, applyInfill);
+          } else {
+            showAiModal("Step 3 — dllm-alien /v1/infill Prompt", "Configure local server in Admin -> Local Alien Stack", `PREFIX:\nPanel 1: ${p1}\nPanel 2: \n\nSUFFIX:\nPanel 3: ${p3}\n\nNote: ${err.message}`);
+          }
         }
       });
     } else if (step === 4) {
-      box.innerHTML = `<div class="card">
+      const s3dMount = document.createElement("div");
+      s3dMount.id = "pro-stage3d-mount";
+      box.appendChild(s3dMount);
+      const bobCard = document.createElement("div");
+      bobCard.className = "card";
+      bobCard.innerHTML = `
         <div class="row-between" style="margin-bottom:0.55rem;">
           <div>
             <h3 style="margin:0;">Pro Step 4 — Dynamic Aspect Ratios &amp; <code>bob-alien</code> 3D Camera Blocking</h3>
             <p class="tiny" style="margin:0.15rem 0 0;">Give splash panels taller vertical framing (<code>9:16</code>) or wide cinema shots (<code>16:9</code>), and export 3D blocking JSON.</p>
           </div>
-          <button class="btn btn-sm" id="pro-bob-export" type="button">Export bob-alien 3D Blocking JSON</button>
+          <div class="row">
+            <a class="btn btn-sm mono" href="./admin.html#step-4">Step 4 Config</a>
+            <button class="btn btn-sm" id="pro-bob-export" type="button">Export bob-alien 3D Blocking JSON</button>
+          </div>
         </div>
         <div class="grid-3" style="gap:0.5rem;">
           ${(ep.panels || []).map((p, idx) => `<label class="tiny card-subtle" style="padding:0.45rem 0.6rem;">
@@ -328,7 +480,11 @@
           </div>
         </div>
       </div>`;
+      box.appendChild(bobCard);
       body.appendChild(box);
+      if (window.StudioStage3D?.mountStep4StageDirector) {
+        window.StudioStage3D.mountStep4StageDirector(s3dMount, ep, { saveActiveEp, getWorkerBase, notify, esc });
+      }
       const drawCam3d = async () => {
         const yaw = Number($("cam-yaw")?.value || 25);
         const pit = Number($("cam-pit")?.value || -8);
@@ -382,22 +538,34 @@
         notify("Downloaded bob-alien 3D camera blocking JSON.");
       });
     } else if (step === 5) {
+      const sc5 = R.getStepConfig(5);
       const actBtn = body.querySelector(".panel-tabs .btn-primary");
       const pIdx = actBtn ? Number(actBtn.dataset.selp || 1) : 1;
       const panel = ep.panels[pIdx - 1] || ep.panels[0];
-      box.innerHTML = `<div class="card">
+      const defBgStyle = panel.layers?.background?.backdropStyle || sc5.defaultBackdropStyle || "cyber-skyline";
+      const defLut = panel.lut || ep.lut || sc5.defaultLut || "neo-noir-teal";
+      const defLcScene = sc5.litecaScene || "synthwave";
+      const defLcMode = sc5.litecaMode || "ab_k1_ttc";
+      const defLcAttn = sc5.litecaAttn || "relu";
+      const enhMount = document.createElement("div");
+      enhMount.id = "pro-enhancer-mount";
+      box.appendChild(enhMount);
+      const s5Card = document.createElement("div");
+      s5Card.className = "card";
+      s5Card.innerHTML = `
         <div class="row-between" style="margin-bottom:0.65rem;">
           <div>
             <h3 style="margin:0;">Pro Step 5 — <code>liteca-alien</code> DiT/MMDiT WASM Diffusion + LUT + Inpaint Mask (Panel ${panel.panelIndex})</h3>
             <p class="tiny" style="margin:0.15rem 0 0;">Generate <strong>real 192×192 RGBA artwork directly inside <code>liteca-alien.wasm</code></strong> (0 imports, 325 KB) and upload to Cloudflare R2 CAS in 1 click!</p>
           </div>
+          <a class="btn btn-sm mono" href="./admin.html#step-5">Step 5 Config</a>
         </div>
         <div class="grid-3" style="gap:0.65rem;margin-bottom:0.75rem;">
           <label class="tiny">Backdrop Style
-            <select id="pro-bg-style">${P.BACKDROP_STYLES.map((b) => `<option value="${b.id}" ${(panel.layers?.background?.backdropStyle || "cyber-skyline") === b.id ? "selected" : ""}>${b.label}</option>`).join("")}</select>
+            <select id="pro-bg-style">${P.BACKDROP_STYLES.map((b) => `<option value="${b.id}" ${defBgStyle === b.id ? "selected" : ""}>${b.label}</option>`).join("")}</select>
           </label>
           <label class="tiny">Color-Grading LUT
-            <select id="pro-lut">${P.LUT_PRESETS.map((l) => `<option value="${l.id}" ${(panel.lut || ep.lut || "neo-noir-teal") === l.id ? "selected" : ""}>${l.label}</option>`).join("")}</select>
+            <select id="pro-lut">${P.LUT_PRESETS.map((l) => `<option value="${l.id}" ${defLut === l.id ? "selected" : ""}>${l.label}</option>`).join("")}</select>
           </label>
           <label class="tiny">Expression
             <select id="pro-s5-expr">${P.EXPRESSIONS.map((ex) => `<option value="${ex}" ${(panel.expression || "determined") === ex ? "selected" : ""}>${ex}</option>`).join("")}</select>
@@ -409,21 +577,21 @@
             <div class="row-between" style="margin-bottom:0.45rem;"><strong>Real <code>liteca-alien.wasm</code> Generator</strong><span class="pill pill-accent mono" id="pro-liteca-stat">idle</span></div>
             <div class="grid-3" style="gap:0.4rem;margin-bottom:0.45rem;">
               <select id="pro-lc-scene" class="mono">
-                <option value="synthwave">synthwave</option>
-                <option value="sunset">sunset</option>
-                <option value="aurora">aurora</option>
-                <option value="lighthouse">lighthouse</option>
-                <option value="galaxy">galaxy</option>
+                <option value="synthwave" ${defLcScene === "synthwave" ? "selected" : ""}>synthwave</option>
+                <option value="sunset" ${defLcScene === "sunset" ? "selected" : ""}>sunset</option>
+                <option value="aurora" ${defLcScene === "aurora" ? "selected" : ""}>aurora</option>
+                <option value="lighthouse" ${defLcScene === "lighthouse" ? "selected" : ""}>lighthouse</option>
+                <option value="galaxy" ${defLcScene === "galaxy" ? "selected" : ""}>galaxy</option>
               </select>
               <select id="pro-lc-mode" class="mono">
-                <option value="ab_k1_ttc">ab_k1_ttc</option>
-                <option value="liteca_k3_ttc">liteca_k3_ttc</option>
-                <option value="seacache">seacache</option>
-                <option value="baseline">baseline</option>
+                <option value="ab_k1_ttc" ${defLcMode === "ab_k1_ttc" ? "selected" : ""}>ab_k1_ttc</option>
+                <option value="liteca_k3_ttc" ${defLcMode === "liteca_k3_ttc" ? "selected" : ""}>liteca_k3_ttc</option>
+                <option value="seacache" ${defLcMode === "seacache" ? "selected" : ""}>seacache</option>
+                <option value="baseline" ${defLcMode === "baseline" ? "selected" : ""}>baseline</option>
               </select>
               <select id="pro-lc-attn" class="mono">
-                <option value="relu">SANA ReLU</option>
-                <option value="elu">ELU+1</option>
+                <option value="relu" ${defLcAttn === "relu" ? "selected" : ""}>SANA ReLU</option>
+                <option value="elu" ${defLcAttn === "elu" ? "selected" : ""}>ELU+1</option>
               </select>
             </div>
             <div class="row" style="gap:0.65rem;align-items:center;">
@@ -444,14 +612,17 @@
               <span class="tiny">Paint amber region to mark surgical Layer-2 regen area.</span>
             </div>
           </div>
-        </div>
-      </div>`;
+        </div>`;
+      box.appendChild(s5Card);
       body.appendChild(box);
 
       const liveRefresh = () => {
         const preview = $("s5-preview");
         if (preview) preview.innerHTML = P.renderProPanelSvg(ep, panel, loc, { showSafeZones: ep.layout?.showSafeZones, showMask: true });
       };
+      if (window.StudioStage3D?.mountStep5Enhancer) {
+        window.StudioStage3D.mountStep5Enhancer(enhMount, ep, panel, { saveActiveEp, getWorkerBase, notify, liveRefresh, esc });
+      }
       $("pro-bg-style")?.addEventListener("change", (e) => { panel.layers.background.backdropStyle = e.target.value; saveActiveEp(ep); liveRefresh(); });
       $("pro-lut")?.addEventListener("change", (e) => { panel.lut = e.target.value; saveActiveEp(ep); liveRefresh(); });
       $("pro-s5-expr")?.addEventListener("change", (e) => { panel.expression = e.target.value; saveActiveEp(ep); liveRefresh(); });
@@ -465,7 +636,7 @@
             scene: $("pro-lc-scene").value,
             mode: $("pro-lc-mode").value,
             attn: $("pro-lc-attn").value,
-            steps: 8,
+            steps: Number(sc5.litecaSteps || 8),
             seed: 42 + panel.panelIndex * 7
           });
           if (statEl) statEl.textContent = `${Math.round(performance.now() - t0)} ms`;
@@ -486,7 +657,7 @@
             const up = await fetch(`${wb}/v1/studio/assets`, { method: "POST", headers: { "content-type": "image/png" }, body: await blob.arrayBuffer() });
             if (up.ok) {
               const j = await up.json();
-              panel.layers.background.assetUrl = `${wb}${j.asset.url}`;
+              panel.layers.background.assetUrl = (wb.startsWith("https://") && wb !== location.origin) ? `${wb}${j.asset.url}` : j.asset.url;
               saveActiveEp(ep);
               liveRefresh();
               notify(`Uploaded liteca-alien PNG to R2 CAS & applied to P${panel.panelIndex}!`);
@@ -501,7 +672,7 @@
       });
 
       $("pro-prompt-btn")?.addEventListener("click", () => {
-        const pr = R.buildDiffusionPrompt(ep, panel, "flux");
+        const pr = R.buildDiffusionPrompt(ep, panel, sc5.promptPreset || "flux");
         showAiModal(`Step 5 — Diffusion Prompt (Panel ${panel.panelIndex})`, "Ready for liteca-alien / Flux / Qwen-Image", JSON.stringify(pr, null, 2));
       });
 
@@ -538,18 +709,100 @@
             <h3 style="margin:0;">Pro Step 6 — AI Translation &amp; Balloon Styling</h3>
             <p class="tiny" style="margin:0.15rem 0 0;">Now supports <strong>spiky Shout starbursts</strong>, <strong>Thought clouds</strong>, <strong>cut-corner Tech HUD</strong>, and <strong>stroked SFX</strong>! Drag sliders above or translate via LLM/WASM.</p>
           </div>
-          <button class="btn btn-sm btn-primary" id="pro-ai-trans" type="button">AI Translate Panel (${esc(loc)})</button>
+          <div class="row">
+            <a class="btn btn-sm mono" href="./admin.html#step-6">Step 6 Config</a>
+            <button class="btn btn-sm btn-primary" id="pro-ai-trans" type="button">AI Translate Panel (${esc(loc)})</button>
+          </div>
         </div>
       </div>`;
       body.appendChild(box);
       $("pro-ai-trans")?.addEventListener("click", async () => {
-        const lines = (ep.panels || []).map((p) => `P${p.panelIndex}: ${(p.bubbles?.[loc] || []).map((b) => `${b.speaker}: ${b.text}`).join(" | ")}`).join("\n");
+        const curEp = getActiveEp() || ep;
+        const curLoc = curEp.activeLocale || curEp.defaultLocale || loc;
+        const sc = R.getStepConfig(6);
+        const lines = (curEp.panels || []).map((p) => `P${p.panelIndex}: ${(p.bubbles?.[curLoc] || []).map((b) => `${b.speaker}: ${b.text}`).join(" | ")}`).join("\n");
+        const targetLocales = (sc.targetLocales || ["en-US", "ja-JP", "ko-KR"]).filter((l) => l !== curLoc);
         const res = await R.generateText(
-          "Translate comic dialogue lines accurately keeping character voice, concise punchy pacing, and SFX onomatopoeia.",
-          `Source (${loc}):\n${lines}\n\nProvide crisp translations into English (en-US), Japanese (ja-JP), and Korean (ko-KR).`,
-          { maxTokens: 420 }
+          sc.systemPrompt || "Translate comic dialogue lines accurately keeping character voice, concise punchy pacing, and SFX onomatopoeia.",
+          `Source (${curLoc}):\n${lines}\n\nProvide crisp translations into ${(sc.targetLocales || ["en-US", "ja-JP", "ko-KR"]).join(", ")}.`,
+          { step: 6, maxTokens: sc.maxTokens, temperature: sc.temperature }
         );
-        showAiModal("Step 6 — Multi-Locale Translation Copilot", res.source === "no-llm-connected" ? "No LLM connected — Copy Prompt or open Runtimes" : res.source, res.text || res.prompt);
+        showAiModal(
+          "Step 6 — Multi-Locale Translation Copilot",
+          res.source === "no-llm-connected" ? "No LLM connected — Copy Prompt or open Admin" : res.source,
+          res.text || res.prompt,
+          res.source === "no-llm-connected" ? null : (raw) => {
+            const epNow = getActiveEp() || curEp;
+            const parsed = extractJsonLoose(raw);
+            let appliedCount = 0;
+            const upsertBubble = (pIdx, targetLoc, speaker, text) => {
+              const p = epNow.panels?.[pIdx];
+              const cleanTxt = String(text || "").trim().slice(0, 260);
+              if (!p || !cleanTxt) return;
+              p.bubbles = p.bubbles || {};
+              p.bubbles[targetLoc] = Array.isArray(p.bubbles[targetLoc]) ? p.bubbles[targetLoc] : [];
+              const spk = String(speaker || p.bubbles[curLoc]?.[0]?.speaker || epNow.characters?.[0]?.name || "CHAR").toUpperCase().slice(0, 28);
+              const existing = p.bubbles[targetLoc].find((b) => b.speaker === spk) || p.bubbles[targetLoc][0];
+              if (existing) {
+                existing.text = cleanTxt;
+              } else {
+                p.bubbles[targetLoc].push({
+                  bubbleId: `p${p.panelIndex}-b${p.bubbles[targetLoc].length + 1}-${targetLoc}`,
+                  speaker: spk,
+                  style: p.bubbles[curLoc]?.[0]?.style || "ellipse",
+                  text: cleanTxt,
+                  sfx: "",
+                  x: 16, y: 14, width: 260,
+                  readingOrder: p.bubbles[targetLoc].length + 1
+                });
+              }
+              appliedCount += 1;
+            };
+
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+              for (const locKey of L.LOCALES) {
+                const section = parsed[locKey];
+                if (!section) continue;
+                if (Array.isArray(section)) {
+                  section.forEach((item, idx) => {
+                    if (typeof item === "string") upsertBubble(idx, locKey, "", item);
+                    else if (item && typeof item === "object") upsertBubble((Number(item.panelIndex) || (idx + 1)) - 1, locKey, item.speaker, item.text);
+                  });
+                } else if (typeof section === "object") {
+                  Object.entries(section).forEach(([k, v]) => {
+                    const pm = k.match(/(\d+)/);
+                    if (pm) upsertBubble(Number(pm[1]) - 1, locKey, "", typeof v === "string" ? v : v?.text);
+                  });
+                }
+              }
+            }
+            if (appliedCount === 0) {
+              let activeTarget = "";
+              String(raw || "").split(/\r?\n/).forEach((ln) => {
+                const t = ln.trim();
+                if (!t) return;
+                const locHdr = t.match(/\b(vi-VN|en-US|ja-JP|ko-KR)\b/i);
+                if (locHdr && !/P\d+\s*:/i.test(t)) {
+                  activeTarget = L.LOCALES.find((l) => l.toLowerCase() === locHdr[1].toLowerCase()) || activeTarget;
+                  return;
+                }
+                const pm = t.match(/^[-*\s]*P(\d+)\s*[:\-]\s*(.+)$/i);
+                if (pm && activeTarget) {
+                  const rest = pm[2].split("|")[0].trim();
+                  const sm = rest.match(/^([^:]{1,24}):\s*(.+)$/);
+                  upsertBubble(Number(pm[1]) - 1, activeTarget, sm ? sm[1] : "", sm ? sm[2] : rest);
+                }
+              });
+            }
+            if (appliedCount === 0) {
+              const fbLoc = targetLocales[0] || "en-US";
+              const firstLine = String(raw || "").split(/\r?\n/).map((l) => l.trim()).find(Boolean) || "";
+              upsertBubble(0, fbLoc, "", firstLine);
+            }
+            saveActiveEp(epNow, { rerender: true });
+            notify(`Applied ${appliedCount} AI translation(s) to Episode bubbles!`);
+          }
+        );
       });
     } else if (step === 7) {
       box.innerHTML = `<div class="card">
@@ -558,6 +811,7 @@
             <h3 style="margin:0;">Pro Step 7 — High-DPI PNG <code>.CBZ</code>, Print <code>.PDF</code> &amp; <code>9:16</code> Animated Motion Teaser</h3>
             <p class="tiny" style="margin:0.15rem 0 0;">Real reader-ready rasterized PNG comic archives, binary <code>%PDF-1.4</code> print pages, Web Audio SFX teaser playback, <code>.SRT</code>, and <code>.WEBM</code> video recording (<code>book-to-music-pipeline</code> style).</p>
           </div>
+          <a class="btn btn-sm mono" href="./admin.html#step-7">Step 7 Config</a>
         </div>
         <div class="row" style="margin-bottom:0.85rem;">
           <button class="btn btn-sm btn-primary" id="pro-exp-png-cbz" type="button">High-DPI PNG .CBZ (zip_checked)</button>
@@ -708,6 +962,115 @@
           notify(`WebM recording error: ${err.message}`, true);
         }
       });
+
+      // Multi-Level Scorecard (3 Levels × 16 Axes) + Compact Continuous Auto-Refinement Loop
+      if (SK) {
+        const scCard = document.createElement("div");
+        scCard.className = "card";
+        scCard.style.marginTop = "1rem";
+        scCard.innerHTML = `<div class="row-between" style="margin-bottom:0.65rem;">
+          <div>
+            <h3 style="margin:0;">Multi-Level Scorecard (3 Levels &times; 16 Axes) &amp; Continuous Loop</h3>
+            <p class="tiny" style="margin:0.15rem 0 0;">Live quality audit &amp; monotone-ratchet OODA refinement directly inside Step 7.</p>
+          </div>
+          <div class="row" style="gap:0.35rem;">
+            <span class="pill mono" id="pro-lp-status" role="status" aria-live="polite">IDLE</span>
+            <a class="btn btn-sm mono" href="./admin.html#scoring">Open Full Scoring Console &rarr;</a>
+          </div>
+        </div>
+        <div class="row" style="gap:0.4rem;margin-bottom:0.75rem;">
+          <button class="btn btn-sm" id="pro-sc-eval" type="button">Evaluate Scorecard</button>
+          <button class="btn btn-sm btn-primary" id="pro-lp-step" type="button">Step Once</button>
+          <button class="btn btn-sm btn-primary" id="pro-lp-start" type="button">Start Loop</button>
+          <button class="btn btn-sm" id="pro-lp-pause" type="button">Pause / Resume</button>
+          <button class="btn btn-sm btn-danger" id="pro-lp-stop" type="button">Stop</button>
+        </div>
+        <div id="pro-sc-host" style="margin-bottom:0.75rem;"></div>
+        <pre class="code-box" id="pro-lp-log" role="status" aria-live="polite" style="max-height:140px;overflow-y:auto;">Click Evaluate Scorecard, Step Once, or Start Loop to inspect live delta updates.</pre>`;
+        box.appendChild(scCard);
+
+        const renderStep7Loop = (snap) => {
+          const stEl = $("pro-lp-status");
+          if (stEl) {
+            stEl.textContent = `${(snap.status || "idle").toUpperCase()} · #${snap.iteration || 0}`;
+            stEl.className = "pill mono " + (
+              snap.status === "running" || snap.status === "monitoring" ? "pill-accent"
+                : snap.status === "completed" ? "pill-ok"
+                  : snap.status === "paused" ? "pill-warn"
+                    : ""
+            );
+          }
+          if (snap.lastScorecard && $("pro-sc-host")) {
+            $("pro-sc-host").innerHTML = SK.renderScorecardHtml(snap.lastScorecard);
+          }
+          const logEl = $("pro-lp-log");
+          if (logEl) {
+            const hist = snap.history || [];
+            logEl.textContent = hist.length
+              ? hist.slice(0, 12).map((h) => `[#${h.iter} ${h.time}] ${h.targetAxis}: ${h.beforeBps} -> ${h.afterBps} (${h.deltaBps >= 0 ? "+" : ""}${h.deltaBps} bps) ${h.accepted ? "ACCEPTED" : "REJECTED"} (${h.reason})`).join("\n")
+              : "No iterations logged yet.";
+          }
+        };
+
+        const runEval = async () => {
+          try {
+            const sc = await SK.fetchScorecard(ep.episodeId, ep);
+            if ($("pro-sc-host")) $("pro-sc-host").innerHTML = SK.renderScorecardHtml(sc);
+            if (LOOP && $("pro-lp-log") && !LOOP.getState().history.length) {
+              $("pro-lp-log").textContent = `Evaluated ${ep.episodeId}: ${sc.compositeBps} bps (${sc.grade}) — next weakest: ${sc.weakestAxes?.[0]?.id || "none"}`;
+            }
+          } catch (err) {
+            if ($("pro-sc-host")) $("pro-sc-host").innerHTML = `<div class="tiny" style="color:var(--red);">${esc(err.message)}</div>`;
+          }
+        };
+        void runEval();
+
+        $("pro-sc-eval")?.addEventListener("click", () => void runEval());
+        $("pro-lp-step")?.addEventListener("click", async () => {
+          if (!LOOP) return;
+          const lpCfg = R.loadAdminConfig().loop || {};
+          try {
+            const res = await LOOP.stepOnce({ episodeId: ep.episodeId, strictRatchet: lpCfg.strictRatchet !== false });
+            renderStep7Loop(LOOP.getState());
+            notify(`Refinement ${res.accepted ? "accepted" : "rejected"}: ${res.deltaBps >= 0 ? "+" : ""}${res.deltaBps} bps`, !res.accepted);
+          } catch (err) {
+            notify(`Step once failed: ${err.message}`, true);
+          }
+        });
+        $("pro-lp-start")?.addEventListener("click", () => {
+          if (!LOOP) return;
+          const lpCfg = R.loadAdminConfig().loop || {};
+          LOOP.start({
+            episodeId: ep.episodeId,
+            targetScoreBps: lpCfg.targetScoreBps ?? 9400,
+            maxIterations: lpCfg.maxIterations ?? 10,
+            continuous: Boolean(lpCfg.continuous),
+            intervalMs: lpCfg.intervalMs ?? 1500,
+            strictRatchet: lpCfg.strictRatchet !== false,
+            onUpdate: renderStep7Loop,
+            onComplete: (snap) => {
+              renderStep7Loop(snap);
+              notify(`Refinement loop complete (${snap.lastScorecard?.compositeBps ?? "—"} bps).`);
+            }
+          });
+        });
+        $("pro-lp-pause")?.addEventListener("click", () => {
+          if (!LOOP) return;
+          const st = LOOP.getState().status;
+          renderStep7Loop(st === "paused" ? LOOP.resume() : LOOP.pause());
+        });
+        $("pro-lp-stop")?.addEventListener("click", () => {
+          if (!LOOP) return;
+          renderStep7Loop(LOOP.stop());
+        });
+      }
+    }
+
+    // Prepend small assigned skills badge chip across Steps 1–7
+    if (box.firstChild) {
+      const chipWrap = document.createElement("div");
+      chipWrap.innerHTML = skillChipBar;
+      box.insertBefore(chipWrap, box.firstChild);
     }
   }
 
