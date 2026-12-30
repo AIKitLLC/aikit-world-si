@@ -1802,6 +1802,16 @@
       const txt = $(b.dataset.copyTarget)?.textContent || "";
       try { await navigator.clipboard.writeText(txt); showToast("Copied to clipboard."); } catch { showToast("Copy failed.", true); }
     }));
+    window.AIKitStudioImportEpisode = (ep) => {
+      if (!ep?.episodeId) return;
+      state.episodes.set(ep.episodeId, ep);
+      state.activeEpisodeId = ep.episodeId;
+      state.activeStep = 1;
+      persistLocalStorageTier();
+      updateSyncPill();
+      showToast(`Imported "${ep.title}" into 7-Step Wizard.`);
+      switchView("wizard");
+    };
     window.addEventListener("aikit:episode-updated", (ev) => {
       const updated = ev?.detail?.episode;
       if (!updated?.episodeId) return;

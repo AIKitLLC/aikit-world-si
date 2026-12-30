@@ -925,3 +925,50 @@ table.data-table th { background: var(--bg-subtle); color: var(--text-muted); fo
   .s3d-enh-controls { grid-template-columns: 1fr; }
   .s3d-actor-row { grid-template-columns: 1fr; gap: 0.15rem; }
 }
+
+/* Featured Live RULB1 Showcase Card */
+.rulb-showcase-grid {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: 1rem;
+  align-items: center;
+}
+.rulb-showcase-cover {
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  aspect-ratio: 3 / 4;
+  background: var(--bg-subtle);
+}
+.rulb-showcase-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.rulb-showcase-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 0.45rem;
+}
+.rulb-metric {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.4rem 0.55rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
+}
+.rulb-metric strong {
+  font-size: 0.92rem;
+  color: var(--text);
+}
+@media (max-width: 720px) {
+  .rulb-showcase-grid {
+    grid-template-columns: 1fr;
+  }
+  .rulb-showcase-cover {
+    max-width: 220px;
+  }
+}

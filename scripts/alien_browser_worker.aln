@@ -1,0 +1,104 @@
+;;; scripts/alien_browser_worker.aln -- Pure-Alien AlienBrowser CLI Worker
+;;; Uses real AlienBrowser stdlib modules from ~/.alien/lib/browser/:
+;;;   - browser.sec_url     (URL policy audit, scheme/origin validation)
+;;;   - browser.net_cache   (Strict 1P CookieJar, CRLF smuggling & Secure/HttpOnly checks)
+;;;   - browser.legacy_html (Forgiving HTML5 parser & zero-cap Safe Reader)
+;;;   - browser.browser     (AML parse, security audit, Q4 layout & PNG paint)
+
+(import result :as res)
+(import browser.sec_url :as u)
+(import browser.net_cache :as nc)
+(import browser.legacy_html :as lh)
+(import browser.limits :as lim)
+(import browser.browser :as br)
+
+(def- nth-str ((xs (list str)) (idx i64) (fallback str)) -> str
+  (cond
+    ((null xs) fallback)
+    ((fx= idx 0) (car xs))
+    (t (nth-str (cdr xs) (fx- idx 1) fallback))))
+
+(def- parse-i64-loop ((s str) (i i64) (n i64) (acc i64)) -> i64
+  (if (fx>= i n)
+    acc
+    (let ((b (byte s i)))
+      (if (and (fx>= b 48) (fx<= b 57))
+        (parse-i64-loop s (fx+ i 1) n (fx+ (fx* acc 10) (fx- b 48)))
+        acc))))
+
+(def- parse-i64 ((s str) (fallback i64)) -> i64
+  (if (fx<= (len s) 0) fallback (parse-i64-loop s 0 (len s) 0)))
+
+(def- cmd-info () -> i64 (!io)
+  (print "{\"engine\":\"AlienBrowser\",\"pure_alien\":true,\"modules\":[\"browser.sec_url\",\"browser.net_cache\",\"browser.legacy_html\",\"browser.browser\"],\"capabilities\":[\"origin-1p-cookie-jar\",\"sec-url-audit\",\"html5-safe-reader\",\"aml-png-render\"]}")
+  0)
+
+(def- cmd-audit-url ((url str)) -> i64 (!io)
+  (match (u/sec-url-parse url (u/url-default-policy))
+    ((res/Err e)
+     (print (cat "ERR " e))
+     1)
+    ((res/Ok su)
+     (print (cat "OK " (u/origin-to-str (u/safeurl-origin su))))
+     0)))
+
+(def- cmd-jar-validate ((origin-url str) (set-cookie str)) -> i64 (!io)
+  (match (u/sec-url-parse origin-url (u/url-default-policy))
+    ((res/Err e)
+     (print (cat "ERR " e))
+     1)
+    ((res/Ok su)
+     (let ((orig (u/safeurl-origin su))
+           (jar0 (nc/cookie-jar-new)))
+       (match (nc/cookie-jar-set-header jar0 orig su set-cookie)
+         ((res/Err e)
+          (print (cat "ERR " e))
+          1)
+         ((res/Ok jar1)
+          (let ((hdr (nc/cookie-jar-build-header jar1 orig su))
+                (cnt (nc/cookiejar-count jar1)))
+            (if (fx> cnt 0)
+              (progn
+                (print (cat "OK count=" (str cnt) " hdr_len=" (str (len hdr))))
+                0)
+              (progn
+                (print "ERR cookie rejected or empty after policy check")
+                1)))))))))
+
+(def- cmd-safe-reader ((in-path str)) -> i64 (!io !fs-ro)
+  (let* ((html (read-file in-path))
+         (ldoc (lh/legacy-parse-html-forgiving html (lim/browser-default-limits)))
+         (title (lh/legacydoc-title ldoc)))
+    (print (cat "OK title_len=" (str (len title)) " scripts=" (str (len (lh/legacydoc-scripts ldoc))) " blocked=" (str (len (lh/legacydoc-blocked-sinks ldoc)))))
+    0))
+
+(def- cmd-render-aml ((in-path str) (origin-url str) (w-px i64) (h-px i64) (out-path str)) -> i64 (!io !fs-ro !fs-rw)
+  (let ((src (read-file in-path))
+        (w (if (fx< w-px 64) 64 (if (fx> w-px 1600) 1600 w-px)))
+        (h (if (fx< h-px 64) 64 (if (fx> h-px 1200) 1200 h-px))))
+    (match (br/browser-render-aml-to-png src origin-url w h)
+      ((res/Err e)
+       (print (cat "ERR " e))
+       1)
+      ((res/Ok png)
+       (let ((_w (write-file out-path png)))
+         (print (cat "OK bytes=" (str (len png))))
+         0)))))
+
+(def main () -> i64 (!io !fs-ro !fs-rw)
+  (let* ((raw (sys-argv))
+         (args (if (null raw) nil (cdr raw)))
+         (cmd (nth-str args 0 "info")))
+    (cond
+      ((equal cmd "info") (cmd-info))
+      ((equal cmd "audit-url") (cmd-audit-url (nth-str args 1 "")))
+      ((equal cmd "jar-validate") (cmd-jar-validate (nth-str args 1 "") (nth-str args 2 "")))
+      ((equal cmd "safe-reader") (cmd-safe-reader (nth-str args 1 "")))
+      ((equal cmd "render-aml")
+       (cmd-render-aml (nth-str args 1 "") (nth-str args 2 "https://aikit.local/")
+                       (parse-i64 (nth-str args 3 "600") 600)
+                       (parse-i64 (nth-str args 4 "400") 400)
+                       (nth-str args 5 "")))
+      (t
+       (print (cat "ERR unknown command: " cmd))
+       2))))

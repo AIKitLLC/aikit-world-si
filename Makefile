@@ -16,11 +16,11 @@ ALIEN_STDLIB ?= $(shell if [ -n "$(ALIEN)" ]; then \
   elif [ -d "$$HOME/.cache/alien-src/lib" ]; then echo "$$HOME/.cache/alien-src/lib"; \
   else echo ""; fi; fi)
 
-.PHONY: all check test-fast build-wasm check-arch check-contracts check-docs check-i18n check-models sync-site pit-scan test-pit bench-perf bench-comp
+.PHONY: all check test-fast build-wasm check-arch check-contracts check-docs check-i18n check-models check-browser sync-site pit-scan test-pit bench-perf bench-comp
 
 all: check
 
-check: test-fast check-arch check-contracts check-docs check-i18n check-models
+check: test-fast check-arch check-contracts check-docs check-i18n check-models check-browser
 
 build-wasm:
 	@if [ -n "$(ALIEN)" ] && [ -n "$(ALIEN_STDLIB)" ]; then \
@@ -84,6 +84,9 @@ check-i18n:
 
 check-models:
 	node tests/uncensored_models_policy_test.mjs
+
+check-browser:
+	node tests/alien_browser_session_test.mjs
 
 check-docs: sync-site check-i18n
 	test -s site/llms.txt

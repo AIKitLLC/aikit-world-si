@@ -16,6 +16,7 @@ const ALLOWED_PROVIDERS = new Set([
   "liteca-alien-wasm",
   "bob-alien-live",
   "aikit-world-si-wasm",
+  "alien-browser-session",
   "byo-openai"
 ]);
 const ALLOWED_ROLES = new Set([
@@ -23,12 +24,14 @@ const ALLOWED_ROLES = new Set([
   "infill-llm",
   "image-diffusion",
   "3d-blocking",
-  "qc-kernel"
+  "qc-kernel",
+  "browser-session"
 ]);
 const ALLOWED_TIERS = new Set(["small", "medium", "large", "frontier"]);
 const ALLOWED_ENHANCER_BACKENDS = new Set(["liteca-wasm", "liteca-http", "comfyui-flux", "byo-diffusion"]);
 const SECRET_KEYS = new Set([
-  "apikey", "api_key", "byokey", "byo_key", "secret", "token", "password", "authorization"
+  "apikey", "api_key", "byokey", "byo_key", "secret", "token", "password",
+  "authorization", "cookie", "cookies", "cookieheader", "storagestate", "sessiontoken"
 ]);
 
 function cleanStr(raw, maxLen, fallback = "") {
@@ -143,7 +146,7 @@ const LEGACY_TEXT_MODEL_IDS = new Set([
 
 export function createDefaultAdminConfig() {
   return {
-    version: 6,
+    version: 7,
     updatedAt: new Date().toISOString(),
     hardwareProfile: { ...DEFAULT_HARDWARE_PROFILE },
     uncensoredPolicy: { ...DEFAULT_UNCENSORED_POLICY },
@@ -160,6 +163,7 @@ export function createDefaultAdminConfig() {
       litecaWasmUrl: "./runtimes/liteca/liteca-alien.wasm",
       bobLiveUrl: "http://127.0.0.1:8420",
       bobBridgeUrl: "http://127.0.0.1:8421",
+      alienBrowserUrl: "http://127.0.0.1:8422",
       diffusionServerUrl: "",
       alienDllmSwarmUrl: "http://127.0.0.1:8789"
     },
@@ -190,6 +194,11 @@ export function createDefaultAdminConfig() {
       m("liteca-alien-wasm", "LiteCa-DiT v4.0 WASM (325 KB DiT/MMDiT)", "liteca-alien-wasm", "image-diffusion", "./runtimes/liteca/liteca-alien.wasm", "liteca-v4-dit", 0.5, 0, true, "325 KB", "WASM", 0, "small", ["diffusion"]),
       m("bob-alien-live", "bob-alien v1.3 3D Showcase & Blocking", "bob-alien-live", "3d-blocking", "http://127.0.0.1:8420", "bob-v1.3-brep", 0, 0, true, "Local", "B-Rep", 0, "small", ["3d"]),
       m("aikit-world-si-wasm", "aikit-world-si WASM (AlienDB ADBW v3 & QC)", "aikit-world-si-wasm", "qc-kernel", "./aikit-world-si.wasm", "aliendb-adbw-v3", 0, 0, true, "WASM", "ADBW", 0, "small", ["qc"]),
+      m("alien-browser-local", "AlienBrowser Pure-Alien Bridge (:8422)", "alien-browser-session", "browser-session", "http://127.0.0.1:8422", "alien-browser-v1", 0.5, 1024, true, "Local", "1P-Jar", 0, "small", ["browser", "session", "reader", "aml"]),
+      m("sub-chatgpt-plus", "ChatGPT Plus / Pro (Chrome Session)", "alien-browser-session", "browser-session", "http://127.0.0.1:8422", "chatgpt-web", 0.6, 1536, false, "Sub", "Chrome", 128000, "frontier", ["chat", "story", "subscription"]),
+      m("sub-claude-pro", "Claude Pro / Max (Chrome Session)", "alien-browser-session", "browser-session", "http://127.0.0.1:8422", "claude-web", 0.6, 1536, false, "Sub", "Chrome", 200000, "frontier", ["chat", "story", "subscription"]),
+      m("sub-gemini-adv", "Gemini Advanced (Chrome Session)", "alien-browser-session", "browser-session", "http://127.0.0.1:8422", "gemini-web", 0.6, 1536, false, "Sub", "Chrome", 1000000, "frontier", ["chat", "story", "subscription"]),
+      m("sub-midjourney-web", "Midjourney Web (Chrome Session)", "alien-browser-session", "browser-session", "http://127.0.0.1:8422", "midjourney-web", 0.5, 0, false, "Sub", "Chrome", 0, "frontier", ["diffusion", "subscription"]),
       m("huihui-qwen3-4b-2507-abliterated", "Huihui-Qwen3-4B-Instruct-2507-abliterated (Uncensored Fast)", "alien-candle-http", "text-llm", "http://127.0.0.1:8081", "huihui-ai/Huihui-Qwen3-4B-Instruct-2507-abliterated", 0.6, 1024, false, "2.5 GB", "Q4_0", 40960, "medium", ["chat", "json-schema", "story", "translation", "uncensored"]),
       m("huihui-qwen3-8b-abliterated-v2", "Huihui-Qwen3-8B-abliterated-v2 (Uncensored Metal 4 Q4_0)", "alien-candle-http", "text-llm", "http://127.0.0.1:8081", "Huihui-Qwen3-8B-abliterated-v2", 0.6, 1024, true, "4.9 GB", "Q4_0", 40960, "large", ["chat", "json-schema", "story", "translation", "qc", "uncensored"]),
       m("huihui-qwen3-14b-abliterated-v2", "Huihui-Qwen3-14B-abliterated-v2 (Uncensored Metal 4 Q4_0)", "alien-candle-http", "text-llm", "http://127.0.0.1:8081", "huihui-ai/Huihui-Qwen3-14B-abliterated-v2", 0.55, 2048, false, "8.6 GB", "Q4_0", 40960, "large", ["chat", "json-schema", "story", "translation", "qc", "uncensored"]),
@@ -330,6 +339,7 @@ export function normalizeAdminConfig(raw) {
     litecaWasmUrl: cleanUrl(rawStack.litecaWasmUrl, "stack.litecaWasmUrl", def.stack.litecaWasmUrl),
     bobLiveUrl: cleanUrl(rawStack.bobLiveUrl, "stack.bobLiveUrl", def.stack.bobLiveUrl),
     bobBridgeUrl: cleanUrl(rawStack.bobBridgeUrl, "stack.bobBridgeUrl", def.stack.bobBridgeUrl),
+    alienBrowserUrl: cleanUrl(rawStack.alienBrowserUrl, "stack.alienBrowserUrl", def.stack.alienBrowserUrl),
     diffusionServerUrl: cleanUrl(rawStack.diffusionServerUrl, "stack.diffusionServerUrl", def.stack.diffusionServerUrl),
     alienDllmSwarmUrl: cleanUrl(rawStack.alienDllmSwarmUrl, "stack.alienDllmSwarmUrl", def.stack.alienDllmSwarmUrl)
   };
@@ -362,6 +372,7 @@ export function normalizeAdminConfig(raw) {
   let models = def.models;
   const rawVersion = clean.version !== undefined ? Number(clean.version) : 0;
   const isLegacyV5 = rawVersion < 6;
+  const isLegacyV6 = rawVersion < 7;
   const isLegacyV1 = rawVersion < 2;
   const defModelById = new Map(def.models.map((entry) => [entry.id, entry]));
   if (isLegacyV5) {
@@ -411,6 +422,15 @@ export function normalizeAdminConfig(raw) {
         capabilities
       };
     });
+    if (isLegacyV6) {
+      for (const bm of def.models) {
+        if (models.length >= 32 || seen.has(bm.id)) continue;
+        if (bm.provider === "alien-browser-session") {
+          seen.add(bm.id);
+          models.push({ ...bm, capabilities: [...bm.capabilities] });
+        }
+      }
+    }
   }
 
   const rawHw = !isLegacyV5 && clean.hardwareProfile && typeof clean.hardwareProfile === "object" && !Array.isArray(clean.hardwareProfile)
@@ -442,7 +462,10 @@ export function normalizeAdminConfig(raw) {
       skillIds: cleanSlugList(src.skillIds, 8, 64, base.skillIds),
       temperature: clampNum(src.temperature, 0, 2, base.temperature),
       maxTokens: clampInt(src.maxTokens, 0, 8192, base.maxTokens),
-      systemPrompt: cleanStr(src.systemPrompt, 1200, base.systemPrompt)
+      systemPrompt: cleanStr(src.systemPrompt, 1200, base.systemPrompt),
+      browserSessionId: cleanStr(src.browserSessionId, 64, ""),
+      contentTypeId: cleanSlug(src.contentTypeId || "", 64),
+      channelId: cleanSlug(src.channelId || "", 64)
     };
     if (k === "1") {
       merged.defaultLocale = cleanStr(src.defaultLocale, 16, base.defaultLocale);
@@ -493,7 +516,7 @@ export function normalizeAdminConfig(raw) {
   }
 
   return {
-    version: 6,
+    version: 7,
     updatedAt: new Date().toISOString(),
     hardwareProfile,
     uncensoredPolicy: { ...DEFAULT_UNCENSORED_POLICY },

@@ -18,7 +18,8 @@
   const DEFAULT_CANDLE_WASM_URL = "./runtimes/candle/alien_candle.wasm";
   const DEFAULT_CANDLE_SAMPLE_GGUF = "./runtimes/candle/samples/mini_llama_q8.gguf";
   const SMOLLM2_GGUF_HF = "https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/resolve/main/SmolLM2-135M-Instruct-Q4_0.gguf";
-  const SECRET_KEY_RE = /(api[_-]?key|byo[_-]?key|authorization|bearer|secret|password|access[_-]?token)/i;
+  const SECRET_KEY_RE = /(api[_-]?key|byo[_-]?key|authorization|bearer|secret|password|access[_-]?token|cookie|storage[_-]?state|session[_-]?token)/i;
+  const CATALOG_KEY = "aikit_comic_studio_content_catalog_v1";
 
   const HARDWARE_PROFILE = Object.freeze({
     chip: "Apple M5 Pro",
@@ -384,7 +385,7 @@
 
   function createDefaultAdminConfig() {
     return {
-      version: 6,
+      version: 7,
       updatedAt: new Date().toISOString(),
       hardwareProfile: { ...HARDWARE_PROFILE },
       uncensoredPolicy: { ...DEFAULT_UNCENSORED_POLICY },
@@ -401,6 +402,7 @@
         litecaWasmUrl: "./runtimes/liteca/liteca-alien.wasm",
         bobLiveUrl: "http://127.0.0.1:8420",
         bobBridgeUrl: "http://127.0.0.1:8421",
+        alienBrowserUrl: "http://127.0.0.1:8422",
         diffusionServerUrl: "",
         alienDllmSwarmUrl: "http://127.0.0.1:8789"
       },
@@ -532,6 +534,54 @@
           tier: "small",
           capabilities: ["qc", "ooda", "wasm-local"],
           enabled: true
+        },
+        {
+          id: "alien-browser-local",
+          label: "AlienBrowser Pure-Alien Bridge (:8422)",
+          provider: "alien-browser-session",
+          role: "browser-session",
+          endpoint: "http://127.0.0.1:8422",
+          modelId: "alien-browser-v1",
+          temperature: 0.5,
+          maxTokens: 1024,
+          sizeLabel: "Local",
+          quant: "1P-Jar",
+          contextWindow: 0,
+          tier: "small",
+          capabilities: ["browser", "session", "reader", "aml"],
+          enabled: true
+        },
+        {
+          id: "sub-chatgpt-plus",
+          label: "ChatGPT Plus / Pro (Chrome Session)",
+          provider: "alien-browser-session",
+          role: "browser-session",
+          endpoint: "http://127.0.0.1:8422",
+          modelId: "chatgpt-web",
+          temperature: 0.6,
+          maxTokens: 1536,
+          sizeLabel: "Sub",
+          quant: "Chrome",
+          contextWindow: 128000,
+          tier: "frontier",
+          capabilities: ["chat", "story", "subscription"],
+          enabled: false
+        },
+        {
+          id: "sub-claude-pro",
+          label: "Claude Pro / Max (Chrome Session)",
+          provider: "alien-browser-session",
+          role: "browser-session",
+          endpoint: "http://127.0.0.1:8422",
+          modelId: "claude-web",
+          temperature: 0.6,
+          maxTokens: 1536,
+          sizeLabel: "Sub",
+          quant: "Chrome",
+          contextWindow: 200000,
+          tier: "frontier",
+          capabilities: ["chat", "story", "subscription"],
+          enabled: false
         }
       ],
       steps: {
@@ -664,8 +714,13 @@
     const loop = normalizeLoopConfig(raw.loop);
     const enhancer = normalizeEnhancerConfig(raw.enhancer);
     const hardwareProfile = isLegacyV5 ? { ...HARDWARE_PROFILE } : normalizeHardwareProfile(raw.hardwareProfile);
+    if (Number(raw.version || 0) < 7) {
+      for (const bm of def.models) {
+        if (bm.provider === "alien-browser-session" && !models.some((m) => m.id === bm.id)) models.push(bm);
+      }
+    }
     return {
-      version: 6,
+      version: 7,
       updatedAt: raw.updatedAt || def.updatedAt,
       hardwareProfile,
       uncensoredPolicy: { ...DEFAULT_UNCENSORED_POLICY },
@@ -955,6 +1010,47 @@
       const out = await callOpenAiEndpoint(base, model.modelId || "local", "", systemPrompt, userPrompt, { ...opts, temperature: temp, maxTokens: maxTok });
       return { source: `dllm-alien HTTP (${model.modelId})`, text: out.text };
     }
+    if (model.provider === "alien-browser-session") {
+      const base = String(ac.stack?.alienBrowserUrl || "http://127.0.0.1:8422").replace(/\/+$/, "");
+      const sc = opts.step ? getStepConfig(opts.step) : {};
+      const sessionId = opts.browserSessionId || sc.browserSessionId || "";
+      const mode = opts.scriptMode || sc.scriptMode || "review";
+      const presetId = model.modelId && model.modelId !== "alien-browser-v1" ? model.modelId : "chatgpt-web";
+      const resp = await fetch(`${base}/v1/browser/script-run`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          servicePreset: presetId,
+          sessionId,
+          contentTypeId: opts.contentTypeId || sc.contentTypeId || "",
+          stepTitle: opts.step ? `Step ${opts.step}: ${sc.name || ""}` : (model.label || presetId),
+          systemPrompt,
+          userPrompt,
+          mode
+        })
+      });
+      const json = await resp.json();
+      if (!resp.ok) throw new Error(json.error || `AlienBrowser HTTP ${resp.status}`);
+      const run = json.run || json;
+      const runId = run.runId || json.runId;
+      if (!runId) return { source: `AlienBrowser Scripting (${model.label || presetId})`, text: run.outputText || "" };
+      // Poll until the user finishes/accepts or cancels inside the visible macOS Browser Scripting Window
+      const deadline = Date.now() + 180000;
+      while (Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 1200));
+        const pr = await fetch(`${base}/v1/browser/script-runs/${encodeURIComponent(runId)}`);
+        if (!pr.ok) continue;
+        const pjson = await pr.json();
+        const cur = pjson.run || pjson;
+        if (cur.status === "completed") {
+          return { source: `AlienBrowser Scripting Window (${model.label || presetId})`, text: cur.outputText || "" };
+        }
+        if (cur.status === "cancelled" || cur.status === "error") {
+          throw new Error(cur.statusMessage || `Scripting run ${cur.status}; falling back to next provider`);
+        }
+      }
+      throw new Error("Browser Scripting Window timed out waiting for completion");
+    }
     if (model.provider === "alien-candle-wasm") {
       if (!state.candle.engine) {
         await loadAlienCandle(model.endpoint || DEFAULT_CANDLE_SAMPLE_GGUF);
@@ -1053,6 +1149,13 @@
       await fetch(model.endpoint || loadAdminConfig().stack.bobLiveUrl, { mode: "no-cors" });
       return { ok: true, ms: Math.round(performance.now() - t0), detail: `Reachable at ${model.endpoint}` };
     }
+    if (model.provider === "alien-browser-session") {
+      const base = String(loadAdminConfig().stack?.alienBrowserUrl || "http://127.0.0.1:8422").replace(/\/+$/, "");
+      const r = await fetch(`${base}/health`);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const j = await r.json();
+      return { ok: true, ms: Math.round(performance.now() - t0), detail: `AlienBrowser ready (bin=${Boolean(j.alienBrowserBinReady)}, sessions=${j.sessionsCount ?? 0})` };
+    }
     if (model.provider === "alien-candle-wasm") {
       await loadAlienCandle(model.endpoint || DEFAULT_CANDLE_SAMPLE_GGUF);
       return { ok: true, ms: Math.round(performance.now() - t0), detail: state.candle.info };
@@ -1103,6 +1206,113 @@
     };
   }
 
+  function getBrowserBridgeBase() {
+    return String(loadAdminConfig().stack?.alienBrowserUrl || "http://127.0.0.1:8422").replace(/\/+$/, "");
+  }
+
+  async function listBrowserSessions() {
+    const r = await fetch(`${getBrowserBridgeBase()}/v1/browser/sessions`);
+    if (!r.ok) throw new Error(`AlienBrowser HTTP ${r.status}`);
+    return r.json();
+  }
+
+  async function getBrowserPresets() {
+    const r = await fetch(`${getBrowserBridgeBase()}/v1/browser/presets`);
+    if (!r.ok) throw new Error(`AlienBrowser HTTP ${r.status}`);
+    return r.json();
+  }
+
+  async function importBrowserSession(payload) {
+    const r = await fetch(`${getBrowserBridgeBase()}/v1/browser/sessions/import`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+    return j;
+  }
+
+  async function importBrowserSessionFromCdp(payload) {
+    const r = await fetch(`${getBrowserBridgeBase()}/v1/browser/sessions/import-cdp`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+    return j;
+  }
+
+  async function probeBrowserSession(sessionId) {
+    const r = await fetch(`${getBrowserBridgeBase()}/v1/browser/sessions/${encodeURIComponent(sessionId)}/probe`, { method: "POST" });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+    return j;
+  }
+
+  async function deleteBrowserSession(sessionId) {
+    const r = await fetch(`${getBrowserBridgeBase()}/v1/browser/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+    return j;
+  }
+
+  async function renderAlienBrowserAml(aml, width = 600, height = 400, origin = "https://aikit.local/") {
+    const r = await fetch(`${getBrowserBridgeBase()}/v1/browser/render-aml`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ aml, width, height, origin, asBase64: true })
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+    return j;
+  }
+
+  function loadContentCatalog() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(CATALOG_KEY) || "null");
+      if (raw && typeof raw === "object" && Array.isArray(raw.contentTypes)) return raw;
+    } catch { /* ignore */ }
+    return null;
+  }
+
+  async function syncContentCatalogFromWorker() {
+    const wb = detectWorkerBase();
+    if (!wb) return { ok: false, catalog: loadContentCatalog() };
+    const r = await fetch(`${wb}/v1/studio/admin/catalog`);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const j = await r.json();
+    try { localStorage.setItem(CATALOG_KEY, JSON.stringify(j.catalog)); } catch { /* ignore */ }
+    return { ok: true, source: j.source, catalog: j.catalog };
+  }
+
+  async function saveContentCatalog(catalog) {
+    const clean = stripSecretsDeep(catalog);
+    try { localStorage.setItem(CATALOG_KEY, JSON.stringify(clean)); } catch { /* ignore */ }
+    const wb = detectWorkerBase();
+    if (!wb) return { ok: true, source: "localStorage", catalog: clean };
+    const r = await fetch(`${wb}/v1/studio/admin/catalog`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(clean)
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+    try { localStorage.setItem(CATALOG_KEY, JSON.stringify(j.catalog)); } catch { /* ignore */ }
+    return { ok: true, source: j.source || "r2", catalog: j.catalog };
+  }
+
+  async function resetContentCatalog() {
+    const wb = detectWorkerBase();
+    if (!wb) throw new Error("Worker URL unavailable");
+    const r = await fetch(`${wb}/v1/studio/admin/catalog/reset`, { method: "POST" });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+    try { localStorage.setItem(CATALOG_KEY, JSON.stringify(j.catalog)); } catch { /* ignore */ }
+    return { ok: true, source: j.source, catalog: j.catalog };
+  }
+
   // Silently hydrate local cache from Cloudflare R2 Admin Config on startup
   void syncAdminConfigFromWorker();
 
@@ -1136,6 +1346,17 @@
     callOpenAiEndpoint,
     generateText,
     testModel,
+    listBrowserSessions,
+    getBrowserPresets,
+    importBrowserSession,
+    importBrowserSessionFromCdp,
+    probeBrowserSession,
+    deleteBrowserSession,
+    renderAlienBrowserAml,
+    loadContentCatalog,
+    syncContentCatalogFromWorker,
+    saveContentCatalog,
+    resetContentCatalog,
     buildBobAlienBlockingJson,
     buildDiffusionPrompt
   };

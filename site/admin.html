@@ -227,6 +227,7 @@
 
     <div class="admin-tablist" role="tablist" aria-label="Admin configuration sections">
       <button class="admin-tab" type="button" role="tab" id="tab-stack" aria-controls="panel-stack" aria-selected="true" tabindex="0">1. Local Alien Stack</button>
+      <button class="admin-tab" type="button" role="tab" id="tab-catalog" aria-controls="panel-catalog" aria-selected="false" tabindex="-1">Content, Providers &amp; Channels</button>
       <button class="admin-tab" type="button" role="tab" id="tab-models" aria-controls="panel-models" aria-selected="false" tabindex="-1">2. Models Setup</button>
       <button class="admin-tab" type="button" role="tab" id="tab-steps" aria-controls="panel-steps" aria-selected="false" tabindex="-1">3. Step 1–7 Configs</button>
       <button class="admin-tab" type="button" role="tab" id="tab-skills" aria-controls="panel-skills" aria-selected="false" tabindex="-1">4. Skills Studio</button>
@@ -304,6 +305,10 @@
                 <input type="url" id="st-bobBridgeUrl" name="bobBridgeUrl" class="mono" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="http://127.0.0.1:8421" />
               </div>
               <div class="admin-field">
+                <label for="st-alienBrowserUrl">AlienBrowser Bridge URL (<code>:8422</code>)</label>
+                <input type="url" id="st-alienBrowserUrl" name="alienBrowserUrl" class="mono" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="http://127.0.0.1:8422" />
+              </div>
+              <div class="admin-field">
                 <label for="st-diffusionServerUrl">Local Diffusion Server URL (optional SD/img2img)</label>
                 <input type="text" id="st-diffusionServerUrl" name="diffusionServerUrl" class="mono" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Optional: http://127.0.0.1:7860" />
               </div>
@@ -317,6 +322,81 @@
             </div>
           </fieldset>
         </form>
+
+        <section class="card" id="ab-session-panel" aria-labelledby="ab-heading" style="margin-block-start:1rem;">
+          <div class="row-between" style="margin-block-end:0.65rem;">
+            <div>
+              <h3 id="ab-heading" style="margin:0;">AlienBrowser &amp; Chrome Session Import</h3>
+              <p class="tiny muted" style="margin:0.15rem 0 0;">Uses Pure-Alien <code>browser.sec_url</code> &amp; <code>browser.net_cache</code> 1P CookieJar. Raw cookies stay strictly in local <code>0600</code> vault — never uploaded to Cloudflare R2.</p>
+            </div>
+            <div class="row" style="gap:0.35rem;">
+              <span class="pill mono" id="ab-bridge-status">Checking :8422...</span>
+              <button class="btn btn-sm" id="btn-ab-refresh" type="button">Refresh Sessions</button>
+            </div>
+          </div>
+          <div class="grid-3" style="gap:0.65rem;margin-block-end:0.65rem;">
+            <div class="admin-field">
+              <label for="ab-preset">Subscription Service</label>
+              <select id="ab-preset" class="mono">
+                <option value="chatgpt-web" data-origin="https://chatgpt.com">ChatGPT Plus / Pro</option>
+                <option value="claude-web" data-origin="https://claude.ai">Claude Pro / Max</option>
+                <option value="gemini-web" data-origin="https://gemini.google.com">Gemini Advanced</option>
+                <option value="perplexity-web" data-origin="https://www.perplexity.ai">Perplexity Pro</option>
+                <option value="midjourney-web" data-origin="https://www.midjourney.com">Midjourney Web</option>
+                <option value="x-twitter-web" data-origin="https://x.com">X (Twitter) Web</option>
+                <option value="custom-web" data-origin="https://example.com">Custom Domain</option>
+              </select>
+            </div>
+            <div class="admin-field">
+              <label for="ab-label">Session Label</label>
+              <input type="text" id="ab-label" placeholder="e.g. ChatGPT Work Chrome" />
+            </div>
+            <div class="admin-field">
+              <label for="ab-origin">Target Origin URL</label>
+              <input type="url" id="ab-origin" class="mono" value="https://chatgpt.com" placeholder="https://chatgpt.com" />
+            </div>
+          </div>
+          <div class="grid-2" style="gap:0.65rem;margin-block-end:0.5rem;">
+            <div class="admin-field">
+              <label for="ab-format">Import Format</label>
+              <select id="ab-format" class="mono">
+                <option value="auto">Auto-detect (JSON / storageState / Netscape / cURL)</option>
+                <option value="json">Cookie-Editor / EditThisCookie JSON</option>
+                <option value="storage_state">Playwright storageState.json</option>
+                <option value="netscape">Netscape cookies.txt</option>
+                <option value="curl">Copy as cURL / Cookie Header</option>
+              </select>
+            </div>
+            <div class="admin-field">
+              <label for="ab-import-file">Or Upload Export File (.json / .txt)</label>
+              <input type="file" id="ab-import-file" accept=".json,.txt,application/json,text/plain" />
+            </div>
+          </div>
+          <div class="admin-field" style="margin-block-end:0.65rem;">
+            <label for="ab-payload">Paste Chrome Cookie / Session Export</label>
+            <textarea id="ab-payload" class="mono" style="min-height:84px;" placeholder='[{"name":"session","value":"...","domain":".chatgpt.com","path":"/","secure":true,"httpOnly":true}]'></textarea>
+          </div>
+          <div class="row" style="gap:0.45rem;margin-block-end:0.85rem;">
+            <button class="btn btn-sm btn-primary" id="btn-ab-import" type="button">Import Chrome Session</button>
+            <button class="btn btn-sm" id="btn-ab-import-cdp" type="button">Import from Chrome CDP (:9222)</button>
+            <button class="btn btn-sm" id="btn-ab-copy-cdp" type="button">Copy macOS CDP Command</button>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Session</th>
+                  <th>Origin</th>
+                  <th>Cookies</th>
+                  <th>AlienBrowser</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="ab-sessions-tbody"></tbody>
+            </table>
+          </div>
+        </section>
 
         <form id="form-enhancer-config" aria-labelledby="enhancer-form-heading" novalidate style="margin-block-start:1rem;">
           <fieldset class="admin-fieldset">
@@ -400,6 +480,131 @@
       </div>
     </section>
 
+    <!-- TAB: CONTENT, PROVIDERS & CHANNELS CATALOG -->
+    <section id="panel-catalog" role="tabpanel" aria-labelledby="tab-catalog" hidden>
+      <div class="admin-panel-inner card" style="margin-block-end:1rem;">
+        <div class="row-between" style="margin-block-end:0.75rem;">
+          <div>
+            <h2 style="margin:0;font-size:1.15rem;">Content Types, Provider Types &amp; Publishing Channels</h2>
+            <p class="muted" style="margin:0.15rem 0 0;">Manage all supported content formats (Comic/Webtoon, X Tech News Card 3:2, Carousel, 9:16 Reel, Thread), provider classes, and social/portal channels synced to R2.</p>
+          </div>
+          <div class="row" style="gap:0.4rem;">
+            <button class="btn btn-sm" id="btn-cat-reset" type="button">Reset Catalog</button>
+            <button class="btn btn-sm btn-primary" id="btn-cat-save-r2" type="button">Save Catalog to R2</button>
+          </div>
+        </div>
+
+        <h3 style="margin:0.5rem 0;">Content Types</h3>
+        <div class="table-wrap" style="margin-block-end:0.85rem;">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Content Format</th>
+                <th>Aspect Ratios</th>
+                <th>Default Provider</th>
+                <th>Channels</th>
+                <th>Exports</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="cat-types-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="card-subtle" id="cat-x-preview-box" hidden style="margin-block-end:1rem;">
+          <div class="row-between" style="margin-block-end:0.5rem;">
+            <strong>X Tech News Card Preview (3:2 Minimalist Brand Card)</strong>
+            <span class="tiny mono" id="cat-x-preview-aml-stat">AlienBrowser ready</span>
+          </div>
+          <div class="grid-3" style="gap:0.5rem;margin-block-end:0.6rem;">
+            <input type="text" id="x-prev-brand" value="Meta" placeholder="Brand wordmark" />
+            <input type="text" id="x-prev-bg" class="mono" value="#1877F2" placeholder="#1877F2" />
+            <button class="btn btn-sm btn-primary" id="btn-x-prev-refresh" type="button">Render Brand Card</button>
+          </div>
+          <input type="text" id="x-prev-headline" value="Meta released Stem Fission on Hugging Face." style="margin-block-end:0.65rem;" />
+          <div class="grid-2" style="gap:0.85rem;align-items:start;">
+            <div>
+              <div id="cat-x-preview-svg"></div>
+              <img id="cat-x-preview-png" alt="AlienBrowser rendered 3:2 PNG card" hidden style="max-width:480px;width:100%;border-radius:10px;margin-top:0.5rem;border:1px solid var(--border-strong);" />
+            </div>
+            <pre class="code-box" id="cat-x-preview-post" style="white-space:pre-wrap;margin:0;"></pre>
+          </div>
+        </div>
+
+        <form id="form-cat-type" class="card-subtle" style="margin-block-end:1rem;">
+          <div class="grid-3" style="gap:0.5rem;">
+            <div class="admin-field"><label for="ct-id">Content Type ID</label><input type="text" id="ct-id" class="mono" placeholder="x-tech-news-card" /></div>
+            <div class="admin-field"><label for="ct-label">Content Type Label</label><input type="text" id="ct-label" placeholder="X Tech News Card" /></div>
+            <div class="admin-field"><label for="ct-aspectRatios">Aspect Ratios (comma-sep)</label><input type="text" id="ct-aspectRatios" class="mono" value="3:2, 16:9" /></div>
+            <div class="admin-field"><label for="ct-defaultProviderType">Default Provider Type</label><input type="text" id="ct-defaultProviderType" class="mono" value="alien-browser-session" /></div>
+            <div class="admin-field"><label for="ct-defaultChannels">Default Channels</label><input type="text" id="ct-defaultChannels" class="mono" value="x-twitter" /></div>
+            <div class="admin-field"><label for="ct-exportFormats">Export Formats</label><input type="text" id="ct-exportFormats" class="mono" value="png, aml, markdown" /></div>
+          </div>
+          <div class="grid-2" style="gap:0.5rem;margin-block-start:0.5rem;">
+            <div class="admin-field"><label for="ct-description">Description</label><input type="text" id="ct-description" placeholder="Short description of post structure..." /></div>
+            <div class="admin-field"><label for="ct-sampleUrl">Sample Reference URL</label><input type="url" id="ct-sampleUrl" class="mono" placeholder="https://x.com/..." /></div>
+          </div>
+          <div class="row" style="justify-content:flex-end;margin-block-start:0.5rem;">
+            <button class="btn btn-sm btn-primary" type="submit">Save Content Type</button>
+          </div>
+        </form>
+
+        <h3 style="margin:0.75rem 0 0.5rem;">Provider Types</h3>
+        <div class="table-wrap" style="margin-block-end:1rem;">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Provider</th>
+                <th>Category</th>
+                <th>Auth Mode</th>
+                <th>Endpoint</th>
+                <th>Policy</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="cat-providers-tbody"></tbody>
+          </table>
+        </div>
+
+        <h3 style="margin:0.75rem 0 0.5rem;">Publishing Channels</h3>
+        <div class="table-wrap" style="margin-block-end:0.85rem;">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Channel</th>
+                <th>Specs</th>
+                <th>Content Types</th>
+                <th>Provider</th>
+                <th>Session ID</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="cat-channels-tbody"></tbody>
+          </table>
+        </div>
+
+        <form id="form-cat-channel" class="card-subtle">
+          <div class="grid-3" style="gap:0.5rem;">
+            <div class="admin-field"><label for="ch-id">Channel ID</label><input type="text" id="ch-id" class="mono" placeholder="x-twitter" /></div>
+            <div class="admin-field"><label for="ch-label">Channel Label</label><input type="text" id="ch-label" placeholder="X (Twitter)" /></div>
+            <div class="admin-field"><label for="ch-handle">Handle / Account</label><input type="text" id="ch-handle" class="mono" placeholder="@yourhandle" /></div>
+            <div class="admin-field"><label for="ch-aspectRatio">Channel Aspect Ratio</label><input type="text" id="ch-aspectRatio" class="mono" value="3:2" /></div>
+            <div class="admin-field"><label for="ch-maxChars">Max Chars</label><input type="number" id="ch-maxChars" min="1" max="100000" value="280" /></div>
+            <div class="admin-field"><label for="ch-contentTypeIds">Allowed Content Types</label><input type="text" id="ch-contentTypeIds" class="mono" value="x-tech-news-card" /></div>
+            <div class="admin-field"><label for="ch-providerType">Channel Provider</label><input type="text" id="ch-providerType" class="mono" value="alien-browser-session" /></div>
+            <div class="admin-field"><label for="ch-browserSessionId">Chrome Session ID</label><input type="text" id="ch-browserSessionId" class="mono" placeholder="ab-..." /></div>
+            <label class="admin-check-row" for="ch-selfReply" style="align-self:center;margin-block-start:1rem;">
+              <input type="checkbox" id="ch-selfReply" />
+              <span>Self-Reply Link</span>
+            </label>
+          </div>
+          <div class="row" style="justify-content:flex-end;margin-block-start:0.5rem;">
+            <button class="btn btn-sm btn-primary" type="submit">Save Channel</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
     <!-- TAB 2: MODELS REGISTRY -->
     <section id="panel-models" role="tabpanel" aria-labelledby="tab-models" hidden>
       <div class="admin-panel-inner card" style="margin-block-end:1rem;">
@@ -474,6 +679,7 @@
                   <option value="liteca-alien-wasm">liteca-alien-wasm</option>
                   <option value="bob-alien-live">bob-alien-live</option>
                   <option value="aikit-world-si-wasm">aikit-world-si-wasm</option>
+                  <option value="alien-browser-session">alien-browser-session</option>
                   <option value="byo-openai">byo-openai</option>
                 </select>
               </div>
@@ -485,6 +691,7 @@
                   <option value="image-diffusion">image-diffusion</option>
                   <option value="3d-blocking">3d-blocking</option>
                   <option value="qc-kernel">qc-kernel</option>
+                  <option value="browser-session">browser-session</option>
                 </select>
               </div>
             </div>
@@ -867,6 +1074,7 @@
 
   <script src="./studio_skills_scorer.js"></script>
   <script src="./alien_runtimes.js"></script>
+  <script src="./admin_catalog_browser.js"></script>
   <script src="./admin.js"></script>
   <script src="./studio_i18n.js"></script>
 </body>

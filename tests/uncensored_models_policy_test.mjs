@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Automated Policy Gate: Enforce Latest Uncensored / Abliterated Local LLM Defaults
- * Verifies BOTH cloud/studio_admin_config.mjs (v6) AND site/alien_runtimes.js presets/defaults.
+ * Verifies BOTH cloud/studio_admin_config.mjs (v7) AND site/alien_runtimes.js presets/defaults.
  */
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -45,9 +45,9 @@ function loadAlienRuntimes() {
   return sandbox.AlienRuntimes;
 }
 
-// 1. Verify cloud/studio_admin_config.mjs defaults (v6)
+// 1. Verify cloud/studio_admin_config.mjs defaults (v7)
 const def = createDefaultAdminConfig();
-assert.ok(def.version >= 6, `Expected admin config version >= 6, got ${def.version}`);
+assert.ok(def.version >= 7, `Expected admin config version >= 7, got ${def.version}`);
 assert.equal(def.uncensoredPolicy?.enforceLatestUncensored, true, "uncensoredPolicy.enforceLatestUncensored must be true");
 assert.ok(def.uncensoredPolicy?.activeLocalModel?.includes("Qwen3-8B-abliterated"), "activeLocalModel must be Qwen3-8B-abliterated");
 assert.ok(def.uncensoredPolicy?.latestFrontierModel?.includes("Qwen4-35B-A3B-abliterated"), "latestFrontierModel must be Qwen4-35B-A3B-abliterated");
@@ -64,7 +64,7 @@ for (const step of ["1", "2", "3", "6"]) {
 }
 assert.ok(def.models.some((m) => m.id === "huihui-qwen4-35b-a3b-abliterated"), "Flagship huihui-qwen4-35b-a3b-abliterated must exist in cloud catalog");
 
-// 2. Verify legacy v5 -> v6 migration
+// 2. Verify legacy v5 -> v7 migration
 const legacyV5 = {
   version: 5,
   models: [{ id: "qwen2.5-7b-local", label: "Old Qwen2.5", provider: "alien-candle-http", role: "text-llm", endpoint: "http://127.0.0.1:8081", modelId: "Qwen2.5-7B-Instruct-abliterated-v2", enabled: true }],
@@ -76,7 +76,7 @@ const legacyV5 = {
   }
 };
 const migrated = normalizeAdminConfig(legacyV5);
-assert.equal(migrated.version, 6, "Migrated config must be version 6");
+assert.equal(migrated.version, 7, "Migrated config must be version 7");
 assert.ok(migrated.models.some((m) => m.id === "huihui-qwen3-8b-abliterated-v2"), "Migration must install huihui-qwen3-8b-abliterated-v2");
 for (const step of ["1", "2", "3", "6"]) {
   assert.equal(migrated.steps[step].modelId, "huihui-qwen3-8b-abliterated-v2", `Migrated Step ${step} must point to huihui-qwen3-8b-abliterated-v2`);
@@ -96,7 +96,7 @@ for (const m of localPresets) {
 assert.ok(presets.some((m) => m.id === "huihui-qwen4-35b-a3b-abliterated"), "MODEL_PRESETS must include huihui-qwen4-35b-a3b-abliterated");
 
 const rtDef = R.createDefaultAdminConfig();
-assert.equal(rtDef.version, 6, "alien_runtimes default config must be v6");
+assert.ok(rtDef.version >= 7, "alien_runtimes default config must be >= v7");
 for (const step of ["1", "2", "3", "6"]) {
   assert.equal(rtDef.steps[step].modelId, "huihui-qwen3-8b-abliterated-v2", `alien_runtimes Step ${step} must default to huihui-qwen3-8b-abliterated-v2`);
 }
@@ -108,5 +108,5 @@ for (const rel of ["cloud/studio_admin_config.mjs", "site/alien_runtimes.js", "t
 }
 
 console.log(
-  `[UNCENSORED-POLICY] PASS | v6 enforced | local_cloud=${localTextLlms.length} | local_presets=${localPresets.length} | active=huihui-qwen3-8b-abliterated-v2 | flagship=huihui-qwen4-35b-a3b-abliterated | v5->v6 migration=OK | leaks=0`
+  `[UNCENSORED-POLICY] PASS | v7 enforced | local_cloud=${localTextLlms.length} | local_presets=${localPresets.length} | active=huihui-qwen3-8b-abliterated-v2 | flagship=huihui-qwen4-35b-a3b-abliterated | v5->v7 migration=OK | leaks=0`
 );

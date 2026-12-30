@@ -108,11 +108,14 @@
       });
     });
 
-    // Deep-link support: #step-5, #models, #skills, #scoring, #json
+    window.addEventListener("aikit:catalog-browser-updated", () => renderStepForm());
+    // Deep-link support: #step-5, #catalog, #models, #skills, #scoring, #json
     const m = location.hash.match(/^#step-([1-7])$/);
     if (m) {
       state.activeStep = Number(m[1]);
       activateTab("tab-steps");
+    } else if (location.hash === "#catalog") {
+      activateTab("tab-catalog");
     } else if (location.hash === "#models") {
       activateTab("tab-models");
     } else if (location.hash === "#skills") {
@@ -173,6 +176,7 @@
       const items = [
         { name: "aikit-world-si Worker (R2 + DO + MCP)", url: R.detectWorkerBase() || location.origin, state: "pending", note: "Click Check All Services" },
         { name: "bob-alien Multi-Pass Bridge (:8421)", url: s.bobBridgeUrl || "http://127.0.0.1:8421", state: "pending", note: "3D PNG + SVG lineart" },
+        { name: "AlienBrowser Pure-Alien Bridge (:8422)", url: s.alienBrowserUrl || "http://127.0.0.1:8422", state: "pending", note: "Chrome 1P CookieJar" },
         { name: "alien-candle Native Metal 8B (:8081)", url: s.candleServerUrl, state: "pending", note: "Huihui-Qwen3-8B Uncensored Metal" },
         { name: "dllm-alien Native Metal 7B (:8082)", url: s.dllmServerUrl || "http://127.0.0.1:8082", state: "pending", note: "Fast-dLLM-v2-7B Metal" },
         { name: "alien-dllm Workers Swarm", url: s.alienDllmSwarmUrl, state: "pending", note: "DiLoCo + WASM swarm" },
@@ -238,6 +242,18 @@
           return {
             state: r.json.bobBinReady ? "ok" : "warn",
             note: `bobBinReady=${Boolean(r.json.bobBinReady)} · ${r.ms} ms`
+          };
+        }
+      },
+      {
+        name: "AlienBrowser Pure-Alien Bridge (:8422)",
+        url: s.alienBrowserUrl || "http://127.0.0.1:8422",
+        run: async () => {
+          const base = String(s.alienBrowserUrl || "http://127.0.0.1:8422").replace(/\/+$/, "");
+          const r = await probeJson(`${base}/health`);
+          return {
+            state: r.json.alienBrowserBinReady ? "ok" : "warn",
+            note: `bin=${Boolean(r.json.alienBrowserBinReady)} · ${r.json.sessionsCount ?? 0} sessions · ${r.ms} ms`
           };
         }
       },
@@ -895,12 +911,42 @@
       <span><strong>${esc(s.name)}</strong> <code class="tiny">${esc(s.id)}</code></span>
     </label>`).join("");
 
+    const cat = window.AdminCatalogBrowser?.getCatalog?.() || R.loadContentCatalog?.() || null;
+    const sessList = window.AdminCatalogBrowser?.getSessions?.() || [];
+    const ctOpts = [`<option value="">(All / Default)</option>`].concat((cat?.contentTypes || []).map((c) => `<option value="${esc(c.id)}" ${sc.contentTypeId === c.id ? "selected" : ""}>${esc(c.label)}</option>`)).join("");
+    const chOpts = [`<option value="">(All / Default)</option>`].concat((cat?.channels || []).map((c) => `<option value="${esc(c.id)}" ${sc.channelId === c.id ? "selected" : ""}>${esc(c.label)}</option>`)).join("");
+    const ssOpts = [`<option value="">(None / Local LLM)</option>`].concat(sessList.map((s) => `<option value="${esc(s.sessionId)}" ${sc.browserSessionId === s.sessionId ? "selected" : ""}>${esc(s.label)} [${esc(s.origin)}]</option>`)).join("");
+
     form.innerHTML = `<fieldset class="admin-fieldset" style="margin:0;">
       <legend id="step-form-heading">Step ${k}: ${esc(sc.name)}</legend>
       <label class="admin-check-row" for="sp-enabled">
         <input type="checkbox" id="sp-enabled" ${sc.enabled !== false ? "checked" : ""} />
         <span>Step enabled in Wizard Copilot</span>
       </label>
+      <div class="grid-3" style="gap:0.65rem;margin-block-end:0.65rem;">
+        <div class="admin-field">
+          <label for="sp-contentTypeId">Content Type</label>
+          <select id="sp-contentTypeId" class="mono">${ctOpts}</select>
+        </div>
+        <div class="admin-field">
+          <label for="sp-channelId">Target Channel</label>
+          <select id="sp-channelId" class="mono">${chOpts}</select>
+        </div>
+        <div class="admin-field">
+          <label for="sp-browserSessionId">Chrome Session (AlienBrowser)</label>
+          <select id="sp-browserSessionId" class="mono">${ssOpts}</select>
+        </div>
+        <div class="admin-field">
+          <label for="sp-scriptMode">Browser Scripting Mode</label>
+          <select id="sp-scriptMode" class="mono">
+            <option value="review" ${(sc.scriptMode || "review") === "review" ? "selected" : ""}>Review in Scripting Window first</option>
+            <option value="auto" ${sc.scriptMode === "auto" ? "selected" : ""}>Auto-run in visible Scripting Window</option>
+          </select>
+        </div>
+      </div>
+      <div class="row" style="justify-content:flex-end;margin-block-end:0.65rem;">
+        <button class="btn btn-sm" type="button" id="btn-step-open-scripting">Open Scripting Window</button>
+      </div>
       <div class="grid-2" style="gap:0.75rem;">
         <div class="admin-field">
           <label for="sp-modelId">Primary Model / Runtime</label>
@@ -938,12 +984,42 @@
     </fieldset>`;
 
     $("btn-step-open-skills")?.addEventListener("click", () => activateTab("tab-skills"));
+    $("btn-step-open-scripting")?.addEventListener("click", async () => {
+      const base = String(cfg.stack?.alienBrowserUrl || "http://127.0.0.1:8422").replace(/\/+$/, "");
+      const mode = $("sp-scriptMode")?.value || "review";
+      const modelId = $("sp-modelId")?.value || "";
+      const m = (cfg.models || []).find((x) => x.id === modelId);
+      const preset = m?.provider === "alien-browser-session" && m.modelId !== "alien-browser-v1" ? m.modelId : "chatgpt-web";
+      try {
+        const res = await fetch(`${base}/v1/browser/script-run`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            servicePreset: preset,
+            sessionId: $("sp-browserSessionId")?.value || "",
+            contentTypeId: $("sp-contentTypeId")?.value || "",
+            stepTitle: `Step ${k}: ${sc.name}`,
+            systemPrompt: $("sp-systemPrompt")?.value || "",
+            userPrompt: `Test scripting window for Step ${k} (${sc.name}).`,
+            mode
+          })
+        });
+        const j = await res.json();
+        toast(res.ok ? `Scripting Window opened (${j.run?.runId || "ok"})` : (j.error || `HTTP ${res.status}`), !res.ok);
+      } catch (e) {
+        toast(`AlienBrowser bridge unreachable: ${e.message}`, true);
+      }
+    });
 
     form.onsubmit = async (ev) => {
       ev.preventDefault();
       sc.enabled = $("sp-enabled").checked;
       sc.modelId = $("sp-modelId").value;
       sc.fallbackModelId = $("sp-fallbackModelId").value;
+      sc.contentTypeId = $("sp-contentTypeId")?.value || "";
+      sc.channelId = $("sp-channelId")?.value || "";
+      sc.browserSessionId = $("sp-browserSessionId")?.value || "";
+      sc.scriptMode = $("sp-scriptMode")?.value || "review";
       sc.temperature = Number($("sp-temperature").value) || 0;
       sc.maxTokens = Math.trunc(Number($("sp-maxTokens").value) || 0);
       sc.systemPrompt = $("sp-systemPrompt").value;

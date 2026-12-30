@@ -22,6 +22,7 @@ const lazyMod = (loader) => {
 };
 const loadMcpTools = lazyMod(() => import("./studio_mcp_tools.mjs"));
 const loadAdminConfig = lazyMod(() => import("./studio_admin_config.mjs"));
+const loadContentCatalog = lazyMod(() => import("./studio_content_catalog.mjs"));
 const loadSkills = lazyMod(() => import("./studio_skills.mjs"));
 const loadScorer = lazyMod(() => import("./studio_multilevel_scorer.mjs"));
 const loadMcpServer = lazyMod(() => import("./studio_mcp_server.mjs"));
@@ -201,6 +202,26 @@ export async function routeWorldRequest(request, env, ctx, wasmSource, helpers) 
       const { resetAdminConfig } = await loadAdminConfig();
       const res = await resetAdminConfig(env.ALIENDB_R2);
       console.log(JSON.stringify({ level: "info", event: "studio_admin_config_reset", traceId }));
+      return jsonResponse({ traceId, ...res }, 200, h);
+    }
+    if (url.pathname === "/v1/studio/admin/catalog") {
+      const { getContentCatalog, putContentCatalog } = await loadContentCatalog();
+      if (isGet) {
+        const res = await getContentCatalog(env.ALIENDB_R2);
+        return jsonResponse({ traceId, ...res }, 200, h, isHead);
+      }
+      if (method === "PUT") {
+        const body = await readJsonBounded(request);
+        const res = await putContentCatalog(env.ALIENDB_R2, body);
+        console.log(JSON.stringify({ level: "info", event: "studio_content_catalog_saved", traceId, types: res.catalog.contentTypes.length, channels: res.catalog.channels.length }));
+        return jsonResponse({ traceId, ...res }, 200, h);
+      }
+      return methodNotAllowed("GET, HEAD, PUT, OPTIONS", traceId);
+    }
+    if (url.pathname === "/v1/studio/admin/catalog/reset") {
+      if (method !== "POST") return methodNotAllowed("POST, OPTIONS", traceId);
+      const { resetContentCatalog } = await loadContentCatalog();
+      const res = await resetContentCatalog(env.ALIENDB_R2);
       return jsonResponse({ traceId, ...res }, 200, h);
     }
     if (url.pathname === "/v1/studio/admin/skills") {
