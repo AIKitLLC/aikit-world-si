@@ -247,7 +247,12 @@ export async function routeWorldRequest(request, env, ctx, wasmSource, helpers) 
     if (url.pathname === "/v1/studio/recipe/remix") {
       if (method !== "POST") return methodNotAllowed("POST, OPTIONS", traceId);
       const body = await readFlowJson(request, FLOW_ROUTE_LIMITS.remix);
-      const patch = body.patch && typeof body.patch === "object" && !Array.isArray(body.patch) ? body.patch : {};
+      const explicitPatch = body.patch && typeof body.patch === "object" && !Array.isArray(body.patch) ? body.patch : {};
+      const patch = {};
+      if (body.base !== undefined) {
+        for (const k of Object.keys(body)) if (k !== "base" && k !== "patch" && k !== "__proto__" && k !== "constructor" && k !== "prototype") patch[k] = body[k];
+      }
+      for (const k of Object.keys(explicitPatch)) if (k !== "__proto__" && k !== "constructor" && k !== "prototype") patch[k] = explicitPatch[k];
       const res = body.base !== undefined ? (await loadCreationFlow()).remixRecipe(body.base, patch) : (await loadCreationFlow()).remixRecipe(body, body.patch ? patch : body);
       return jsonResponse({ traceId, ...res }, 200, h);
     }
@@ -257,7 +262,8 @@ export async function routeWorldRequest(request, env, ctx, wasmSource, helpers) 
       const episode = (await loadCreationFlow()).buildQuickCreateEpisode(body);
       if (body.persist === true) {
         const saved = await putStudioEpisodeLww(env.ALIENDB_R2, episode, { writerTier: 3 });
-        return jsonResponse({ traceId, persisted: saved.action !== "server_r2_kept_newer", action: saved.action, episode: saved.episode }, 201, h);
+        const persisted = saved.action !== "server_r2_kept_newer";
+        return jsonResponse({ traceId, persisted, action: saved.action, episode: saved.episode }, persisted ? 201 : 200, h);
       }
       return jsonResponse({ traceId, persisted: false, episode }, 200, h);
     }
