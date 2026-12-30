@@ -1,0 +1,189 @@
+;;; wasm/ops/comic_recipe_graph.aln -- [LEAF] Pure-Alien (--caps none --strict-types) Recipe Graph.
+;;; Zero internal world.* or sibling imports.
+;;; Deterministic AI comic generation recipe validator, canonical JSON serializer, 32-bit FNV-1a
+;;; fingerprint (61-bit fixnum safe), deterministic variant seed generator, and remix diff calculator.
+;;; Binary packet layout (little-endian, 24 + prompt_len + neg_len bytes, max 3096 B):
+;;;   +0..+3   seed       (u32le, 0..4294967295)
+;;;   +4..+5   cfg_x10    (u16le, 10..300)
+;;;   +6..+7   steps      (u16le, 1..150)
+;;;   +8       aspect_id  (u8, 0=1:1, 1=4:5, 2=9:16, 3=16:9, 4=2:3)
+;;;   +9       style_id   (u8, 0..15)
+;;;   +10      chaos      (u8, 0..100)
+;;;   +11      reserved   (u8, must be 0)
+;;;   +12..+15 cref_hash  (u32le)
+;;;   +16..+19 sref_hash  (u32le)
+;;;   +20..+21 prompt_len (u16le, 0..2048)
+;;;   +22..+23 neg_len    (u16le, 0..1024)
+;;;   +24..    prompt_bytes || neg_bytes
+;;; Error codes: -1 len/reserved  -2 cfg/steps  -3 aspect/style/chaos  -4 prompt/neg len
+
+(module ops.comic_recipe_graph
+  (export recipe-validate
+          recipe-fingerprint-u32
+          recipe-variant-seed-u32
+          recipe-json
+          recipe-remix-diff-json)
+
+  (def- dec-u16-le ((s str) (off i64)) -> i64
+    (fx+ (byte s off) (fxshl (byte s (fx+ off 1)) 8)))
+
+  (def- dec-u32-le ((s str) (off i64)) -> i64
+    (fx+ (fx+ (byte s off) (fxshl (byte s (fx+ off 1)) 8))
+         (fx+ (fxshl (byte s (fx+ off 2)) 16) (fxshl (byte s (fx+ off 3)) 24))))
+
+  (def- aspect-label ((id i64)) -> str
+    (cond
+      ((fx= id 0) "1:1")
+      ((fx= id 1) "4:5")
+      ((fx= id 2) "9:16")
+      ((fx= id 3) "16:9")
+      ((fx= id 4) "2:3")
+      (t "")))
+
+  ;; Validates recipe packet header and lengths; returns 0 if valid or negative error code (-1..-4).
+  (def recipe-validate ((pkt str)) -> i64
+    (let ((plen (len pkt)))
+      (if (fx< plen 24)
+        -1
+        (let ((cfg (dec-u16-le pkt 4))
+              (steps (dec-u16-le pkt 6))
+              (aspect (byte pkt 8))
+              (style (byte pkt 9))
+              (chaos (byte pkt 10))
+              (rsv (byte pkt 11))
+              (pr-len (dec-u16-le pkt 20))
+              (ng-len (dec-u16-le pkt 22)))
+          (cond
+            ((not (fx= rsv 0)) -1)
+            ((or (fx< cfg 10) (fx> cfg 300) (fx< steps 1) (fx> steps 150)) -2)
+            ((or (fx> aspect 4) (fx> style 15) (fx> chaos 100)) -3)
+            ((or (fx> pr-len 2048) (fx> ng-len 1024)) -4)
+            ((not (fx= plen (fx+ 24 (fx+ pr-len ng-len)))) -1)
+            (t 0))))))
+
+  (def- fnv-step ((h i64) (b i64)) -> i64
+    (fxand (fx* (fxxor h (fxand b 255)) 16777619) 4294967295))
+
+  (def- fnv-range ((s str) (i i64) (end i64) (h i64)) -> i64
+    (if (fx>= i end)
+      h
+      (fnv-range s (fx+ i 1) end (fnv-step h (byte s i)))))
+
+  ;; Computes deterministic unsigned 32-bit FNV-1a recipe fingerprint [0..4294967295], or 0 on invalid.
+  (def recipe-fingerprint-u32 ((pkt str)) -> i64
+    (if (fx< (recipe-validate pkt) 0)
+      0
+      (fnv-range pkt 0 (len pkt) 2166136261)))
+
+  ;; Derives deterministic variant seed u32 [0..4294967295] from base seed, variant_idx (1..16), chaos (0..100).
+  (def recipe-variant-seed-u32 ((base-seed i64) (variant-idx i64) (chaos i64)) -> i64
+    (if (or (fx< base-seed 0) (fx> base-seed 4294967295)
+            (fx< variant-idx 1) (fx> variant-idx 16)
+            (fx< chaos 0) (fx> chaos 100))
+      0
+      (let* ((h0 2166136261)
+             (h1 (fnv-step h0 base-seed))
+             (h2 (fnv-step h1 (fxshr base-seed 8)))
+             (h3 (fnv-step h2 (fxshr base-seed 16)))
+             (h4 (fnv-step h3 (fxshr base-seed 24)))
+             (h5 (fnv-step h4 variant-idx)))
+        (fnv-step h5 chaos))))
+
+  ;; Span-based JSON string escaping (zero per-char concat on clean prompts).
+  (def- json-esc-span ((s str) (i i64) (n i64) (span-start i64) (acc str)) -> str
+    (if (fx>= i n)
+      (cond
+        ((fx= span-start 0) s)
+        ((fx< span-start n) (cat acc (sub s span-start n)))
+        (t acc))
+      (let* ((b (byte s i))
+             (esc (cond
+                    ((fx= b 34) "\\\"")
+                    ((fx= b 92) "\\\\")
+                    ((fx= b 10) "\\n")
+                    ((fx= b 13) "\\r")
+                    ((fx= b 9) "\\t")
+                    ((fx< b 32) " ")
+                    (t ""))))
+        (if (fx= (len esc) 0)
+          (json-esc-span s (fx+ i 1) n span-start acc)
+          (json-esc-span s (fx+ i 1) n (fx+ i 1) (cat acc (sub s span-start i) esc))))))
+
+  ;; Public canonical recipe JSON serializer.
+  (def recipe-json ((pkt str)) -> str
+    (let ((err (recipe-validate pkt)))
+      (if (fx< err 0)
+        (cat "{\"valid\":false,\"error_code\":" (number-to-string err) "}")
+        (let* ((seed (dec-u32-le pkt 0))
+               (cfg (dec-u16-le pkt 4))
+               (steps (dec-u16-le pkt 6))
+               (aspect (byte pkt 8))
+               (style (byte pkt 9))
+               (chaos (byte pkt 10))
+               (cref (dec-u32-le pkt 12))
+               (sref (dec-u32-le pkt 16))
+               (pr-len (dec-u16-le pkt 20))
+               (ng-len (dec-u16-le pkt 22))
+               (pr (sub pkt 24 (fx+ 24 pr-len)))
+               (ng (sub pkt (fx+ 24 pr-len) (fx+ 24 (fx+ pr-len ng-len))))
+               (fp (fnv-range pkt 0 (len pkt) 2166136261)))
+          (cat "{\"valid\":true,\"seed\":" (number-to-string seed)
+               ",\"cfg_x10\":" (number-to-string cfg)
+               ",\"steps\":" (number-to-string steps)
+               ",\"aspect_id\":" (number-to-string aspect)
+               ",\"aspect\":\"" (aspect-label aspect) "\""
+               ",\"style_id\":" (number-to-string style)
+               ",\"chaos\":" (number-to-string chaos)
+               ",\"cref_hash\":" (number-to-string cref)
+               ",\"sref_hash\":" (number-to-string sref)
+               ",\"fingerprint_u32\":" (number-to-string fp)
+               ",\"prompt\":\"" (json-esc-span pr 0 pr-len 0 "") "\""
+               ",\"negative\":\"" (json-esc-span ng 0 ng-len 0 "") "\""
+               ",\"engine\":\"alien-comic-recipe-graph\"}")))))
+
+  (def- push-diff ((changed bool) (name str) (xs (pvec str))) -> (pvec str)
+    (if changed (pvec-push xs name) xs))
+
+  (def- join-json-strs ((xs (pvec str)) (i i64) (n i64) (acc str)) -> str
+    (if (fx>= i n)
+      (cat acc "]")
+      (join-json-strs xs (fx+ i 1) n
+                      (cat acc (if (fx= i 0) "" ",") "\"" (pvec-ref xs i) "\""))))
+
+  ;; Public remix diff calculator comparing base vs forked recipe packets across all 10 fields.
+  (def recipe-remix-diff-json ((base str) (cand str)) -> str
+    (let ((e1 (recipe-validate base))
+          (e2 (recipe-validate cand)))
+      (cond
+        ((fx< e1 0) (cat "{\"valid\":false,\"error_code\":" (number-to-string e1) "}"))
+        ((fx< e2 0) (cat "{\"valid\":false,\"error_code\":" (number-to-string e2) "}"))
+        (t
+         (let* ((bp-len (dec-u16-le base 20))
+                (bn-len (dec-u16-le base 22))
+                (cp-len (dec-u16-le cand 20))
+                (cn-len (dec-u16-le cand 22))
+                (bp (sub base 24 (fx+ 24 bp-len)))
+                (bn (sub base (fx+ 24 bp-len) (fx+ 24 (fx+ bp-len bn-len))))
+                (cp (sub cand 24 (fx+ 24 cp-len)))
+                (cn (sub cand (fx+ 24 cp-len) (fx+ 24 (fx+ cp-len cn-len))))
+                (d0 (push-diff (not (fx= (dec-u32-le base 0) (dec-u32-le cand 0))) "seed" (pvec-empty)))
+                (d1 (push-diff (not (fx= (dec-u16-le base 4) (dec-u16-le cand 4))) "cfg_x10" d0))
+                (d2 (push-diff (not (fx= (dec-u16-le base 6) (dec-u16-le cand 6))) "steps" d1))
+                (d3 (push-diff (not (fx= (byte base 8) (byte cand 8))) "aspect_id" d2))
+                (d4 (push-diff (not (fx= (byte base 9) (byte cand 9))) "style_id" d3))
+                (d5 (push-diff (not (fx= (byte base 10) (byte cand 10))) "chaos" d4))
+                (d6 (push-diff (not (fx= (dec-u32-le base 12) (dec-u32-le cand 12))) "cref_hash" d5))
+                (d7 (push-diff (not (fx= (dec-u32-le base 16) (dec-u32-le cand 16))) "sref_hash" d6))
+                (d8 (push-diff (not (equal bp cp)) "prompt" d7))
+                (d9 (push-diff (not (equal bn cn)) "negative" d8))
+                (cnt (pvec-len d9))
+                (bfp (fnv-range base 0 (len base) 2166136261))
+                (cfp (fnv-range cand 0 (len cand) 2166136261))
+                (vseed (recipe-variant-seed-u32 (dec-u32-le cand 0) 1 (byte cand 10))))
+           (cat "{\"valid\":true,\"changed_count\":" (number-to-string cnt)
+                ",\"changed_fields\":" (join-json-strs d9 0 cnt "[")
+                ",\"base_fp\":" (number-to-string bfp)
+                ",\"cand_fp\":" (number-to-string cfp)
+                ",\"same_fingerprint\":" (if (fx= bfp cfp) "true" "false")
+                ",\"variant_seed_u32\":" (number-to-string vseed)
+                ",\"engine\":\"alien-comic-recipe-graph\"}")))))))

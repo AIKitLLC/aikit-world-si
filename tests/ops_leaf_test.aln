@@ -1,4 +1,4 @@
-;;; tests/ops_leaf_test.aln -- Zero-orphan native test suite for ALL 10 Pure-Alien leaf libraries under wasm/ops/.
+;;; tests/ops_leaf_test.aln -- Zero-orphan native test suite for ALL 14 Pure-Alien leaf libraries under wasm/ops/.
 ;;; Covers positive paths, off-by-one boundaries, sign/comparison flips, overflow guards, and invalid packets.
 
 (import result :as res)
@@ -12,6 +12,10 @@
 (import ops.comic_color_contrast :as wcag)
 (import ops.comic_panel_qc :as pqc)
 (import ops.comic_prompt_budget :as pbud)
+(import ops.comic_brush_stroke :as br)
+(import ops.comic_panel_templates :as tmpl)
+(import ops.comic_recipe_graph :as rcp)
+(import ops.comic_layer_stack :as lyr)
 
 (def- check ((label str) (ok bool) (pf (pair i64 i64))) -> (pair i64 i64) !io
   (if ok
@@ -28,6 +32,24 @@
 
 (def- i16-le ((v i64)) -> str
   (u16-le (if (fx< v 0) (fx+ v 65536) v)))
+
+(def- u32-le ((v i64)) -> str
+  (cat (byte-ch v) (byte-ch (fxshr v 8)) (byte-ch (fxshr v 16)) (byte-ch (fxshr v 24))))
+
+(def- brush-pt ((x i64) (y i64) (p i64)) -> str
+  (cat (u16-le x) (u16-le y) (u16-le p)))
+
+(def- layer-entry ((id i64) (kind i64) (blend i64) (op i64) (fl i64)
+                   (x i64) (y i64) (w i64) (h i64)) -> str
+  (cat (byte-ch id) (byte-ch kind) (byte-ch blend) (byte-ch op) (byte-ch fl)
+       (u16-le x) (u16-le y) (u16-le w) (u16-le h)))
+
+(def- make-recipe ((seed i64) (cfg10 i64) (steps i64) (aspect i64) (style i64) (chaos i64)
+                   (cref i64) (sref i64) (pr str) (ng str)) -> str
+  (cat (u32-le seed) (u16-le cfg10) (u16-le steps)
+       (byte-ch aspect) (byte-ch style) (byte-ch chaos) (byte-ch 0)
+       (u32-le cref) (u32-le sref) (u16-le (len pr)) (u16-le (len ng))
+       pr ng))
 
 (def- score-entry ((sc i64) (lv i64) (w-bps i64)) -> str
   (cat (byte-ch sc) (byte-ch lv) (u16-le w-bps)))
@@ -323,9 +345,170 @@
                              (str-contains? j "\"fnv1a_32\":3214735720")
                              (str-contains? j "\"over_budget\":true")))
                       pf45))
-         (passed (car pf46))
-         (failed (cdr pf46)))
-    (print (cat "[OPS-LEAF-TEST] 10 Pure-Alien leaf libraries: "
+         ;; --- ops.comic_brush_stroke ---
+         (br-ok (cat (u16-le 5) (byte-ch 3) (byte-ch 20)
+                     (brush-pt 10 20 800)
+                     (brush-pt 30 60 800)
+                     (brush-pt 50 40 900)
+                     (brush-pt 70 80 800)
+                     (brush-pt 90 100 800)))
+         (br-1 (cat (u16-le 1) (byte-ch 1) (byte-ch 0) (brush-pt 12 34 500)))
+         (br-2 (cat (u16-le 2) (byte-ch 1) (byte-ch 0) (brush-pt 10 10 400) (brush-pt 20 30 600)))
+         (pf47 (check "brush-validate-bounds"
+                      (and (fx= (br/brush-stroke-validate br-ok) 0)
+                           (fx= (br/brush-stroke-validate (cat (u16-le 0) (byte-ch 3) (byte-ch 0))) -2)
+                           (fx= (br/brush-stroke-validate (cat (u16-le 257) (byte-ch 3) (byte-ch 0))) -2)
+                           (fx= (br/brush-stroke-validate (cat (u16-le 1) (byte-ch 0) (byte-ch 0) (brush-pt 0 0 0))) -3)
+                           (fx= (br/brush-stroke-validate (cat (u16-le 1) (byte-ch 17) (byte-ch 0) (brush-pt 0 0 0))) -3)
+                           (fx= (br/brush-stroke-validate (cat (u16-le 1) (byte-ch 1) (byte-ch 51) (brush-pt 0 0 0))) -4)
+                           (fx= (br/brush-stroke-validate (cat (u16-le 1) (byte-ch 1) (byte-ch 0) (brush-pt 16385 0 0))) -5)
+                           (fx= (br/brush-stroke-validate (cat (u16-le 1) (byte-ch 1) (byte-ch 0) (brush-pt 0 0 1001))) -5)
+                           (fx= (br/brush-stroke-validate "ab") -1))
+                      pf46))
+         (pf48 (check "brush-json-smooth-and-taper"
+                      (let ((j (br/brush-stroke-json br-ok)))
+                        (and (str-contains? j "\"valid\":true,\"points\":5")
+                             (str-contains? j "\"bbox\":[10,20,90,100]")
+                             (str-contains? j "\"svg_path\":\"M10 20 ")
+                             (str-contains? j " Q")
+                             (str-contains? j " L90 100\"")
+                             (str-contains? j "[10,20,800]")))
+                      pf47))
+         (pf49 (check "brush-1pt-and-2pt-paths"
+                      (and (equal (br/brush-stroke-svg-path br-1) "M12 34")
+                           (equal (br/brush-stroke-svg-path br-2) "M10 10 L20 30")
+                           (equal (br/brush-stroke-svg-path "bad") ""))
+                      pf48))
+         ;; --- ops.comic_panel_templates ---
+         (pf50 (check "tmpl-panel-counts-and-oob"
+                      (and (fx= (tmpl/template-panel-count 0) 4)
+                           (fx= (tmpl/template-panel-count 1) 4)
+                           (fx= (tmpl/template-panel-count 2) 4)
+                           (fx= (tmpl/template-panel-count 3) 6)
+                           (fx= (tmpl/template-panel-count 4) 4)
+                           (fx= (tmpl/template-panel-count 5) 3)
+                           (fx= (tmpl/template-panel-count -1) -1)
+                           (fx= (tmpl/template-panel-count 6) -1))
+                      pf49))
+         (pf51 (check "tmpl-grid2x2-ltr-vs-rtl"
+                      (let ((ltr (tmpl/template-layout-json 2 800 1000 12 20 0))
+                            (rtl (tmpl/template-layout-json 2 800 1000 12 20 1)))
+                        (and (str-contains? ltr "\"panel_count\":4")
+                             (str-contains? ltr "\"index\":1,\"reading_order\":1,\"x\":20")
+                             (str-contains? rtl "\"rtl\":true")
+                             (str-contains? rtl "\"index\":1,\"reading_order\":1,\"x\":406")))
+                      pf50))
+         (pf52 (check "tmpl-shonen-diagonal-and-splash"
+                      (let ((sh (tmpl/template-layout-json 4 800 1200 14 16 0))
+                            (sp (tmpl/template-layout-json 5 800 1200 14 16 1))
+                            (wk (tmpl/template-layout-json 1 800 1200 10 16 0)))
+                        (and (str-contains? sh "\"slant_px\":12")
+                             (str-contains? sp "\"template_name\":\"splash_hero\",\"rtl\":true")
+                             (str-contains? wk "\"template_name\":\"four_koma\"")))
+                      pf51))
+         (pf53 (check "tmpl-invalid-args-rejected"
+                      (and (str-contains? (tmpl/template-layout-json 6 800 1000 10 10 0) "\"error_code\":-1")
+                           (str-contains? (tmpl/template-layout-json 0 63 1000 0 0 0) "\"error_code\":-2")
+                           (str-contains? (tmpl/template-layout-json 0 800 1000 -1 0 0) "\"error_code\":-3")
+                           (str-contains? (tmpl/template-layout-json 0 800 1000 10 10 2) "\"error_code\":-4"))
+                      pf52))
+         (pf54 (check "tmpl-reflow-overflow-and-empty"
+                      (let ((ov (tmpl/template-reflow-json 6 2))
+                            (em (tmpl/template-reflow-json 2 3)))
+                        (and (str-contains? ov "\"overflow_count\":2,\"empty_slots\":0")
+                             (str-contains? ov "\"src_panel\":5,\"dst_slot\":1,\"overflow\":true")
+                             (str-contains? em "\"overflow_count\":0,\"empty_slots\":4")))
+                      pf53))
+         ;; --- ops.comic_recipe_graph ---
+         (rcp-base (make-recipe 305419896 75 28 2 3 20 12345 67890 "cyber \"lotus\" rain" "blur,text"))
+         (rcp-fork (make-recipe 305419896 80 28 2 3 45 12345 99999 "cyber \"lotus\" rain" "blur,text"))
+         (rcp-hi-seed (make-recipe 3735928559 70 20 0 0 0 0 0 "a" ""))
+         (pf55 (check "rcp-validate-boundaries"
+                      (and (fx= (rcp/recipe-validate rcp-base) 0)
+                           (fx= (rcp/recipe-validate rcp-hi-seed) 0)
+                           (fx= (rcp/recipe-validate "short") -1)
+                           (fx= (rcp/recipe-validate (make-recipe 1 9 20 0 0 0 0 0 "" "")) -2)
+                           (fx= (rcp/recipe-validate (make-recipe 1 301 20 0 0 0 0 0 "" "")) -2)
+                           (fx= (rcp/recipe-validate (make-recipe 1 70 0 0 0 0 0 0 "" "")) -2)
+                           (fx= (rcp/recipe-validate (make-recipe 1 70 151 0 0 0 0 0 "" "")) -2)
+                           (fx= (rcp/recipe-validate (make-recipe 1 70 20 5 0 0 0 0 "" "")) -3)
+                           (fx= (rcp/recipe-validate (make-recipe 1 70 20 0 16 0 0 0 "" "")) -3)
+                           (fx= (rcp/recipe-validate (make-recipe 1 70 20 0 0 101 0 0 "" "")) -3))
+                      pf54))
+         (pf56 (check "rcp-json-and-esc-and-fp"
+                      (let ((j (rcp/recipe-json rcp-base))
+                            (fp (rcp/recipe-fingerprint-u32 rcp-base)))
+                        (and (fx> fp 0)
+                             (fx<= fp 4294967295)
+                             (str-contains? j "\"aspect\":\"9:16\"")
+                             (str-contains? j "\\\"lotus\\\"")
+                             (str-contains? j (cat "\"fingerprint_u32\":" (number-to-string fp)))))
+                      pf55))
+         (pf57 (check "rcp-variant-seed-deterministic"
+                      (let ((s1 (rcp/recipe-variant-seed-u32 3735928559 1 25))
+                            (s2 (rcp/recipe-variant-seed-u32 3735928559 2 25)))
+                        (and (fx> s1 0)
+                             (fx> s2 0)
+                             (not (fx= s1 s2))
+                             (fx= (rcp/recipe-variant-seed-u32 3735928559 0 25) 0)
+                             (fx= (rcp/recipe-variant-seed-u32 3735928559 17 25) 0)
+                             (fx= (rcp/recipe-variant-seed-u32 3735928559 1 101) 0)))
+                      pf56))
+         (pf58 (check "rcp-remix-diff-3-fields"
+                      (let ((dj (rcp/recipe-remix-diff-json rcp-base rcp-fork))
+                            (same (rcp/recipe-remix-diff-json rcp-base rcp-base)))
+                        (and (str-contains? dj "\"changed_count\":3")
+                             (str-contains? dj "\"changed_fields\":[\"cfg_x10\",\"chaos\",\"sref_hash\"]")
+                             (str-contains? dj "\"same_fingerprint\":false")
+                             (str-contains? same "\"changed_count\":0")
+                             (str-contains? same "\"same_fingerprint\":true")))
+                      pf57))
+         ;; --- ops.comic_layer_stack ---
+         (lyr-ok (cat (u16-le 800) (u16-le 1200) (byte-ch 4) (byte-ch 0) (u16-le 0)
+                      (layer-entry 1 0 0 100 1 0 0 800 1200)
+                      (layer-entry 2 2 1 80 5 100 100 900 1000)
+                      (layer-entry 3 4 0 100 9 0 0 400 400)
+                      (layer-entry 4 5 0 0 1 0 0 200 100)))
+         (lyr-flat (cat (u16-le 400) (u16-le 300) (byte-ch 1) (byte-ch 0) (u16-le 1)
+                        (layer-entry 1 0 0 100 1 0 0 400 300)))
+         (pf59 (check "lyr-validate-errors"
+                      (and (fx= (lyr/layer-stack-validate lyr-ok) 0)
+                           (fx= (lyr/layer-stack-validate lyr-flat) 0)
+                           (fx= (lyr/layer-stack-validate "short") -1)
+                           (fx= (lyr/layer-stack-validate (cat (u16-le 0) (u16-le 100) (byte-ch 1) (byte-ch 0) (u16-le 0)
+                                                               (layer-entry 1 0 0 100 1 0 0 10 10))) -2)
+                           (fx= (lyr/layer-stack-validate (cat (u16-le 400) (u16-le 300) (byte-ch 2) (byte-ch 0) (u16-le 0)
+                                                               (layer-entry 7 0 0 100 1 0 0 10 10)
+                                                               (layer-entry 7 1 0 100 1 0 0 10 10))) -3)
+                           (fx= (lyr/layer-stack-validate (cat (u16-le 400) (u16-le 300) (byte-ch 1) (byte-ch 0) (u16-le 0)
+                                                               (layer-entry 1 6 0 100 1 0 0 10 10))) -4)
+                           (fx= (lyr/layer-stack-validate (cat (u16-le 400) (u16-le 300) (byte-ch 1) (byte-ch 0) (u16-le 0)
+                                                               (layer-entry 1 0 0 101 1 0 0 10 10))) -4)
+                           (fx= (lyr/layer-stack-validate (cat (u16-le 400) (u16-le 300) (byte-ch 1) (byte-ch 0) (u16-le 0)
+                                                               (layer-entry 1 0 0 100 16 0 0 10 10))) -4)
+                           (fx= (lyr/layer-stack-validate (cat (u16-le 400) (u16-le 300) (byte-ch 1) (byte-ch 0) (u16-le 0)
+                                                               (layer-entry 1 0 0 100 1 0 0 0 10))) -5)
+                           (fx= (lyr/layer-stack-validate (cat (u16-le 400) (u16-le 300) (byte-ch 1) (byte-ch 0) (u16-le 1)
+                                                               (layer-entry 1 0 0 100 1 100 0 301 100))) -6))
+                      pf58))
+         (pf60 (check "lyr-summary-and-flatten-json"
+                      (let ((sm (lyr/layer-stack-summary lyr-ok))
+                            (fj (lyr/layer-stack-flatten-json lyr-ok))
+                            (ff (lyr/layer-stack-flatten-json lyr-flat)))
+                        ;; vis=4, masked=1 (<<8), alpha_lock=1 (<<16), oob=1 (<<24)
+                        (and (fx= (fxand sm 255) 4)
+                             (fx= (fxand (fxshr sm 8) 255) 1)
+                             (fx= (fxand (fxshr sm 16) 255) 1)
+                             (fx= (fxand (fxshr sm 24) 255) 1)
+                             (str-contains? fj "\"active_draw_count\":3")
+                             (str-contains? fj "\"export_mode\":\"psd_layered\"")
+                             (str-contains? fj "\"psd_blend_key\":\"mul \"")
+                             (str-contains? fj "\"cw\":700")
+                             (str-contains? ff "\"export_mode\":\"flat_raster\"")))
+                      pf59))
+         (passed (car pf60))
+         (failed (cdr pf60)))
+    (print (cat "[OPS-LEAF-TEST] 14 Pure-Alien leaf libraries: "
                 (number-to-string passed) " passed, "
                 (number-to-string failed) " failed"))
     (if (fx= failed 0) 0 1)))

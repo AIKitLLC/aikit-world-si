@@ -1,0 +1,152 @@
+;;; wasm/ops/comic_brush_stroke.aln -- [LEAF] Pure-Alien (--caps none --strict-types) Brush Stroke Stabilizer.
+;;; Zero internal world.* or sibling imports. Zero floating-point host math.
+;;; Implements centered integer moving-average stabilization + endpoint pressure taper + quadratic Bezier SVG path.
+;;; Binary packet layout (little-endian, 4 + 6*count bytes, max 1540 B):
+;;;   header[0..1] = count     (u16le, 1..256)
+;;;   header[2]    = window    (u8, 1..16)
+;;;   header[3]    = taper_pct (u8, 0..50)
+;;;   point i @ 4+6*i:
+;;;     +0..+1 x (u16le, 0..16384), +2..+3 y (u16le, 0..16384), +4..+5 pressure (u16le, 0..1000)
+;;; Error codes:
+;;;   -1 bad length  -2 bad count (1..256)  -3 bad window (1..16)  -4 bad taper_pct (0..50)  -5 coord/pressure oob
+
+(module ops.comic_brush_stroke
+  (export brush-stroke-validate
+          brush-stroke-svg-path
+          brush-stroke-json)
+
+  (def- dec-u16-le ((s str) (off i64)) -> i64
+    (fx+ (byte s off) (fxshl (byte s (fx+ off 1)) 8)))
+
+  (def- pt-off ((i i64)) -> i64 (fx+ 4 (fx* i 6)))
+
+  (def- i-min ((a i64) (b i64)) -> i64 (if (fx<= a b) a b))
+  (def- i-max ((a i64) (b i64)) -> i64 (if (fx>= a b) a b))
+
+  (def- validate-points-loop ((pkt str) (i i64) (n i64)) -> i64
+    (if (fx>= i n)
+      0
+      (let* ((o (pt-off i))
+             (x (dec-u16-le pkt o))
+             (y (dec-u16-le pkt (fx+ o 2)))
+             (p (dec-u16-le pkt (fx+ o 4))))
+        (if (or (fx> x 16384) (fx> y 16384) (fx> p 1000))
+          -5
+          (validate-points-loop pkt (fx+ i 1) n)))))
+
+  ;; Validates packet header and all point bounds; returns 0 on valid or negative error code (-1..-5).
+  (def brush-stroke-validate ((pkt str)) -> i64
+    (let ((plen (len pkt)))
+      (if (fx< plen 4)
+        -1
+        (let ((cnt (dec-u16-le pkt 0))
+              (win (byte pkt 2))
+              (taper (byte pkt 3)))
+          (cond
+            ((or (fx< cnt 1) (fx> cnt 256)) -2)
+            ((or (fx< win 1) (fx> win 16)) -3)
+            ((fx> taper 50) -4)
+            ((not (fx= plen (fx+ 4 (fx* cnt 6)))) -1)
+            (t (validate-points-loop pkt 0 cnt)))))))
+
+  ;; Sums x, y, pressure over index range [j..hi] inclusive directly from packet bytes.
+  (def- sum-window ((pkt str) (j i64) (hi i64) (sx i64) (sy i64) (sp i64)) -> (pvec i64)
+    (if (fx> j hi)
+      (pvec-push (pvec-push (pvec-push (pvec-empty) sx) sy) sp)
+      (let ((o (pt-off j)))
+        (sum-window pkt (fx+ j 1) hi
+                    (fx+ sx (dec-u16-le pkt o))
+                    (fx+ sy (dec-u16-le pkt (fx+ o 2)))
+                    (fx+ sp (dec-u16-le pkt (fx+ o 4)))))))
+
+  ;; Computes stabilized (x, y, pressure) for point i with pinned endpoints and optional pressure taper.
+  (def- smooth-pt ((pkt str) (n i64) (win i64) (taper-n i64) (i i64)) -> (pvec i64)
+    (let* ((pinned (or (fx= i 0) (fx= i (fx- n 1)) (fx= win 1)))
+           (half (fx/ win 2))
+           (lo (if pinned i (i-max 0 (fx- i half))))
+           (hi (if pinned i (i-min (fx- n 1) (fx+ i half))))
+           (span (fx+ (fx- hi lo) 1))
+           (sums (sum-window pkt lo hi 0 0 0))
+           (sx (fx/ (pvec-ref sums 0) span))
+           (sy (fx/ (pvec-ref sums 1) span))
+           (sp-raw (fx/ (pvec-ref sums 2) span))
+           (dist (i-min i (fx- (fx- n 1) i)))
+           (sp (if (and (fx> taper-n 0) (fx< dist taper-n))
+                 (fx/ (fx* sp-raw (fx+ dist 1)) taper-n)
+                 sp-raw)))
+      (pvec-push (pvec-push (pvec-push (pvec-empty) sx) sy) sp)))
+
+  (def- build-svg-loop ((pkt str) (n i64) (win i64) (taper-n i64) (i i64)
+                        (prev-x i64) (prev-y i64) (acc str)) -> str
+    (if (fx>= i n)
+      acc
+      (let* ((pt (smooth-pt pkt n win taper-n i))
+             (x (pvec-ref pt 0))
+             (y (pvec-ref pt 1)))
+        (cond
+          ((fx= i (fx- n 1))
+           (cat acc " L" (number-to-string x) " " (number-to-string y)))
+          (t
+           (let ((mx (fx/ (fx+ prev-x x) 2))
+                 (my (fx/ (fx+ prev-y y) 2)))
+             (build-svg-loop pkt n win taper-n (fx+ i 1) x y
+                             (cat acc " Q" (number-to-string prev-x) " " (number-to-string prev-y)
+                                  " " (number-to-string mx) " " (number-to-string my)))))))))
+
+  ;; Emits quadratic Bezier SVG path string (smoothed via midpoint knots), or "" on invalid packet.
+  (def brush-stroke-svg-path ((pkt str)) -> str
+    (if (fx< (brush-stroke-validate pkt) 0)
+      ""
+      (let* ((n (dec-u16-le pkt 0))
+             (win (byte pkt 2))
+             (taper (byte pkt 3))
+             (taper-n (if (and (fx> taper 0) (fx>= n 3)) (i-max 1 (fx/ (fx* n taper) 100)) 0))
+             (p0 (smooth-pt pkt n win taper-n 0))
+             (x0 (pvec-ref p0 0))
+             (y0 (pvec-ref p0 1))
+             (head (cat "M" (number-to-string x0) " " (number-to-string y0))))
+        (cond
+          ((fx= n 1) head)
+          ((fx= n 2)
+           (let ((p1 (smooth-pt pkt n win taper-n 1)))
+             (cat head " L" (number-to-string (pvec-ref p1 0)) " " (number-to-string (pvec-ref p1 1)))))
+          (t
+           (let ((p1 (smooth-pt pkt n win taper-n 1)))
+             (build-svg-loop pkt n win taper-n 2 (pvec-ref p1 0) (pvec-ref p1 1)
+                             (cat head " L" (number-to-string (fx/ (fx+ x0 (pvec-ref p1 0)) 2))
+                                  " " (number-to-string (fx/ (fx+ y0 (pvec-ref p1 1)) 2))))))))))
+
+  (def- stats-and-pts-loop ((pkt str) (n i64) (win i64) (taper-n i64) (i i64)
+                            (min-x i64) (min-y i64) (max-x i64) (max-y i64)
+                            (sum-p i64) (max-p i64) (pts-acc str)) -> str
+    (if (fx>= i n)
+      (cat "{\"valid\":true,\"points\":" (number-to-string n)
+           ",\"avg_pressure\":" (number-to-string (fx/ sum-p n))
+           ",\"max_pressure\":" (number-to-string max-p)
+           ",\"bbox\":[" (number-to-string min-x) "," (number-to-string min-y)
+           "," (number-to-string max-x) "," (number-to-string max-y) "]"
+           ",\"svg_path\":\"" (brush-stroke-svg-path pkt) "\""
+           ",\"pts\":" pts-acc "]"
+           ",\"engine\":\"alien-comic-brush-stroke\"}")
+      (let* ((pt (smooth-pt pkt n win taper-n i))
+             (x (pvec-ref pt 0))
+             (y (pvec-ref pt 1))
+             (p (pvec-ref pt 2))
+             (sep (if (fx= i 0) "" ","))
+             (item (cat sep "[" (number-to-string x) "," (number-to-string y) "," (number-to-string p) "]")))
+        (stats-and-pts-loop pkt n win taper-n (fx+ i 1)
+                            (i-min min-x x) (i-min min-y y)
+                            (i-max max-x x) (i-max max-y y)
+                            (fx+ sum-p p) (i-max max-p p)
+                            (cat pts-acc item)))))
+
+  ;; Public stabilized stroke JSON emitter (bbox, avg/max pressure, quadratic svg_path, smoothed pts).
+  (def brush-stroke-json ((pkt str)) -> str
+    (let ((err (brush-stroke-validate pkt)))
+      (if (fx< err 0)
+        (cat "{\"valid\":false,\"error_code\":" (number-to-string err) "}")
+        (let* ((n (dec-u16-le pkt 0))
+               (win (byte pkt 2))
+               (taper (byte pkt 3))
+               (taper-n (if (and (fx> taper 0) (fx>= n 3)) (i-max 1 (fx/ (fx* n taper) 100)) 0)))
+          (stats-and-pts-loop pkt n win taper-n 0 16384 16384 0 0 0 0 "["))))))

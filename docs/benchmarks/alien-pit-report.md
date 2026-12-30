@@ -1,31 +1,43 @@
-# Pure-Alien Mutation Testing Report (`alien-pit v2.0.0` — All 21/21 Modules)
+# Pure-Alien Mutation Testing Report (`alien-pit v2.0.0` — All 25/25 Modules)
 
-> Integrated HEAD: `9c2955c` (`feat/intensive-leaf-perf-pit-bench`, base `bc1e5ca`) | Platform: `aarch64-apple-darwin` | Engine: `alien-pit v2.0.0` (15 mutator families, zero Python, sibling repo untouched).
+> Integrated HEAD: `3923292` (`feat/wave3-smooth-create-30-learnings`, base `bc1e5ca`) | Platform: `aarch64-apple-darwin` | Engine: `alien-pit v2.0.0` (15 mutator families, zero Python, sibling repo untouched).
 
-## Executive Summary (`--kinds fast`, 21/21 Pure-Alien Modules, `0` Unviable)
+## Executive Summary (`--kinds fast`, 25/25 Pure-Alien Modules, `0` Unviable)
 
 | Scope | Modules | Mutants | Baseline Score | After Score | Delta | After Effective* | Unviable | Wall Time (After) | Peak RSS / Footprint (After) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
 | `src/world/*.aln` | 11 | 471 | 60.30% (283+1) | **95.33%** (447+2) | **+35.03 pp** | **99.34%** (19 eq) | 0 | 566.3 s (0.832 mut/s) | — |
-| `wasm/ops/*.aln` | 10 | 636 | 51.10% (324+1) | **75.63%** (480+1) | **+24.53 pp** | **80.84%** (41 eq) | 0 | 221.2 s (2.875 mut/s) | — |
-| **Total (ALL Pure-Alien)** | **21** | **1107** | **55.01%** (607+2) | **84.01%** (927+3) | **+29.00 pp** | **88.83%** (60 eq) | **0** | **787.5 s** (1.406 mut/s) | **484.8 MiB / 6.5 MiB** |
+| `wasm/ops/*.aln` (all) | 14 | 865 | 53.87% (465+1) | **78.96%** (682+1) | **+25.09 pp** | **85.70%** (68 eq) | 0 | 250.7 s (3.451 mut/s) | — |
+| **Wave 3 new leaves** | 4 | 229 | 61.57% (141+0) | **88.21%** (202+0) | **+26.64 pp** | **100.00%** (27 eq) | 0 | 29.4 s (7.781 mut/s) | 118.8 MiB / 5.9 MiB |
+| **Total (ALL Pure-Alien)** | **25** | **1336** | **56.14%** (748+2) | **84.73%** (1129+3) | **+28.59 pp** | **90.63%** (87 eq) | **0** | **817.0 s** (1.635 mut/s) | **484.8 MiB / 6.5 MiB** |
 | Deep 15-family sample: `comic_zip_guard.aln` | 1 | 14 | 28.57% (3+1) | **78.57%** (10+1) | **+50.00 pp** | 84.62% (1 eq) | 0 | 19.7 s | 91.3 MiB / 2.3 MiB |
 
-\*Effective score excludes manually triaged provably equivalent mutants (`(killed + timeout) / (total - equivalent)`). `alien-pit` static equivalent pruner detected `0` equivalents across all `6,200` scan sites (`21/21` files); all `60` equivalents were verified by hand.
+*Effective score excludes manually triaged provably equivalent mutants (`(killed + timeout) / (total - equivalent)`). `alien-pit` static equivalent pruner detected `0` equivalents across all `8,014` scan sites (`25/25` files); all `87` equivalents (`60` prior + `27` Wave 3) were verified by hand.
 
-## `alien-pit v2.0.0` Build, Scan & Schemata Telemetry (`21/21` Modules)
+## Wave 3 Creative Leaves (`4` New ABI v4 Modules, `--kinds fast`, Live `3923292`)
+
+| Module | Scan (15 fam) | Mutants | Before | After | Delta | After Eff | Equiv | Gaps | Before ms | After ms | mut/s (After) | Peak RSS (Base / After) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| `wasm/ops/comic_brush_stroke.aln` | 331 | 53 | 52.83% (28+0) | **77.36%** (41+0) | **+24.53 pp** | **100.00%** | 12 | 0 | 12229 | 7057 | 7.51 | 102.4 MiB / 116.1 MiB |
+| `wasm/ops/comic_layer_stack.aln` | 501 | 72 | 75.00% (54+0) | **94.44%** (68+0) | **+19.44 pp** | **100.00%** | 4 | 0 | 18995 | 9375 | 7.68 | 110.1 MiB / 118.8 MiB |
+| `wasm/ops/comic_panel_templates.aln` | 572 | 50 | 46.00% (23+0) | **82.00%** (41+0) | **+36.00 pp** | **100.00%** | 9 | 0 | 13290 | 6006 | 8.325 | 88.3 MiB / 88.8 MiB |
+| `wasm/ops/comic_recipe_graph.aln` | 410 | 54 | 66.67% (36+0) | **96.30%** (52+0) | **+29.63 pp** | **100.00%** | 2 | 0 | 12561 | 6994 | 7.721 | 109.2 MiB / 116.6 MiB |
+
+Wave 3 baseline peak RSS/footprint: **110.1 MiB / 5.9 MiB** (57.1 s, 4.012 mut/s). Wave 3 AFTER peak RSS/footprint: **118.8 MiB / 5.9 MiB** (29.4 s, 7.781 mut/s).
+
+## `alien-pit v2.0.0` Build, Scan & Schemata Telemetry (`25/25` Modules)
 
 | Operation | Measured Result |
 | :--- | :--- |
-| Build `build/alien-pit` (`-O2`) | **1,079,144 B** in **18.85 s** (8 s user / 1.32 s sys); max RSS **942.3 MiB** (driver peak footprint **4.3 MiB**) |
+| Build `build/alien-pit` (`-O2`) | **1,079,144 B** in **18.85 s** (8 s user / 1.32 s sys, R1 timed); max RSS **942.3 MiB** (driver peak footprint **4.3 MiB**); Wave 3 clean rebuild **12.24 s** |
 | Scan `src/world` (11 files, 15 families) | **3010** sites (`fast`: 471) |
-| Scan `wasm/ops` (10 files, 15 families) | **3190** sites (`fast`: 636) |
-| Total 15-family scan sites | **6200** sites across **21** Pure-Alien modules |
-| Balanced BST Schemata emission | **21/21** modules emitted cleanly (`rc=0`) via `bash tools/run_alien_pit.sh ci-fast --kinds all` |
-| Static equivalent pruner (`equivalents`) | **0** flagged across 21/21 modules (honest tool gap) |
-| Round 4 uncontended throughput | **756** mutants in **170.8 s** (**4.43 mut/s** aggregate across 9 live runs; pure-core leaves peak at ~5.5 mut/s) |
+| Scan `wasm/ops` (14 files, 15 families) | **5004** sites (`fast`: 865; Wave 3 new 4: 1814 all / 229 fast) |
+| Total 15-family scan sites | **8014** sites across **25** Pure-Alien modules |
+| Balanced BST Schemata emission | **25/25 (rc=0)** via `bash tools/run_alien_pit.sh ci-fast --kinds all` |
+| Static equivalent pruner (`equivalents`) | **0** flagged across 25/25 modules (honest tool gap) |
+| Wave 3 uncontended throughput | **229** mutants in **29.4 s** (**7.781 mut/s** aggregate across 4 isolated leaf drivers) |
 
-## Per-Module BEFORE vs AFTER Matrix (`--kinds fast`, ALL 21/21 Modules)
+## Per-Module BEFORE vs AFTER Matrix (`--kinds fast`, ALL 25/25 Modules)
 
 | Module | Source | Mutants | Before | After | Delta | After K+T/S | Equiv | Gaps | After ms | mut/s | Peak RSS |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -41,12 +53,16 @@
 | `src/world/typesetting_export_worker.aln` | R1 `bc1e5ca` | 67 | 52.23% | **86.56%** | +34.33 pp | 57+1/9 | 9 | 0 | 51770 | 1.294 | 445.6 MiB |
 | `src/world/ucg_ip_graph.aln` | R4 live | 73 | 60.27% | **95.89%** | +35.62 pp | 70+0/3 | 3 | 0 | 28262 | 2.583 | 407.7 MiB |
 | `wasm/ops/comic_audio_wav.aln` | R4 live | 8 | 25.00% | **62.50%** | +37.50 pp | 5+0/3 | 3 | 0 | 5202 | 1.538 | 131.5 MiB |
+| `wasm/ops/comic_brush_stroke.aln` | W3 live | 53 | 52.83% | **77.36%** | +24.53 pp | 41+0/12 | 12 | 0 | 7057 | 7.51 | 116.1 MiB |
 | `wasm/ops/comic_camera_3d.aln` | R1 `bc1e5ca` | 12 | 0.00% | **50.00%** | +50.00 pp | 6+0/6 | 6 | 0 | 5646 | 2.125 | 76.2 MiB |
 | `wasm/ops/comic_color_contrast.aln` | R4 live | 103 | 68.93% | **78.64%** | +9.71 pp | 81+0/22 | 3 | 19 | 16333 | 6.306 | 100.3 MiB |
+| `wasm/ops/comic_layer_stack.aln` | W3 live | 72 | 75.00% | **94.44%** | +19.44 pp | 68+0/4 | 4 | 0 | 9375 | 7.68 | 118.8 MiB |
 | `wasm/ops/comic_panel_qc.aln` | R4 live | 173 | 65.31% | **79.19%** | +13.88 pp | 137+0/36 | 10 | 26 | 24280 | 7.125 | 124.3 MiB |
+| `wasm/ops/comic_panel_templates.aln` | W3 live | 50 | 46.00% | **82.00%** | +36.00 pp | 41+0/9 | 9 | 0 | 6006 | 8.325 | 88.8 MiB |
 | `wasm/ops/comic_pdf_booklet.aln` | R4 live | 23 | 4.34% | **91.30%** | +86.96 pp | 21+0/2 | 2 | 0 | 10088 | 2.28 | 386.0 MiB |
 | `wasm/ops/comic_prompt_budget.aln` | R4 live | 59 | 42.37% | **88.13%** | +45.76 pp | 52+0/7 | 6 | 1 | 11684 | 5.05 | 100.9 MiB |
 | `wasm/ops/comic_raster_png.aln` | R1 `bc1e5ca` | 8 | 0.00% | **50.00%** | +50.00 pp | 4+0/4 | 4 | 0 | 96364 | 0.083 | 484.8 MiB |
+| `wasm/ops/comic_recipe_graph.aln` | W3 live | 54 | 66.67% | **96.30%** | +29.63 pp | 52+0/2 | 2 | 0 | 6994 | 7.721 | 116.6 MiB |
 | `wasm/ops/comic_text_qc.aln` | R4 live | 108 | 42.59% | **64.81%** | +22.22 pp | 69+1/38 | 2 | 36 | 19889 | 5.43 | 119.9 MiB |
 | `wasm/ops/comic_weighted_scorer.aln` | R4 live | 140 | 47.14% | **73.57%** | +26.43 pp | 103+0/37 | 5 | 32 | 24238 | 5.776 | 125.3 MiB |
 | `wasm/ops/comic_zip_guard.aln` | R1 `bc1e5ca` | 2 | 50.00% | **100.00%** | +50.00 pp | 2+0/0 | 0 | 0 | 7524 | 0.266 | 85.4 MiB |
@@ -54,15 +70,16 @@
 ## Added Test Suites (Existing Suites Untouched)
 
 - `tests/pit_world_extra_test.aln` — **34/34 passing**, `--fmt-check` PASS (kills boundary/role/hex/slug/clamp/empty-peer/touching-edge/tie-order/case-fold/gen1/error-message mutants across all 11 `src/world/*.aln` modules).
-- `tests/pit_ops_extra_test.aln` — **17/17 passing**, `--fmt-check` PASS (covers ALL 10 `wasm/ops/*.aln` leaves: valid STORE-mode PKZIP, valid SOF0 JPEG packs incl. trailing-bytes & 24-panel, PNG IHDR `16`/`1600`, WAV clamp/freq, 3D `wrap-deg`/`rz<60`/exact coords, `comic_text_qc` UTF-8/escape/wrap, `comic_weighted_scorer` 30-axis/compare/error codes, `comic_color_contrast` exact WCAG thresholds/bubble legibility, `comic_panel_qc` LTR/RTL/Webtoon/bleed/margin/degenerate bounds, `comic_prompt_budget` UTF-8 boundary/truncation/token budget).
+- `tests/pit_ops_extra_test.aln` — **21/21 passing**, `--fmt-check` PASS (covers ALL 14 `wasm/ops/*.aln` leaves: prior 10 leaves plus Wave 3 `comic_brush_stroke` max bounds/taper/exact `pts` & `avg_pressure`, `comic_panel_templates` `64`/`16384`/narrow-gutter/`col-w=16`/`row-h=12`/loop-end/exact reflow `1`/`4`/`24`, `comic_recipe_graph` `cfg`/`steps`/`aspect`/`style`/`chaos`/`rsv`/`pr_len`/`ng_len`/`base-seed`/`variant-idx`/JSON escapes + trailing slice, `comic_layer_stack` `cw`/`ch`/`lc=16`/`kind=5`/`blend=3`/`h=0`/`plen=8`/`rsv`/`cfl`/`clip-h`/zero clipped dim/`psd_layered` single-blend & two-normal triggers).
 
 ## Compatibility Notes & Tooling Quirks
 
-1. **`schemata` on `--caps none` library modules:** `21/21` emit `rc=0`, while compiling standalone requires providing `(pit-active-id)` via `--id-expr` or test-time stub; APFS copy-on-write `--jobs 8 --stage-dir .` leaves every source file unmodified.
-2. **Worker `build/` exclusion:** `alien-pit` excludes `build/` by default in staged workers, so `--build-cmd` writes `--bin ./r4_pit` / `--bin ./wt_pit` inside the worker root.
-3. **Per-leaf test driver speedup:** Extracting verbatim assertions for pure-core/PDF leaves avoids linking `svg + raster + png_enc` (~5×–23× faster). `comic_zip_guard` and `comic_raster_png` baseline ran directly against `tests/ops_leaf_test.aln`.
+1. **`schemata` on `--caps none` library modules:** `25/25` emit `rc=0`, while compiling standalone requires providing `(pit-active-id)` via `--id-expr` or test-time stub; APFS copy-on-write `--jobs 8 --stage-dir .` leaves every source file unmodified.
+2. **Worker `build/` exclusion:** `alien-pit` excludes `build/` by default in staged workers, so `--build-cmd` writes `--bin ./w3_pit` / `--bin ./wt_pit` inside the worker root and passes absolute paths for driver files stored under `build/`.
+3. **Per-leaf test driver speedup:** Extracting verbatim assertions for pure-core/PDF/Wave-3 leaves avoids linking `svg + raster + png_enc` (~5×–23× faster; Wave 3 leaf drivers compile in ~205–254 ms at `-O0`).
+4. **Unchanged prior modules:** `git diff fc17e42..3923292 -- src/world wasm/ops` confirms zero edits to any of the prior 21 `.aln` modules (only `wasm/ops/README.md` and the 4 new leaves were added).
 
-## Remaining Real Test Gaps (`117` Surviving Mutants)
+## Remaining Real Test Gaps (`117` Surviving Mutants — `0` in Wave 3)
 
 | Module | Line:Col | Kind | Function | Mutation |
 | :--- | :--- | :--- | :--- | :--- |
@@ -184,74 +201,101 @@
 | `wasm/ops/comic_weighted_scorer.aln` | L298:27 | `boundary` | `score-packet-compare-json` | `fx<` -> `fx<=` |
 | `wasm/ops/comic_weighted_scorer.aln` | L298:27 | `cond_neg` | `score-packet-compare-json` | `fx<` -> `fx>=` |
 
-## Provably Equivalent Mutants (`60` Triaged Manually)
+## Provably Equivalent Mutants (`87` Triaged Manually — `60` Prior + `27` Wave 3)
 
-| Module | Line:Col | Kind | Function | Mutation |
-| :--- | :--- | :--- | :--- | :--- |
-| `src/world/aliendb_r2_store.aln` | L73:9 | `boundary` | `parse-cols-loop` | `fx>=` -> `fx>` |
-| `src/world/aliendb_r2_store.aln` | L74:39 | `boundary` | `parse-cols-loop` | `fx<` -> `fx<=` |
-| `src/world/attribution_evals.aln` | L173:27 | `boundary` | `sum-release-receipts` | `fx>` -> `fx>=` |
-| `src/world/governance_gates.aln` | L97:29 | `boundary` | `new-gatekeeper` | `fx<` -> `fx<=` |
-| `src/world/lww_replica_sync.aln` | L129:9 | `boundary` | `pick-newer-replica` | `fx>=` -> `fx>` |
-| `src/world/lww_replica_sync.aln` | L221:49 | `boundary` | `apply-lww-stage-switch` | `fx>` -> `fx>=` |
-| `src/world/media_render_workers.aln` | L141:11 | `boundary` | `validate-layered-asset` | `fx<=` -> `fx<` |
-| `src/world/typesetting_export_worker.aln` | L94:23 | `boundary` | `clamp-bubble-rect` | `fx<` -> `fx<=` |
-| `src/world/typesetting_export_worker.aln` | L94:40 | `boundary` | `clamp-bubble-rect` | `fx>` -> `fx>=` |
-| `src/world/typesetting_export_worker.aln` | L95:23 | `boundary` | `clamp-bubble-rect` | `fx<` -> `fx<=` |
-| `src/world/typesetting_export_worker.aln` | L95:40 | `boundary` | `clamp-bubble-rect` | `fx>` -> `fx>=` |
-| `src/world/typesetting_export_worker.aln` | L100:23 | `boundary` | `clamp-bubble-rect` | `fx<` -> `fx<=` |
-| `src/world/typesetting_export_worker.aln` | L100:38 | `boundary` | `clamp-bubble-rect` | `fx>` -> `fx>=` |
-| `src/world/typesetting_export_worker.aln` | L101:23 | `boundary` | `clamp-bubble-rect` | `fx<` -> `fx<=` |
-| `src/world/typesetting_export_worker.aln` | L101:38 | `boundary` | `clamp-bubble-rect` | `fx>` -> `fx>=` |
-| `src/world/typesetting_export_worker.aln` | L209:11 | `cond_neg` | `package-distribution-bundle` | `or` -> `and` |
-| `src/world/ucg_ip_graph.aln` | L116:14 | `boundary` | `parse-ucg-uri` | `fx<=` -> `fx<` |
-| `src/world/ucg_ip_graph.aln` | L121:22 | `boundary` | `parse-ucg-uri` | `fx<=` -> `fx<` |
-| `src/world/ucg_ip_graph.aln` | L126:22 | `boundary` | `parse-ucg-uri` | `fx<=` -> `fx<` |
-| `wasm/ops/comic_audio_wav.aln` | L16:24 | `boundary` | `fill-chime-samples` | `fx<` -> `fx<=` |
-| `wasm/ops/comic_audio_wav.aln` | L27:18 | `boundary` | `synth-panel-chime-wav` | `fx<` -> `fx<=` |
-| `wasm/ops/comic_audio_wav.aln` | L28:18 | `boundary` | `synth-panel-chime-wav` | `fx>` -> `fx>=` |
-| `wasm/ops/comic_camera_3d.aln` | L12:15 | `boundary` | `wrap-deg` | `fx>` -> `fx>=` |
-| `wasm/ops/comic_camera_3d.aln` | L12:41 | `boundary` | `wrap-deg` | `fx<` -> `fx<=` |
-| `wasm/ops/comic_camera_3d.aln` | L17:18 | `boundary` | `sin-milli` | `fx<` -> `fx<=` |
-| `wasm/ops/comic_camera_3d.aln` | L35:25 | `boundary` | `proj-pair-json` | `fx<` -> `fx<=` |
-| `wasm/ops/comic_camera_3d.aln` | L49:20 | `boundary` | `project-camera-rig-json` | `fx<` -> `fx<=` |
-| `wasm/ops/comic_camera_3d.aln` | L50:20 | `boundary` | `project-camera-rig-json` | `fx>` -> `fx>=` |
-| `wasm/ops/comic_color_contrast.aln` | L86:24 | `boundary` | `wcag-contrast-x100` | `fx>=` -> `fx>` |
-| `wasm/ops/comic_color_contrast.aln` | L87:24 | `boundary` | `wcag-contrast-x100` | `fx<=` -> `fx<` |
-| `wasm/ops/comic_color_contrast.aln` | L94:11 | `boundary` | `wcag-passes?` | `fx<` -> `fx<=` |
-| `wasm/ops/comic_panel_qc.aln` | L33:37 | `boundary` | `i-abs` | `fx<` -> `fx<=` |
-| `wasm/ops/comic_panel_qc.aln` | L34:45 | `boundary` | `i-min` | `fx<=` -> `fx<` |
-| `wasm/ops/comic_panel_qc.aln` | L35:45 | `boundary` | `i-max` | `fx>=` -> `fx>` |
-| `wasm/ops/comic_panel_qc.aln` | L40:14 | `boundary` | `rect-overlap-area` | `fx<=` -> `fx<` |
-| `wasm/ops/comic_panel_qc.aln` | L40:26 | `boundary` | `rect-overlap-area` | `fx<=` -> `fx<` |
-| `wasm/ops/comic_panel_qc.aln` | L40:38 | `boundary` | `rect-overlap-area` | `fx<=` -> `fx<` |
-| `wasm/ops/comic_panel_qc.aln` | L40:50 | `boundary` | `rect-overlap-area` | `fx<=` -> `fx<` |
-| `wasm/ops/comic_panel_qc.aln` | L46:19 | `boundary` | `rect-overlap-area` | `fx>` -> `fx>=` |
-| `wasm/ops/comic_panel_qc.aln` | L46:31 | `boundary` | `rect-overlap-area` | `fx>` -> `fx>=` |
-| `wasm/ops/comic_panel_qc.aln` | L60:15 | `boundary` | `aspect-ratio-ok?` | `fx<` -> `fx<=` |
-| `wasm/ops/comic_pdf_booklet.aln` | L55:47 | `boundary` | `place-jpegs-loop` | `fx<=` -> `fx<` |
-| `wasm/ops/comic_pdf_booklet.aln` | L86:12 | `boundary` | `render-comic-jpeg-pdf` | `fx<` -> `fx<=` |
-| `wasm/ops/comic_prompt_budget.aln` | L22:9 | `boundary` | `utf8-seq-len` | `fx<` -> `fx<=` |
-| `wasm/ops/comic_prompt_budget.aln` | L102:10 | `boundary` | `rune-end-le` | `fx>=` -> `fx>` |
-| `wasm/ops/comic_prompt_budget.aln` | L112:11 | `boundary` | `truncate-prompt-bytes` | `fx<=` -> `fx<` |
-| `wasm/ops/comic_prompt_budget.aln` | L113:11 | `boundary` | `truncate-prompt-bytes` | `fx>=` -> `fx>` |
-| `wasm/ops/comic_prompt_budget.aln` | L135:10 | `boundary` | `truncate-prompt-tokens` | `fx<=` -> `fx<` |
-| `wasm/ops/comic_prompt_budget.aln` | L145:21 | `boundary` | `prompt-metrics-json` | `fx<` -> `fx<=` |
-| `wasm/ops/comic_raster_png.aln` | L20:17 | `boundary` | `render-svg-to-png-sized` | `fx<` -> `fx<=` |
-| `wasm/ops/comic_raster_png.aln` | L21:17 | `boundary` | `render-svg-to-png-sized` | `fx>` -> `fx>=` |
-| `wasm/ops/comic_raster_png.aln` | L25:17 | `boundary` | `render-svg-to-png-sized` | `fx<` -> `fx<=` |
-| `wasm/ops/comic_raster_png.aln` | L26:17 | `boundary` | `render-svg-to-png-sized` | `fx>` -> `fx>=` |
-| `wasm/ops/comic_text_qc.aln` | L71:25 | `boundary` | `measure-reading-pacing-json` | `fx<` -> `fx<=` |
-| `wasm/ops/comic_text_qc.aln` | L78:56 | `boundary` | `measure-reading-pacing-json` | `fx<` -> `fx<=` |
-| `wasm/ops/comic_weighted_scorer.aln` | L47:13 | `boundary` | `validate-weights-bps` | `fx>=` -> `fx>` |
-| `wasm/ops/comic_weighted_scorer.aln` | L64:15 | `boundary` | `score-weighted-vectors-x100` | `fx<` -> `fx<=` |
-| `wasm/ops/comic_weighted_scorer.aln` | L64:25 | `boundary` | `score-weighted-vectors-x100` | `fx>` -> `fx>=` |
-| `wasm/ops/comic_weighted_scorer.aln` | L68:17 | `boundary` | `score-weighted-vectors-x100` | `fx<` -> `fx<=` |
-| `wasm/ops/comic_weighted_scorer.aln` | L91:15 | `boundary` | `score-level-vectors-x100` | `fx<` -> `fx<=` |
+| Module | Line:Col | Kind | Function | Mutation | Proof Note |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `src/world/aliendb_r2_store.aln` | L73:9 | `boundary` | `parse-cols-loop` | `fx>=` -> `fx>`  (prior manual proof) |
+| `src/world/aliendb_r2_store.aln` | L74:39 | `boundary` | `parse-cols-loop` | `fx<` -> `fx<=`  (prior manual proof) |
+| `src/world/attribution_evals.aln` | L173:27 | `boundary` | `sum-release-receipts` | `fx>` -> `fx>=`  (prior manual proof) |
+| `src/world/governance_gates.aln` | L97:29 | `boundary` | `new-gatekeeper` | `fx<` -> `fx<=`  (prior manual proof) |
+| `src/world/lww_replica_sync.aln` | L129:9 | `boundary` | `pick-newer-replica` | `fx>=` -> `fx>`  (prior manual proof) |
+| `src/world/lww_replica_sync.aln` | L221:49 | `boundary` | `apply-lww-stage-switch` | `fx>` -> `fx>=`  (prior manual proof) |
+| `src/world/media_render_workers.aln` | L141:11 | `boundary` | `validate-layered-asset` | `fx<=` -> `fx<`  (prior manual proof) |
+| `src/world/typesetting_export_worker.aln` | L94:23 | `boundary` | `clamp-bubble-rect` | `fx<` -> `fx<=`  (prior manual proof) |
+| `src/world/typesetting_export_worker.aln` | L94:40 | `boundary` | `clamp-bubble-rect` | `fx>` -> `fx>=`  (prior manual proof) |
+| `src/world/typesetting_export_worker.aln` | L95:23 | `boundary` | `clamp-bubble-rect` | `fx<` -> `fx<=`  (prior manual proof) |
+| `src/world/typesetting_export_worker.aln` | L95:40 | `boundary` | `clamp-bubble-rect` | `fx>` -> `fx>=`  (prior manual proof) |
+| `src/world/typesetting_export_worker.aln` | L100:23 | `boundary` | `clamp-bubble-rect` | `fx<` -> `fx<=`  (prior manual proof) |
+| `src/world/typesetting_export_worker.aln` | L100:38 | `boundary` | `clamp-bubble-rect` | `fx>` -> `fx>=`  (prior manual proof) |
+| `src/world/typesetting_export_worker.aln` | L101:23 | `boundary` | `clamp-bubble-rect` | `fx<` -> `fx<=`  (prior manual proof) |
+| `src/world/typesetting_export_worker.aln` | L101:38 | `boundary` | `clamp-bubble-rect` | `fx>` -> `fx>=`  (prior manual proof) |
+| `src/world/typesetting_export_worker.aln` | L209:11 | `cond_neg` | `package-distribution-bundle` | `or` -> `and`  (prior manual proof) |
+| `src/world/ucg_ip_graph.aln` | L116:14 | `boundary` | `parse-ucg-uri` | `fx<=` -> `fx<`  (prior manual proof) |
+| `src/world/ucg_ip_graph.aln` | L121:22 | `boundary` | `parse-ucg-uri` | `fx<=` -> `fx<`  (prior manual proof) |
+| `src/world/ucg_ip_graph.aln` | L126:22 | `boundary` | `parse-ucg-uri` | `fx<=` -> `fx<`  (prior manual proof) |
+| `wasm/ops/comic_audio_wav.aln` | L16:24 | `boundary` | `fill-chime-samples` | `fx<` -> `fx<=`  (prior manual proof) |
+| `wasm/ops/comic_audio_wav.aln` | L27:18 | `boundary` | `synth-panel-chime-wav` | `fx<` -> `fx<=`  (prior manual proof) |
+| `wasm/ops/comic_audio_wav.aln` | L28:18 | `boundary` | `synth-panel-chime-wav` | `fx>` -> `fx>=`  (prior manual proof) |
+| `wasm/ops/comic_brush_stroke.aln` | L23:45 | `boundary` | `i-min` | `fx<=` -> `fx<`  i-min: equal arms when a==b |
+| `wasm/ops/comic_brush_stroke.aln` | L24:45 | `boundary` | `i-max` | `fx>=` -> `fx>`  i-max: equal arms when a==b |
+| `wasm/ops/comic_brush_stroke.aln` | L74:26 | `boundary` | `smooth-pt` | `fx>` -> `fx>=`  smooth-pt: taper-n==0 implies (fx< dist 0) is always false (dist>=0) |
+| `wasm/ops/comic_brush_stroke.aln` | L81:10 | `boundary` | `build-svg-loop` | `fx>=` -> `fx>`  build-svg-loop: called only for n>=3 from i=2; line 87 returns at i==n-1 |
+| `wasm/ops/comic_brush_stroke.aln` | L103:28 | `cond_neg` | `brush-stroke-svg-path` | `and` -> `or`  brush-stroke-svg-path: taper-n affects only pressure, unused by SVG path |
+| `wasm/ops/comic_brush_stroke.aln` | L103:33 | `boundary` | `brush-stroke-svg-path` | `fx>` -> `fx>=`  brush-stroke-svg-path: taper-n affects only pressure, unused by SVG path |
+| `wasm/ops/comic_brush_stroke.aln` | L103:33 | `cond_neg` | `brush-stroke-svg-path` | `fx>` -> `fx<=`  brush-stroke-svg-path: taper-n affects only pressure, unused by SVG path |
+| `wasm/ops/comic_brush_stroke.aln` | L103:47 | `boundary` | `brush-stroke-svg-path` | `fx>=` -> `fx>`  brush-stroke-svg-path: taper-n affects only pressure, unused by SVG path |
+| `wasm/ops/comic_brush_stroke.aln` | L103:47 | `cond_neg` | `brush-stroke-svg-path` | `fx>=` -> `fx<`  brush-stroke-svg-path: taper-n affects only pressure, unused by SVG path |
+| `wasm/ops/comic_brush_stroke.aln` | L151:30 | `cond_neg` | `brush-stroke-json` | `and` -> `or`  brush-stroke-json: taper==0 or n<3 (taper<=50) yields taper-n=1, identity sp*1/1 |
+| `wasm/ops/comic_brush_stroke.aln` | L151:35 | `boundary` | `brush-stroke-json` | `fx>` -> `fx>=`  brush-stroke-json: taper==0 yields taper-n=1, identity sp*1/1 |
+| `wasm/ops/comic_brush_stroke.aln` | L151:49 | `boundary` | `brush-stroke-json` | `fx>=` -> `fx>`  brush-stroke-json: n==3 with taper<=50 gives floor(3*taper/100)<=1, so taper-n=1 |
+| `wasm/ops/comic_camera_3d.aln` | L12:15 | `boundary` | `wrap-deg` | `fx>` -> `fx>=`  (prior manual proof) |
+| `wasm/ops/comic_camera_3d.aln` | L12:41 | `boundary` | `wrap-deg` | `fx<` -> `fx<=`  (prior manual proof) |
+| `wasm/ops/comic_camera_3d.aln` | L17:18 | `boundary` | `sin-milli` | `fx<` -> `fx<=`  (prior manual proof) |
+| `wasm/ops/comic_camera_3d.aln` | L35:25 | `boundary` | `proj-pair-json` | `fx<` -> `fx<=`  (prior manual proof) |
+| `wasm/ops/comic_camera_3d.aln` | L49:20 | `boundary` | `project-camera-rig-json` | `fx<` -> `fx<=`  (prior manual proof) |
+| `wasm/ops/comic_camera_3d.aln` | L50:20 | `boundary` | `project-camera-rig-json` | `fx>` -> `fx>=`  (prior manual proof) |
+| `wasm/ops/comic_color_contrast.aln` | L86:24 | `boundary` | `wcag-contrast-x100` | `fx>=` -> `fx>`  (prior manual proof) |
+| `wasm/ops/comic_color_contrast.aln` | L87:24 | `boundary` | `wcag-contrast-x100` | `fx<=` -> `fx<`  (prior manual proof) |
+| `wasm/ops/comic_color_contrast.aln` | L94:11 | `boundary` | `wcag-passes?` | `fx<` -> `fx<=`  (prior manual proof) |
+| `wasm/ops/comic_layer_stack.aln` | L26:45 | `boundary` | `i-min` | `fx<=` -> `fx<`  i-min: equal arms when a==b |
+| `wasm/ops/comic_layer_stack.aln` | L146:27 | `boundary` | `flatten-loop` | `fx>` -> `fx>=`  flatten-loop: cx+w==cw gives cw-cx==w |
+| `wasm/ops/comic_layer_stack.aln` | L147:27 | `boundary` | `flatten-loop` | `fx>` -> `fx>=`  flatten-loop: cy+h==ch gives ch-cy==h |
+| `wasm/ops/comic_layer_stack.aln` | L183:26 | `boundary` | `layer-stack-flatten-json` | `fx>=` -> `fx>`  layer-stack-flatten-json: has-fx-blend is set only when emitted>=1, so tag!=100 |
+| `wasm/ops/comic_panel_qc.aln` | L33:37 | `boundary` | `i-abs` | `fx<` -> `fx<=`  (prior manual proof) |
+| `wasm/ops/comic_panel_qc.aln` | L34:45 | `boundary` | `i-min` | `fx<=` -> `fx<`  (prior manual proof) |
+| `wasm/ops/comic_panel_qc.aln` | L35:45 | `boundary` | `i-max` | `fx>=` -> `fx>`  (prior manual proof) |
+| `wasm/ops/comic_panel_qc.aln` | L40:14 | `boundary` | `rect-overlap-area` | `fx<=` -> `fx<`  (prior manual proof) |
+| `wasm/ops/comic_panel_qc.aln` | L40:26 | `boundary` | `rect-overlap-area` | `fx<=` -> `fx<`  (prior manual proof) |
+| `wasm/ops/comic_panel_qc.aln` | L40:38 | `boundary` | `rect-overlap-area` | `fx<=` -> `fx<`  (prior manual proof) |
+| `wasm/ops/comic_panel_qc.aln` | L40:50 | `boundary` | `rect-overlap-area` | `fx<=` -> `fx<`  (prior manual proof) |
+| `wasm/ops/comic_panel_qc.aln` | L46:19 | `boundary` | `rect-overlap-area` | `fx>` -> `fx>=`  (prior manual proof) |
+| `wasm/ops/comic_panel_qc.aln` | L46:31 | `boundary` | `rect-overlap-area` | `fx>` -> `fx>=`  (prior manual proof) |
+| `wasm/ops/comic_panel_qc.aln` | L60:15 | `boundary` | `aspect-ratio-ok?` | `fx<` -> `fx<=`  (prior manual proof) |
+| `wasm/ops/comic_panel_templates.aln` | L12:45 | `boundary` | `i-min` | `fx<=` -> `fx<`  i-min: equal arms when a==b |
+| `wasm/ops/comic_panel_templates.aln` | L36:21 | `boundary` | `panel-json` | `fx<=` -> `fx<`  panel-json: caller validates panel h>=12>0; unreachable defensive guard |
+| `wasm/ops/comic_panel_templates.aln` | L36:21 | `cond_neg` | `panel-json` | `fx<=` -> `fx>`  panel-json: caller validates panel h>=12>0; unreachable defensive guard |
+| `wasm/ops/comic_panel_templates.aln` | L134:11 | `boundary` | `template-layout-json` | `fx<` -> `fx<=`  template-layout-json: template-panel-count returns {-1,3,4,6}, never 0 |
+| `wasm/ops/comic_panel_templates.aln` | L139:15 | `boundary` | `template-layout-json` | `fx>=` -> `fx>`  template-layout-json: 2m+3g==ch implies (ch-2m-3g)/4==0<12, subsumed by L141 |
+| `wasm/ops/comic_panel_templates.aln` | L160:25 | `boundary` | `map-loop` | `fx<=` -> `fx<`  map-loop: i==dst-n gives ((dst-n-1) mod dst-n)+1 == dst-n |
+| `wasm/ops/comic_panel_templates.aln` | L172:11 | `boundary` | `template-reflow-json` | `fx<` -> `fx<=`  template-reflow-json: template-panel-count returns {-1,3,4,6}, never 0 |
+| `wasm/ops/comic_panel_templates.aln` | L175:28 | `boundary` | `template-reflow-json` | `fx<` -> `fx<=`  template-reflow-json: src-count==dst-n yields dst-n-src-count==0 |
+| `wasm/ops/comic_panel_templates.aln` | L176:29 | `boundary` | `template-reflow-json` | `fx>` -> `fx>=`  template-reflow-json: src-count==dst-n yields src-count-dst-n==0 |
+| `wasm/ops/comic_pdf_booklet.aln` | L55:47 | `boundary` | `place-jpegs-loop` | `fx<=` -> `fx<`  (prior manual proof) |
+| `wasm/ops/comic_pdf_booklet.aln` | L86:12 | `boundary` | `render-comic-jpeg-pdf` | `fx<` -> `fx<=`  (prior manual proof) |
+| `wasm/ops/comic_prompt_budget.aln` | L22:9 | `boundary` | `utf8-seq-len` | `fx<` -> `fx<=`  (prior manual proof) |
+| `wasm/ops/comic_prompt_budget.aln` | L102:10 | `boundary` | `rune-end-le` | `fx>=` -> `fx>`  (prior manual proof) |
+| `wasm/ops/comic_prompt_budget.aln` | L112:11 | `boundary` | `truncate-prompt-bytes` | `fx<=` -> `fx<`  (prior manual proof) |
+| `wasm/ops/comic_prompt_budget.aln` | L113:11 | `boundary` | `truncate-prompt-bytes` | `fx>=` -> `fx>`  (prior manual proof) |
+| `wasm/ops/comic_prompt_budget.aln` | L135:10 | `boundary` | `truncate-prompt-tokens` | `fx<=` -> `fx<`  (prior manual proof) |
+| `wasm/ops/comic_prompt_budget.aln` | L145:21 | `boundary` | `prompt-metrics-json` | `fx<` -> `fx<=`  (prior manual proof) |
+| `wasm/ops/comic_raster_png.aln` | L20:17 | `boundary` | `render-svg-to-png-sized` | `fx<` -> `fx<=`  (prior manual proof) |
+| `wasm/ops/comic_raster_png.aln` | L21:17 | `boundary` | `render-svg-to-png-sized` | `fx>` -> `fx>=`  (prior manual proof) |
+| `wasm/ops/comic_raster_png.aln` | L25:17 | `boundary` | `render-svg-to-png-sized` | `fx<` -> `fx<=`  (prior manual proof) |
+| `wasm/ops/comic_raster_png.aln` | L26:17 | `boundary` | `render-svg-to-png-sized` | `fx>` -> `fx>=`  (prior manual proof) |
+| `wasm/ops/comic_recipe_graph.aln` | L97:11 | `boundary` | `json-esc-span` | `fx<` -> `fx<=`  json-esc-span: span-start==n yields (sub s n n)=="", so (cat acc "")==acc |
+| `wasm/ops/comic_recipe_graph.aln` | L106:23 | `boundary` | `json-esc-span` | `fx<` -> `fx<=`  json-esc-span: b==32 (" ") escaped to " " is identical to unescaped |
+| `wasm/ops/comic_text_qc.aln` | L71:25 | `boundary` | `measure-reading-pacing-json` | `fx<` -> `fx<=`  (prior manual proof) |
+| `wasm/ops/comic_text_qc.aln` | L78:56 | `boundary` | `measure-reading-pacing-json` | `fx<` -> `fx<=`  (prior manual proof) |
+| `wasm/ops/comic_weighted_scorer.aln` | L47:13 | `boundary` | `validate-weights-bps` | `fx>=` -> `fx>`  (prior manual proof) |
+| `wasm/ops/comic_weighted_scorer.aln` | L64:15 | `boundary` | `score-weighted-vectors-x100` | `fx<` -> `fx<=`  (prior manual proof) |
+| `wasm/ops/comic_weighted_scorer.aln` | L64:25 | `boundary` | `score-weighted-vectors-x100` | `fx>` -> `fx>=`  (prior manual proof) |
+| `wasm/ops/comic_weighted_scorer.aln` | L68:17 | `boundary` | `score-weighted-vectors-x100` | `fx<` -> `fx<=`  (prior manual proof) |
+| `wasm/ops/comic_weighted_scorer.aln` | L91:15 | `boundary` | `score-level-vectors-x100` | `fx<` -> `fx<=`  (prior manual proof) |
 
 ## Reproduction
 
 ```bash
-make pit-scan   # bash tools/run_alien_pit.sh ci-fast --kinds all (21/21 modules)
+make pit-scan   # bash tools/run_alien_pit.sh ci-fast --kinds all (25/25 modules)
 make test-pit   # targeted mutation gates
 ```

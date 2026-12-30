@@ -1,7 +1,7 @@
 {
   "schema": "aikit-world-si.pit-summary/v2",
-  "label": "baseline-21modules",
-  "commit_head": "9c2955c",
+  "label": "baseline-wave3-25modules",
+  "commit_head": "3923292",
   "commit_base": "bc1e5ca",
   "alien_pit_version": "2.0.0",
   "platform": "aarch64-apple-darwin",
@@ -11,7 +11,9 @@
     "build_user_s": 8,
     "build_sys_s": 1.32,
     "build_max_rss_bytes": 988037120,
-    "build_peak_footprint_bytes": 4522368
+    "build_peak_footprint_bytes": 4522368,
+    "wave3_rebuild_wall_ms": 12239.3,
+    "wave3_rebuild_binary_bytes": 1079144
   },
   "scan_summary": {
     "src_world": {
@@ -20,31 +22,36 @@
       "all_15_families": 3010
     },
     "wasm_ops": {
-      "files": 10,
-      "fast": 636,
-      "all_15_families": 3190
+      "files": 14,
+      "fast": 865,
+      "all_15_families": 5004
     },
-    "total_files": 21,
-    "total_all_15_families": 6200,
+    "wave3_new_leaves": {
+      "files": 4,
+      "fast": 229,
+      "all_15_families": 1814
+    },
+    "total_files": 25,
+    "total_all_15_families": 8014,
     "static_equivalents_detected": 0,
-    "schemata_emitted": "21/21 (rc=0)"
+    "schemata_emitted": "25/25 (rc=0)"
   },
-  "harness": "Baseline suites: tests/world_test.aln (57 assertions) + tests/ops_leaf_test.aln (46 assertions across all 10 leaves; verbatim per-leaf drivers used for pure-core/pdf leaves)",
+  "harness": "Baseline suites: tests/world_test.aln (57 assertions) + tests/ops_leaf_test.aln (60 assertions across all 14 leaves; verbatim per-leaf drivers used for pure-core/pdf/Wave-3 leaves)",
   "totals": {
-    "modules": 21,
-    "total_mutants": 1107,
-    "killed": 607,
+    "modules": 25,
+    "total_mutants": 1336,
+    "killed": 748,
     "timeout": 2,
-    "survived": 498,
+    "survived": 586,
     "unviable": 0,
     "equivalent_pruned_static": 0,
     "equivalent_triaged_manual": 0,
     "real_test_gaps": null,
-    "score_bps": 5501,
-    "score_pct": 55.01,
+    "score_bps": 5613,
+    "score_pct": 56.14,
     "effective_score_pct": null,
-    "elapsed_ms": 1133316,
-    "mutants_per_sec": 0.977,
+    "elapsed_ms": 1190391,
+    "mutants_per_sec": 1.122,
     "max_rss_bytes": 626950144,
     "peak_footprint_bytes": 6816128
   },
@@ -62,16 +69,28 @@
       "mutants_per_sec": 0.613
     },
     "wasm_ops": {
-      "modules": 10,
-      "total": 636,
-      "killed": 324,
+      "modules": 14,
+      "total": 865,
+      "killed": 465,
       "timeout": 1,
-      "survived": 311,
+      "survived": 399,
       "equivalent_triaged_manual": 0,
-      "score_pct": 51.1,
+      "score_pct": 53.87,
       "effective_score_pct": null,
-      "elapsed_ms": 365257,
-      "mutants_per_sec": 1.741
+      "elapsed_ms": 422332,
+      "mutants_per_sec": 2.048
+    },
+    "wave3_new_leaves": {
+      "modules": 4,
+      "total": 229,
+      "killed": 141,
+      "timeout": 0,
+      "survived": 88,
+      "equivalent_triaged_manual": 0,
+      "score_pct": 61.57,
+      "effective_score_pct": null,
+      "elapsed_ms": 57075,
+      "mutants_per_sec": 4.012
     }
   },
   "deep_all15_sample": {
@@ -330,7 +349,7 @@
           "classification": "untriaged_baseline"
         }
       ],
-      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c)"
+      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c); unchanged source verified in 3923292"
     },
     {
       "target": "src/world/attribution_evals.aln",
@@ -523,7 +542,7 @@
           "classification": "untriaged_baseline"
         }
       ],
-      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c)"
+      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c); unchanged source verified in 3923292"
     },
     {
       "target": "src/world/comic_case_study.aln",
@@ -566,7 +585,7 @@
           "classification": "untriaged_baseline"
         }
       ],
-      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c)"
+      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c); unchanged source verified in 3923292"
     },
     {
       "target": "src/world/comic_pipeline.aln",
@@ -839,7 +858,7 @@
           "classification": "untriaged_baseline"
         }
       ],
-      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c)"
+      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c); unchanged source verified in 3923292"
     },
     {
       "target": "src/world/dag_state_core.aln",
@@ -972,7 +991,7 @@
           "classification": "untriaged_baseline"
         }
       ],
-      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c)"
+      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c); unchanged source verified in 3923292"
     },
     {
       "target": "src/world/governance_gates.aln",
@@ -1155,7 +1174,7 @@
           "classification": "untriaged_baseline"
         }
       ],
-      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c)"
+      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c); unchanged source verified in 3923292"
     },
     {
       "target": "src/world/hot_api_mcp_plane.aln",
@@ -1188,7 +1207,7 @@
           "classification": "untriaged_baseline"
         }
       ],
-      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c)"
+      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c); unchanged source verified in 3923292"
     },
     {
       "target": "src/world/lww_replica_sync.aln",
@@ -1501,7 +1520,7 @@
           "classification": "untriaged_baseline"
         }
       ],
-      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c)"
+      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c); unchanged source verified in 3923292"
     },
     {
       "target": "src/world/media_render_workers.aln",
@@ -1634,7 +1653,7 @@
           "classification": "untriaged_baseline"
         }
       ],
-      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c)"
+      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c); unchanged source verified in 3923292"
     },
     {
       "target": "src/world/typesetting_export_worker.aln",
@@ -1977,7 +1996,7 @@
           "classification": "untriaged_baseline"
         }
       ],
-      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c)"
+      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c); unchanged source verified in 3923292"
     },
     {
       "target": "src/world/ucg_ip_graph.aln",
@@ -2290,12 +2309,12 @@
           "classification": "untriaged_baseline"
         }
       ],
-      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c)"
+      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c); unchanged source verified in 3923292"
     },
     {
       "target": "wasm/ops/comic_audio_wav.aln",
       "preset": "fast",
-      "source_commit": "9c2955c (Round 4 live execution)",
+      "source_commit": "9c2955c (Round 4 live execution); unchanged source verified in 3923292",
       "total": 8,
       "killed": 2,
       "timeout": 0,
@@ -2374,6 +2393,254 @@
           "classification": "untriaged_baseline"
         }
       ]
+    },
+    {
+      "target": "wasm/ops/comic_brush_stroke.aln",
+      "preset": "fast",
+      "total": 53,
+      "killed": 28,
+      "timeout": 0,
+      "survived": 25,
+      "unviable": 0,
+      "equivalent_pruned_static": 0,
+      "equivalent_triaged_manual": 0,
+      "real_test_gaps": null,
+      "score_bps": 5283,
+      "score_pct": 52.83,
+      "effective_score_pct": null,
+      "elapsed_ms": 12229,
+      "mutants_per_sec": 4.334,
+      "max_rss_bytes": 107397120,
+      "peak_footprint_bytes": 5980544,
+      "attestation_sha256": "fb430f3ad273ce5144fa883e811c3bd27a65c5cbfafb1c0b201f888d65427d65",
+      "survived_mutants": [
+        {
+          "id": 1,
+          "line": 23,
+          "col": 45,
+          "kind": "boundary",
+          "fn": "i-min",
+          "orig": "fx<=",
+          "repl": "fx<"
+        },
+        {
+          "id": 3,
+          "line": 24,
+          "col": 45,
+          "kind": "boundary",
+          "fn": "i-max",
+          "orig": "fx>=",
+          "repl": "fx>"
+        },
+        {
+          "id": 8,
+          "line": 33,
+          "col": 18,
+          "kind": "boundary",
+          "fn": "validate-points-loop",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 10,
+          "line": 33,
+          "col": 32,
+          "kind": "boundary",
+          "fn": "validate-points-loop",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 12,
+          "line": 33,
+          "col": 46,
+          "kind": "boundary",
+          "fn": "validate-points-loop",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 19,
+          "line": 46,
+          "col": 31,
+          "kind": "boundary",
+          "fn": "brush-stroke-validate",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 24,
+          "line": 47,
+          "col": 31,
+          "kind": "boundary",
+          "fn": "brush-stroke-validate",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 26,
+          "line": 48,
+          "col": 15,
+          "kind": "boundary",
+          "fn": "brush-stroke-validate",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 31,
+          "line": 74,
+          "col": 21,
+          "kind": "cond_neg",
+          "fn": "smooth-pt",
+          "orig": "and",
+          "repl": "or"
+        },
+        {
+          "id": 32,
+          "line": 74,
+          "col": 26,
+          "kind": "boundary",
+          "fn": "smooth-pt",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 33,
+          "line": 74,
+          "col": 26,
+          "kind": "cond_neg",
+          "fn": "smooth-pt",
+          "orig": "fx>",
+          "repl": "fx<="
+        },
+        {
+          "id": 34,
+          "line": 74,
+          "col": 42,
+          "kind": "boundary",
+          "fn": "smooth-pt",
+          "orig": "fx<",
+          "repl": "fx<="
+        },
+        {
+          "id": 35,
+          "line": 74,
+          "col": 42,
+          "kind": "cond_neg",
+          "fn": "smooth-pt",
+          "orig": "fx<",
+          "repl": "fx>="
+        },
+        {
+          "id": 36,
+          "line": 81,
+          "col": 10,
+          "kind": "boundary",
+          "fn": "build-svg-loop",
+          "orig": "fx>=",
+          "repl": "fx>"
+        },
+        {
+          "id": 40,
+          "line": 103,
+          "col": 28,
+          "kind": "cond_neg",
+          "fn": "brush-stroke-svg-path",
+          "orig": "and",
+          "repl": "or"
+        },
+        {
+          "id": 41,
+          "line": 103,
+          "col": 33,
+          "kind": "boundary",
+          "fn": "brush-stroke-svg-path",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 42,
+          "line": 103,
+          "col": 33,
+          "kind": "cond_neg",
+          "fn": "brush-stroke-svg-path",
+          "orig": "fx>",
+          "repl": "fx<="
+        },
+        {
+          "id": 43,
+          "line": 103,
+          "col": 47,
+          "kind": "boundary",
+          "fn": "brush-stroke-svg-path",
+          "orig": "fx>=",
+          "repl": "fx>"
+        },
+        {
+          "id": 44,
+          "line": 103,
+          "col": 47,
+          "kind": "cond_neg",
+          "fn": "brush-stroke-svg-path",
+          "orig": "fx>=",
+          "repl": "fx<"
+        },
+        {
+          "id": 45,
+          "line": 122,
+          "col": 10,
+          "kind": "boundary",
+          "fn": "stats-and-pts-loop",
+          "orig": "fx>=",
+          "repl": "fx>"
+        },
+        {
+          "id": 49,
+          "line": 151,
+          "col": 30,
+          "kind": "cond_neg",
+          "fn": "brush-stroke-json",
+          "orig": "and",
+          "repl": "or"
+        },
+        {
+          "id": 50,
+          "line": 151,
+          "col": 35,
+          "kind": "boundary",
+          "fn": "brush-stroke-json",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 51,
+          "line": 151,
+          "col": 35,
+          "kind": "cond_neg",
+          "fn": "brush-stroke-json",
+          "orig": "fx>",
+          "repl": "fx<="
+        },
+        {
+          "id": 52,
+          "line": 151,
+          "col": 49,
+          "kind": "boundary",
+          "fn": "brush-stroke-json",
+          "orig": "fx>=",
+          "repl": "fx>"
+        },
+        {
+          "id": 53,
+          "line": 151,
+          "col": 49,
+          "kind": "cond_neg",
+          "fn": "brush-stroke-json",
+          "orig": "fx>=",
+          "repl": "fx<"
+        }
+      ],
+      "source_commit": "3923292 (Wave 3 live execution)"
     },
     {
       "target": "wasm/ops/comic_camera_3d.aln",
@@ -2516,12 +2783,12 @@
           "classification": "untriaged_baseline"
         }
       ],
-      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c)"
+      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c); unchanged source verified in 3923292"
     },
     {
       "target": "wasm/ops/comic_color_contrast.aln",
       "preset": "fast",
-      "source_commit": "9c2955c (Round 4 live execution)",
+      "source_commit": "9c2955c (Round 4 live execution); unchanged source verified in 3923292",
       "total": 103,
       "killed": 71,
       "timeout": 0,
@@ -2862,9 +3129,194 @@
       ]
     },
     {
+      "target": "wasm/ops/comic_layer_stack.aln",
+      "preset": "fast",
+      "total": 72,
+      "killed": 54,
+      "timeout": 0,
+      "survived": 18,
+      "unviable": 0,
+      "equivalent_pruned_static": 0,
+      "equivalent_triaged_manual": 0,
+      "real_test_gaps": null,
+      "score_bps": 7500,
+      "score_pct": 75,
+      "effective_score_pct": null,
+      "elapsed_ms": 18995,
+      "mutants_per_sec": 3.79,
+      "max_rss_bytes": 115441664,
+      "peak_footprint_bytes": 6177176,
+      "attestation_sha256": "691d7ebf68942c41175cf785d498fe3d1235a00b683b6cfc608317bd4b410a5a",
+      "survived_mutants": [
+        {
+          "id": 1,
+          "line": 26,
+          "col": 45,
+          "kind": "boundary",
+          "fn": "i-min",
+          "orig": "fx<=",
+          "repl": "fx<"
+        },
+        {
+          "id": 10,
+          "line": 77,
+          "col": 30,
+          "kind": "boundary",
+          "fn": "validate-layers-loop",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 17,
+          "line": 78,
+          "col": 28,
+          "kind": "boundary",
+          "fn": "validate-layers-loop",
+          "orig": "fx<=",
+          "repl": "fx<"
+        },
+        {
+          "id": 25,
+          "line": 85,
+          "col": 12,
+          "kind": "boundary",
+          "fn": "layer-stack-validate",
+          "orig": "fx<",
+          "repl": "fx<="
+        },
+        {
+          "id": 27,
+          "line": 93,
+          "col": 15,
+          "kind": "cond_neg",
+          "fn": "layer-stack-validate",
+          "orig": "or",
+          "repl": "and"
+        },
+        {
+          "id": 31,
+          "line": 94,
+          "col": 19,
+          "kind": "boundary",
+          "fn": "layer-stack-validate",
+          "orig": "fx<",
+          "repl": "fx<="
+        },
+        {
+          "id": 33,
+          "line": 94,
+          "col": 30,
+          "kind": "boundary",
+          "fn": "layer-stack-validate",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 35,
+          "line": 94,
+          "col": 45,
+          "kind": "boundary",
+          "fn": "layer-stack-validate",
+          "orig": "fx<",
+          "repl": "fx<="
+        },
+        {
+          "id": 37,
+          "line": 94,
+          "col": 56,
+          "kind": "boundary",
+          "fn": "layer-stack-validate",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 41,
+          "line": 94,
+          "col": 82,
+          "kind": "boundary",
+          "fn": "layer-stack-validate",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 54,
+          "line": 146,
+          "col": 27,
+          "kind": "boundary",
+          "fn": "flatten-loop",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 56,
+          "line": 147,
+          "col": 27,
+          "kind": "boundary",
+          "fn": "flatten-loop",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 57,
+          "line": 147,
+          "col": 27,
+          "kind": "cond_neg",
+          "fn": "flatten-loop",
+          "orig": "fx>",
+          "repl": "fx<="
+        },
+        {
+          "id": 61,
+          "line": 148,
+          "col": 43,
+          "kind": "boundary",
+          "fn": "flatten-loop",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 63,
+          "line": 148,
+          "col": 58,
+          "kind": "boundary",
+          "fn": "flatten-loop",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 65,
+          "line": 164,
+          "col": 28,
+          "kind": "cond_neg",
+          "fn": "flatten-loop",
+          "orig": "or",
+          "repl": "and"
+        },
+        {
+          "id": 68,
+          "line": 183,
+          "col": 26,
+          "kind": "boundary",
+          "fn": "layer-stack-flatten-json",
+          "orig": "fx>=",
+          "repl": "fx>"
+        },
+        {
+          "id": 70,
+          "line": 185,
+          "col": 27,
+          "kind": "cond_neg",
+          "fn": "layer-stack-flatten-json",
+          "orig": "or",
+          "repl": "and"
+        }
+      ],
+      "source_commit": "3923292 (Wave 3 live execution)"
+    },
+    {
       "target": "wasm/ops/comic_panel_qc.aln",
       "preset": "fast",
-      "source_commit": "9c2955c (Round 4 live execution)",
+      "source_commit": "9c2955c (Round 4 live execution); unchanged source verified in 3923292",
       "total": 173,
       "killed": 113,
       "timeout": 0,
@@ -3485,6 +3937,272 @@
       ]
     },
     {
+      "target": "wasm/ops/comic_panel_templates.aln",
+      "preset": "fast",
+      "total": 50,
+      "killed": 23,
+      "timeout": 0,
+      "survived": 27,
+      "unviable": 0,
+      "equivalent_pruned_static": 0,
+      "equivalent_triaged_manual": 0,
+      "real_test_gaps": null,
+      "score_bps": 4600,
+      "score_pct": 46,
+      "effective_score_pct": null,
+      "elapsed_ms": 13290,
+      "mutants_per_sec": 3.762,
+      "max_rss_bytes": 92635136,
+      "peak_footprint_bytes": 6144384,
+      "attestation_sha256": "b8814a9c8f6d4765a3c70f4e2e22fc0d4a58d02a8b6f71da8b69a177f84d3aed",
+      "survived_mutants": [
+        {
+          "id": 1,
+          "line": 12,
+          "col": 45,
+          "kind": "boundary",
+          "fn": "i-min",
+          "orig": "fx<=",
+          "repl": "fx<"
+        },
+        {
+          "id": 2,
+          "line": 12,
+          "col": 45,
+          "kind": "cond_neg",
+          "fn": "i-min",
+          "orig": "fx<=",
+          "repl": "fx>"
+        },
+        {
+          "id": 3,
+          "line": 36,
+          "col": 21,
+          "kind": "boundary",
+          "fn": "panel-json",
+          "orig": "fx<=",
+          "repl": "fx<"
+        },
+        {
+          "id": 4,
+          "line": 36,
+          "col": 21,
+          "kind": "cond_neg",
+          "fn": "panel-json",
+          "orig": "fx<=",
+          "repl": "fx>"
+        },
+        {
+          "id": 5,
+          "line": 54,
+          "col": 10,
+          "kind": "boundary",
+          "fn": "stack-vertical-json",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 6,
+          "line": 54,
+          "col": 10,
+          "kind": "cond_neg",
+          "fn": "stack-vertical-json",
+          "orig": "fx>",
+          "repl": "fx<="
+        },
+        {
+          "id": 7,
+          "line": 62,
+          "col": 10,
+          "kind": "boundary",
+          "fn": "grid-rows-json",
+          "orig": "fx>=",
+          "repl": "fx>"
+        },
+        {
+          "id": 9,
+          "line": 134,
+          "col": 11,
+          "kind": "boundary",
+          "fn": "template-layout-json",
+          "orig": "fx<",
+          "repl": "fx<="
+        },
+        {
+          "id": 12,
+          "line": 135,
+          "col": 15,
+          "kind": "boundary",
+          "fn": "template-layout-json",
+          "orig": "fx<",
+          "repl": "fx<="
+        },
+        {
+          "id": 14,
+          "line": 135,
+          "col": 27,
+          "kind": "boundary",
+          "fn": "template-layout-json",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 16,
+          "line": 135,
+          "col": 42,
+          "kind": "boundary",
+          "fn": "template-layout-json",
+          "orig": "fx<",
+          "repl": "fx<="
+        },
+        {
+          "id": 18,
+          "line": 135,
+          "col": 54,
+          "kind": "boundary",
+          "fn": "template-layout-json",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 21,
+          "line": 137,
+          "col": 15,
+          "kind": "boundary",
+          "fn": "template-layout-json",
+          "orig": "fx<",
+          "repl": "fx<="
+        },
+        {
+          "id": 23,
+          "line": 137,
+          "col": 25,
+          "kind": "boundary",
+          "fn": "template-layout-json",
+          "orig": "fx<",
+          "repl": "fx<="
+        },
+        {
+          "id": 25,
+          "line": 138,
+          "col": 15,
+          "kind": "boundary",
+          "fn": "template-layout-json",
+          "orig": "fx>=",
+          "repl": "fx>"
+        },
+        {
+          "id": 27,
+          "line": 139,
+          "col": 15,
+          "kind": "boundary",
+          "fn": "template-layout-json",
+          "orig": "fx>=",
+          "repl": "fx>"
+        },
+        {
+          "id": 29,
+          "line": 140,
+          "col": 15,
+          "kind": "boundary",
+          "fn": "template-layout-json",
+          "orig": "fx<",
+          "repl": "fx<="
+        },
+        {
+          "id": 31,
+          "line": 141,
+          "col": 15,
+          "kind": "boundary",
+          "fn": "template-layout-json",
+          "orig": "fx<",
+          "repl": "fx<="
+        },
+        {
+          "id": 34,
+          "line": 158,
+          "col": 10,
+          "kind": "boundary",
+          "fn": "map-loop",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 36,
+          "line": 160,
+          "col": 25,
+          "kind": "boundary",
+          "fn": "map-loop",
+          "orig": "fx<=",
+          "repl": "fx<"
+        },
+        {
+          "id": 38,
+          "line": 161,
+          "col": 23,
+          "kind": "boundary",
+          "fn": "map-loop",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 40,
+          "line": 172,
+          "col": 11,
+          "kind": "boundary",
+          "fn": "template-reflow-json",
+          "orig": "fx<",
+          "repl": "fx<="
+        },
+        {
+          "id": 42,
+          "line": 173,
+          "col": 11,
+          "kind": "cond_neg",
+          "fn": "template-reflow-json",
+          "orig": "or",
+          "repl": "and"
+        },
+        {
+          "id": 43,
+          "line": 173,
+          "col": 15,
+          "kind": "boundary",
+          "fn": "template-reflow-json",
+          "orig": "fx<",
+          "repl": "fx<="
+        },
+        {
+          "id": 45,
+          "line": 173,
+          "col": 33,
+          "kind": "boundary",
+          "fn": "template-reflow-json",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 47,
+          "line": 175,
+          "col": 28,
+          "kind": "boundary",
+          "fn": "template-reflow-json",
+          "orig": "fx<",
+          "repl": "fx<="
+        },
+        {
+          "id": 49,
+          "line": 176,
+          "col": 29,
+          "kind": "boundary",
+          "fn": "template-reflow-json",
+          "orig": "fx>",
+          "repl": "fx>="
+        }
+      ],
+      "source_commit": "3923292 (Wave 3 live execution)"
+    },
+    {
       "target": "wasm/ops/comic_pdf_booklet.aln",
       "preset": "fast",
       "total": 23,
@@ -3725,12 +4443,12 @@
           "classification": "untriaged_baseline"
         }
       ],
-      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c)"
+      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c); unchanged source verified in 3923292"
     },
     {
       "target": "wasm/ops/comic_prompt_budget.aln",
       "preset": "fast",
-      "source_commit": "9c2955c (Round 4 live execution)",
+      "source_commit": "9c2955c (Round 4 live execution); unchanged source verified in 3923292",
       "total": 59,
       "killed": 25,
       "timeout": 0,
@@ -4191,12 +4909,197 @@
           "classification": "untriaged_baseline"
         }
       ],
-      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c)"
+      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c); unchanged source verified in 3923292"
+    },
+    {
+      "target": "wasm/ops/comic_recipe_graph.aln",
+      "preset": "fast",
+      "total": 54,
+      "killed": 36,
+      "timeout": 0,
+      "survived": 18,
+      "unviable": 0,
+      "equivalent_pruned_static": 0,
+      "equivalent_triaged_manual": 0,
+      "real_test_gaps": null,
+      "score_bps": 6666,
+      "score_pct": 66.67,
+      "effective_score_pct": null,
+      "elapsed_ms": 12561,
+      "mutants_per_sec": 4.299,
+      "max_rss_bytes": 114524160,
+      "peak_footprint_bytes": 5915008,
+      "attestation_sha256": "9c4ca10f92bcbea19e8191e7ad2d5a50126a7ccf52bb423cd684a2021cc60027",
+      "survived_mutants": [
+        {
+          "id": 4,
+          "line": 58,
+          "col": 19,
+          "kind": "boundary",
+          "fn": "recipe-validate",
+          "orig": "fx<",
+          "repl": "fx<="
+        },
+        {
+          "id": 6,
+          "line": 58,
+          "col": 32,
+          "kind": "boundary",
+          "fn": "recipe-validate",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 8,
+          "line": 58,
+          "col": 46,
+          "kind": "boundary",
+          "fn": "recipe-validate",
+          "orig": "fx<",
+          "repl": "fx<="
+        },
+        {
+          "id": 10,
+          "line": 58,
+          "col": 60,
+          "kind": "boundary",
+          "fn": "recipe-validate",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 13,
+          "line": 59,
+          "col": 19,
+          "kind": "boundary",
+          "fn": "recipe-validate",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 15,
+          "line": 59,
+          "col": 34,
+          "kind": "boundary",
+          "fn": "recipe-validate",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 17,
+          "line": 59,
+          "col": 49,
+          "kind": "boundary",
+          "fn": "recipe-validate",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 19,
+          "line": 60,
+          "col": 15,
+          "kind": "cond_neg",
+          "fn": "recipe-validate",
+          "orig": "or",
+          "repl": "and"
+        },
+        {
+          "id": 20,
+          "line": 60,
+          "col": 19,
+          "kind": "boundary",
+          "fn": "recipe-validate",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 22,
+          "line": 60,
+          "col": 37,
+          "kind": "boundary",
+          "fn": "recipe-validate",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 29,
+          "line": 80,
+          "col": 14,
+          "kind": "boundary",
+          "fn": "recipe-variant-seed-u32",
+          "orig": "fx<",
+          "repl": "fx<="
+        },
+        {
+          "id": 31,
+          "line": 80,
+          "col": 32,
+          "kind": "boundary",
+          "fn": "recipe-variant-seed-u32",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 35,
+          "line": 81,
+          "col": 34,
+          "kind": "boundary",
+          "fn": "recipe-variant-seed-u32",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 37,
+          "line": 82,
+          "col": 14,
+          "kind": "boundary",
+          "fn": "recipe-variant-seed-u32",
+          "orig": "fx<",
+          "repl": "fx<="
+        },
+        {
+          "id": 39,
+          "line": 82,
+          "col": 28,
+          "kind": "boundary",
+          "fn": "recipe-variant-seed-u32",
+          "orig": "fx>",
+          "repl": "fx>="
+        },
+        {
+          "id": 43,
+          "line": 97,
+          "col": 11,
+          "kind": "boundary",
+          "fn": "json-esc-span",
+          "orig": "fx<",
+          "repl": "fx<="
+        },
+        {
+          "id": 44,
+          "line": 97,
+          "col": 11,
+          "kind": "cond_neg",
+          "fn": "json-esc-span",
+          "orig": "fx<",
+          "repl": "fx>="
+        },
+        {
+          "id": 45,
+          "line": 106,
+          "col": 23,
+          "kind": "boundary",
+          "fn": "json-esc-span",
+          "orig": "fx<",
+          "repl": "fx<="
+        }
+      ],
+      "source_commit": "3923292 (Wave 3 live execution)"
     },
     {
       "target": "wasm/ops/comic_text_qc.aln",
       "preset": "fast",
-      "source_commit": "9c2955c (Round 4 live execution)",
+      "source_commit": "9c2955c (Round 4 live execution); unchanged source verified in 3923292",
       "total": 108,
       "killed": 45,
       "timeout": 1,
@@ -4839,7 +5742,7 @@
     {
       "target": "wasm/ops/comic_weighted_scorer.aln",
       "preset": "fast",
-      "source_commit": "9c2955c (Round 4 live execution)",
+      "source_commit": "9c2955c (Round 4 live execution); unchanged source verified in 3923292",
       "total": 140,
       "killed": 66,
       "timeout": 0,
@@ -5630,7 +6533,7 @@
           "classification": "untriaged_baseline"
         }
       ],
-      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c)"
+      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c); unchanged source verified in 3923292"
     }
   ]
 }

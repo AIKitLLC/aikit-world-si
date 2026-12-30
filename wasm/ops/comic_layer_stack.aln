@@ -1,0 +1,194 @@
+;;; wasm/ops/comic_layer_stack.aln -- [LEAF] Pure-Alien (--caps none --strict-types) Layer Stack & Flatten Plan.
+;;; Zero internal world.* or sibling imports.
+;;; Non-destructive layer stack validator (1..16 layers), PSD-ready blend/mask/alpha-lock manifest,
+;;; safe-bounds clipping, and bottom-to-top flatten draw plan.
+;;; Binary packet layout (little-endian, 8 + 13*layer_count bytes, max 216 B):
+;;;   header[0..1] = canvas_w    (u16le, 1..16384)
+;;;   header[2..3] = canvas_h    (u16le, 1..16384)
+;;;   header[4]    = layer_count (u8, 1..16)
+;;;   header[5]    = reserved    (u8, must be 0)
+;;;   header[6..7] = clip_flags  (u16le, bit0=strict_bounds, upper bits 0)
+;;;   layer i @ 8+13*i:
+;;;     +0 id (u8, unique), +1 kind (0=bg,1=line,2=color,3=fx,4=mask,5=bubble),
+;;;     +2 blend (0=normal,1=multiply,2=screen,3=overlay), +3 opacity (0..100),
+;;;     +4 flags (bit0=visible, bit1=locked, bit2=alpha_lock, bit3=has_mask; upper nibble 0),
+;;;     +5..+6 x (u16le), +7..+8 y (u16le), +9..+10 w (u16le > 0), +11..+12 h (u16le > 0)
+;;; Error codes: -1 len/reserved  -2 bad canvas/count  -3 dup id  -4 bad kind/blend/opacity/flags  -5 dim<=0  -6 strict oob
+
+(module ops.comic_layer_stack
+  (export layer-stack-validate
+          layer-stack-summary
+          layer-stack-flatten-json)
+
+  (def- dec-u16-le ((s str) (off i64)) -> i64
+    (fx+ (byte s off) (fxshl (byte s (fx+ off 1)) 8)))
+
+  (def- i-min ((a i64) (b i64)) -> i64 (if (fx<= a b) a b))
+  (def- layer-off ((i i64)) -> i64 (fx+ 8 (fx* i 13)))
+
+  (def- kind-name ((k i64)) -> str
+    (cond
+      ((fx= k 0) "bg")
+      ((fx= k 1) "line")
+      ((fx= k 2) "color")
+      ((fx= k 3) "fx")
+      ((fx= k 4) "mask")
+      ((fx= k 5) "bubble")
+      (t "")))
+
+  (def- blend-name ((b i64)) -> str
+    (cond
+      ((fx= b 0) "normal")
+      ((fx= b 1) "multiply")
+      ((fx= b 2) "screen")
+      ((fx= b 3) "overlay")
+      (t "")))
+
+  (def- psd-blend-key ((b i64)) -> str
+    (cond
+      ((fx= b 0) "norm")
+      ((fx= b 1) "mul ")
+      ((fx= b 2) "scrn")
+      ((fx= b 3) "over")
+      (t "norm")))
+
+  (def- id-seen? ((xs (pvec i64)) (target i64) (i i64) (n i64)) -> bool
+    (cond
+      ((fx>= i n) nil)
+      ((fx= (pvec-ref xs i) target) t)
+      (t (id-seen? xs target (fx+ i 1) n))))
+
+  (def- validate-layers-loop ((pkt str) (i i64) (lc i64) (cw i64) (ch i64)
+                               (strict bool) (seen (pvec i64))) -> i64
+    (if (fx>= i lc)
+      0
+      (let* ((o (layer-off i))
+             (id (byte pkt o))
+             (kind (byte pkt (fx+ o 1)))
+             (blend (byte pkt (fx+ o 2)))
+             (op (byte pkt (fx+ o 3)))
+             (fl (byte pkt (fx+ o 4)))
+             (x (dec-u16-le pkt (fx+ o 5)))
+             (y (dec-u16-le pkt (fx+ o 7)))
+             (w (dec-u16-le pkt (fx+ o 9)))
+             (h (dec-u16-le pkt (fx+ o 11))))
+        (cond
+          ((id-seen? seen id 0 (pvec-len seen)) -3)
+          ((or (fx> kind 5) (fx> blend 3) (fx> op 100) (not (fx= (fxand fl 240) 0))) -4)
+          ((or (fx<= w 0) (fx<= h 0)) -5)
+          ((and strict (or (fx> (fx+ x w) cw) (fx> (fx+ y h) ch))) -6)
+          (t (validate-layers-loop pkt (fx+ i 1) lc cw ch strict (pvec-push seen id)))))))
+
+  ;; Validates layer stack packet; returns 0 when valid or negative error code (-1..-6).
+  (def layer-stack-validate ((pkt str)) -> i64
+    (let ((plen (len pkt)))
+      (if (fx< plen 8)
+        -1
+        (let ((cw (dec-u16-le pkt 0))
+              (ch (dec-u16-le pkt 2))
+              (lc (byte pkt 4))
+              (rsv (byte pkt 5))
+              (cfl (dec-u16-le pkt 6)))
+          (cond
+            ((or (not (fx= rsv 0)) (fx> cfl 1)) -1)
+            ((or (fx< cw 1) (fx> cw 16384) (fx< ch 1) (fx> ch 16384) (fx< lc 1) (fx> lc 16)) -2)
+            ((not (fx= plen (fx+ 8 (fx* lc 13)))) -1)
+            (t (validate-layers-loop pkt 0 lc cw ch (fx= (fxand cfl 1) 1) (pvec-empty))))))))
+
+  (def- stats-loop ((pkt str) (i i64) (lc i64) (cw i64) (ch i64)
+                    (vis i64) (masked i64) (alock i64) (oob i64)) -> i64
+    (if (fx>= i lc)
+      (fxor (fxor vis (fxshl masked 8))
+            (fxor (fxshl alock 16) (fxshl oob 24)))
+      (let* ((o (layer-off i))
+             (fl (byte pkt (fx+ o 4)))
+             (x (dec-u16-le pkt (fx+ o 5)))
+             (y (dec-u16-le pkt (fx+ o 7)))
+             (w (dec-u16-le pkt (fx+ o 9)))
+             (h (dec-u16-le pkt (fx+ o 11)))
+             (is-vis (fx= (fxand fl 1) 1))
+             (is-alock (fx= (fxand fl 4) 4))
+             (is-mask (fx= (fxand fl 8) 8))
+             (is-oob (or (fx> (fx+ x w) cw) (fx> (fx+ y h) ch))))
+        (stats-loop pkt (fx+ i 1) lc cw ch
+                    (fx+ vis (if is-vis 1 0))
+                    (fx+ masked (if is-mask 1 0))
+                    (fx+ alock (if is-alock 1 0))
+                    (fx+ oob (if is-oob 1 0))))))
+
+  ;; Returns packed summary: visible | (masked<<8) | (alpha_locked<<16) | (oob<<24), or negative error code.
+  (def layer-stack-summary ((pkt str)) -> i64
+    (let ((err (layer-stack-validate pkt)))
+      (if (fx< err 0)
+        err
+        (stats-loop pkt 0 (byte pkt 4) (dec-u16-le pkt 0) (dec-u16-le pkt 2) 0 0 0 0))))
+
+  (def- flatten-loop ((pkt str) (i i64) (lc i64) (cw i64) (ch i64)
+                      (emitted i64) (has-fx-blend bool) (acc str)) -> (pair i64 str)
+    (if (fx>= i lc)
+      (cons (if has-fx-blend (fx+ emitted 100) emitted) (cat acc "]"))
+      (let* ((o (layer-off i))
+             (id (byte pkt o))
+             (kind (byte pkt (fx+ o 1)))
+             (blend (byte pkt (fx+ o 2)))
+             (op (byte pkt (fx+ o 3)))
+             (fl (byte pkt (fx+ o 4)))
+             (x (dec-u16-le pkt (fx+ o 5)))
+             (y (dec-u16-le pkt (fx+ o 7)))
+             (w (dec-u16-le pkt (fx+ o 9)))
+             (h (dec-u16-le pkt (fx+ o 11)))
+             (vis (fx= (fxand fl 1) 1))
+             (locked (fx= (fxand fl 2) 2))
+             (alock (fx= (fxand fl 4) 4))
+             (has-mask (fx= (fxand fl 8) 8))
+             (cx (i-min x cw))
+             (cy (i-min y ch))
+             (clip-w (if (fx> (fx+ cx w) cw) (fx- cw cx) w))
+             (clip-h (if (fx> (fx+ cy h) ch) (fx- ch cy) h))
+             (active (and vis (fx> op 0) (fx> clip-w 0) (fx> clip-h 0))))
+        (if active
+          (let* ((sep (if (fx= emitted 0) "" ","))
+                 (item (cat sep "{\"id\":" (number-to-string id)
+                            ",\"kind\":\"" (kind-name kind) "\""
+                            ",\"blend\":\"" (blend-name blend) "\""
+                            ",\"psd_blend_key\":\"" (psd-blend-key blend) "\""
+                            ",\"opacity\":" (number-to-string op)
+                            ",\"locked\":" (if locked "true" "false")
+                            ",\"psd_transparency_protect\":" (if alock "true" "false")
+                            ",\"psd_has_mask\":" (if has-mask "true" "false")
+                            ",\"cx\":" (number-to-string cx)
+                            ",\"cy\":" (number-to-string cy)
+                            ",\"cw\":" (number-to-string clip-w)
+                            ",\"ch\":" (number-to-string clip-h) "}")))
+            (flatten-loop pkt (fx+ i 1) lc cw ch (fx+ emitted 1)
+                          (or has-fx-blend has-mask (not (fx= blend 0)))
+                          (cat acc item)))
+          (flatten-loop pkt (fx+ i 1) lc cw ch emitted has-fx-blend acc)))))
+
+  ;; Public non-destructive flatten & PSD-ready layer manifest JSON emitter.
+  (def layer-stack-flatten-json ((pkt str)) -> str
+    (let ((err (layer-stack-validate pkt)))
+      (if (fx< err 0)
+        (cat "{\"valid\":false,\"error_code\":" (number-to-string err) "}")
+        (let* ((cw (dec-u16-le pkt 0))
+               (ch (dec-u16-le pkt 2))
+               (lc (byte pkt 4))
+               (sum (stats-loop pkt 0 lc cw ch 0 0 0 0))
+               (vis (fxand sum 255))
+               (masked (fxand (fxshr sum 8) 255))
+               (alock (fxand (fxshr sum 16) 255))
+               (oob (fxand (fxshr sum 24) 255))
+               (plan (flatten-loop pkt 0 lc cw ch 0 nil "["))
+               (tag (car plan))
+               (complex (fx>= tag 100))
+               (active-cnt (if complex (fx- tag 100) tag))
+               (mode (if (or complex (fx> active-cnt 1)) "psd_layered" "flat_raster")))
+          (cat "{\"valid\":true,\"layer_count\":" (number-to-string lc)
+               ",\"visible_count\":" (number-to-string vis)
+               ",\"masked_count\":" (number-to-string masked)
+               ",\"alpha_locked_count\":" (number-to-string alock)
+               ",\"oob_count\":" (number-to-string oob)
+               ",\"active_draw_count\":" (number-to-string active-cnt)
+               ",\"export_mode\":\"" mode "\""
+               ",\"draw_order\":" (cdr plan)
+               ",\"engine\":\"alien-comic-layer-stack\"}"))))))

@@ -8,7 +8,11 @@
 ;;;   ops.comic_color_contrast  (WCAG 2.1 integer-LUT sRGB contrast & bubble legibility gate)
 ;;;   ops.comic_panel_qc        (panel bounds/bleed, overlap, aspect, LTR/RTL/Webtoon order & bubble containment)
 ;;;   ops.comic_prompt_budget   (FNV-1a 32-bit dedupe hash, UTF-8 rune/word/token estimator & compaction)
-;;; Compiles to zero-import `site/runtimes/studio-ops/comic-studio-ops.wasm` (ABI v3).
+;;;   ops.comic_brush_stroke    (moving-average stroke stabilizer, taper & quadratic Bezier SVG path)
+;;;   ops.comic_panel_templates (6 parametric comic/webtoon/manga templates + RTL flip + reflow map)
+;;;   ops.comic_recipe_graph    (AI recipe validator, canonical JSON, FNV-1a fp, variant seed & remix diff)
+;;;   ops.comic_layer_stack     (non-destructive 16-layer validator, PSD manifest & flatten draw plan)
+;;; Compiles to zero-import `site/runtimes/studio-ops/comic-studio-ops.wasm` (ABI v4).
 
 (import result :as res)
 (import ops.comic_text_qc :as tqc)
@@ -20,9 +24,13 @@
 (import ops.comic_color_contrast :as wcag)
 (import ops.comic_panel_qc :as pqc)
 (import ops.comic_prompt_budget :as pbud)
+(import ops.comic_brush_stroke :as br)
+(import ops.comic_panel_templates :as tmpl)
+(import ops.comic_recipe_graph :as rcp)
+(import ops.comic_layer_stack :as lyr)
 
-;; Returns ABI version for comic-studio-ops WASM kernel (3).
-(def studio-ops-abi-version () -> i64 3)
+;; Returns ABI version for comic-studio-ops WASM kernel (4).
+(def studio-ops-abi-version () -> i64 4)
 
 (def- write-fit ((dst int) (cap i64) (payload str)) -> i64 !ffi
   (let ((n (len payload)))
@@ -191,7 +199,84 @@
   (let ((s (read-bounded ptr n 131072)))
     (if (null s) -1 (write-fit out-ptr out-cap (pbud/prompt-metrics-json s max-tokens)))))
 
-;; --- Exports (existing 9 + 20 new = 29 C-ABI exports) ---
+;; Shared signed two's-complement i32 helpers for --strict-c-abi u32 marshaling.
+(def- u32-to-i32 ((u i64)) -> i64
+  (if (fx> u 2147483647) (fx- u 4294967296) u))
+
+(def- i32-to-u32 ((v i64)) -> i64
+  (if (fx< v 0) (fx+ v 4294967296) v))
+
+;; --- ops.comic_brush_stroke ---
+(def studio-ops-brush-stroke-validate ((pkt-ptr int) (pkt-len i64)) -> i64 !ffi
+  (let ((pkt (read-bounded pkt-ptr pkt-len 2048)))
+    (if (null pkt) -1 (br/brush-stroke-validate pkt))))
+
+(def studio-ops-brush-stroke-json ((pkt-ptr int) (pkt-len i64)
+                                   (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (let ((pkt (read-bounded pkt-ptr pkt-len 2048)))
+    (if (null pkt) -1 (write-fit out-ptr out-cap (br/brush-stroke-json pkt)))))
+
+(def studio-ops-brush-stroke-svg-path ((pkt-ptr int) (pkt-len i64)
+                                       (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (let ((pkt (read-bounded pkt-ptr pkt-len 2048)))
+    (cond
+      ((null pkt) -1)
+      ((fx< (br/brush-stroke-validate pkt) 0) (br/brush-stroke-validate pkt))
+      (t (write-fit out-ptr out-cap (br/brush-stroke-svg-path pkt))))))
+
+;; --- ops.comic_panel_templates ---
+(def studio-ops-template-panel-count ((template-id i64)) -> i64
+  (tmpl/template-panel-count template-id))
+
+(def studio-ops-template-layout-json ((template-id i64) (canvas-w i64) (canvas-h i64)
+                                      (gutter i64) (margin i64) (rtl i64)
+                                      (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (write-fit out-ptr out-cap (tmpl/template-layout-json template-id canvas-w canvas-h gutter margin rtl)))
+
+(def studio-ops-template-reflow-json ((src-count i64) (dst-template-id i64)
+                                      (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (write-fit out-ptr out-cap (tmpl/template-reflow-json src-count dst-template-id)))
+
+;; --- ops.comic_recipe_graph ---
+(def studio-ops-recipe-validate ((pkt-ptr int) (pkt-len i64)) -> i64 !ffi
+  (let ((pkt (read-bounded pkt-ptr pkt-len 4096)))
+    (if (null pkt) -1 (rcp/recipe-validate pkt))))
+
+(def studio-ops-recipe-fingerprint-i32 ((pkt-ptr int) (pkt-len i64)) -> i64 !ffi
+  (let ((pkt (read-bounded pkt-ptr pkt-len 4096)))
+    (if (null pkt) 0 (u32-to-i32 (rcp/recipe-fingerprint-u32 pkt)))))
+
+(def studio-ops-recipe-variant-seed-i32 ((base-seed-i32 i64) (variant-idx i64) (chaos i64)) -> i64
+  (u32-to-i32 (rcp/recipe-variant-seed-u32 (i32-to-u32 base-seed-i32) variant-idx chaos)))
+
+(def studio-ops-recipe-json ((pkt-ptr int) (pkt-len i64) (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (let ((pkt (read-bounded pkt-ptr pkt-len 4096)))
+    (if (null pkt) -1 (write-fit out-ptr out-cap (rcp/recipe-json pkt)))))
+
+(def studio-ops-recipe-remix-diff-json ((base-ptr int) (base-len i64)
+                                        (cand-ptr int) (cand-len i64)
+                                        (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (let ((base (read-bounded base-ptr base-len 4096))
+        (cand (read-bounded cand-ptr cand-len 4096)))
+    (if (or (null base) (null cand))
+      -1
+      (write-fit out-ptr out-cap (rcp/recipe-remix-diff-json base cand)))))
+
+;; --- ops.comic_layer_stack ---
+(def studio-ops-layer-stack-validate ((pkt-ptr int) (pkt-len i64)) -> i64 !ffi
+  (let ((pkt (read-bounded pkt-ptr pkt-len 512)))
+    (if (null pkt) -1 (lyr/layer-stack-validate pkt))))
+
+(def studio-ops-layer-stack-summary ((pkt-ptr int) (pkt-len i64)) -> i64 !ffi
+  (let ((pkt (read-bounded pkt-ptr pkt-len 512)))
+    (if (null pkt) -1 (lyr/layer-stack-summary pkt))))
+
+(def studio-ops-layer-stack-flatten-json ((pkt-ptr int) (pkt-len i64)
+                                          (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (let ((pkt (read-bounded pkt-ptr pkt-len 512)))
+    (if (null pkt) -1 (write-fit out-ptr out-cap (lyr/layer-stack-flatten-json pkt)))))
+
+;; --- Exports (existing 29 + 14 new Wave 3 = 43 C-ABI exports) ---
 (export-c "studio_ops_abi_version" studio-ops-abi-version () -> i32 :on-error -1)
 (export-c "studio_ops_six_gram_overlap" studio-ops-six-gram-overlap
           ((src-ptr c-ptr) (src-len i32) (dst-ptr c-ptr) (dst-len i32)) -> i32 :on-error -1)
@@ -259,3 +344,33 @@
           ((ptr c-ptr) (len i32) (max-bytes i32) (out-ptr c-ptr) (out-cap i32)) -> i32 :on-error -1)
 (export-c "studio_ops_prompt_metrics_json" studio-ops-prompt-metrics-json
           ((ptr c-ptr) (len i32) (max-tokens i32) (out-ptr c-ptr) (out-cap i32)) -> i32 :on-error -1)
+(export-c "studio_ops_brush_stroke_validate" studio-ops-brush-stroke-validate
+          ((pkt-ptr c-ptr) (pkt-len i32)) -> i32 :on-error -1)
+(export-c "studio_ops_brush_stroke_json" studio-ops-brush-stroke-json
+          ((pkt-ptr c-ptr) (pkt-len i32) (out-ptr c-ptr) (out-cap i32)) -> i32 :on-error -1)
+(export-c "studio_ops_brush_stroke_svg_path" studio-ops-brush-stroke-svg-path
+          ((pkt-ptr c-ptr) (pkt-len i32) (out-ptr c-ptr) (out-cap i32)) -> i32 :on-error -1)
+(export-c "studio_ops_template_panel_count" studio-ops-template-panel-count
+          ((template-id i32)) -> i32 :on-error -1)
+(export-c "studio_ops_template_layout_json" studio-ops-template-layout-json
+          ((template-id i32) (canvas-w i32) (canvas-h i32) (gutter i32) (margin i32) (rtl i32)
+           (out-ptr c-ptr) (out-cap i32)) -> i32 :on-error -1)
+(export-c "studio_ops_template_reflow_json" studio-ops-template-reflow-json
+          ((src-count i32) (dst-template-id i32) (out-ptr c-ptr) (out-cap i32)) -> i32 :on-error -1)
+(export-c "studio_ops_recipe_validate" studio-ops-recipe-validate
+          ((pkt-ptr c-ptr) (pkt-len i32)) -> i32 :on-error -1)
+(export-c "studio_ops_recipe_fingerprint_i32" studio-ops-recipe-fingerprint-i32
+          ((pkt-ptr c-ptr) (pkt-len i32)) -> i32 :on-error 0)
+(export-c "studio_ops_recipe_variant_seed_i32" studio-ops-recipe-variant-seed-i32
+          ((base-seed-i32 i32) (variant-idx i32) (chaos i32)) -> i32 :on-error 0)
+(export-c "studio_ops_recipe_json" studio-ops-recipe-json
+          ((pkt-ptr c-ptr) (pkt-len i32) (out-ptr c-ptr) (out-cap i32)) -> i32 :on-error -1)
+(export-c "studio_ops_recipe_remix_diff_json" studio-ops-recipe-remix-diff-json
+          ((base-ptr c-ptr) (base-len i32) (cand-ptr c-ptr) (cand-len i32)
+           (out-ptr c-ptr) (out-cap i32)) -> i32 :on-error -1)
+(export-c "studio_ops_layer_stack_validate" studio-ops-layer-stack-validate
+          ((pkt-ptr c-ptr) (pkt-len i32)) -> i32 :on-error -1)
+(export-c "studio_ops_layer_stack_summary" studio-ops-layer-stack-summary
+          ((pkt-ptr c-ptr) (pkt-len i32)) -> i32 :on-error -1)
+(export-c "studio_ops_layer_stack_flatten_json" studio-ops-layer-stack-flatten-json
+          ((pkt-ptr c-ptr) (pkt-len i32) (out-ptr c-ptr) (out-cap i32)) -> i32 :on-error -1)
