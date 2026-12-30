@@ -1,4 +1,5 @@
-;;; tests/ops_leaf_test.aln -- Zero-orphan native test suite for ALL 6 Pure-Alien leaf libraries under wasm/ops/.
+;;; tests/ops_leaf_test.aln -- Zero-orphan native test suite for ALL 10 Pure-Alien leaf libraries under wasm/ops/.
+;;; Covers positive paths, off-by-one boundaries, sign/comparison flips, overflow guards, and invalid packets.
 
 (import result :as res)
 (import ops.comic_text_qc :as tqc)
@@ -7,6 +8,10 @@
 (import ops.comic_zip_guard :as zipg)
 (import ops.comic_raster_png :as rp)
 (import ops.comic_camera_3d :as cam)
+(import ops.comic_weighted_scorer :as ws)
+(import ops.comic_color_contrast :as wcag)
+(import ops.comic_panel_qc :as pqc)
+(import ops.comic_prompt_budget :as pbud)
 
 (def- check ((label str) (ok bool) (pf (pair i64 i64))) -> (pair i64 i64) !io
   (if ok
@@ -15,47 +20,312 @@
       (print (cat "[FAIL] " label))
       (cons (car pf) (fx+ (cdr pf) 1)))))
 
+(def- byte-ch ((b i64)) -> str
+  (bytes-byte (fxand b 255)))
+
+(def- u16-le ((v i64)) -> str
+  (cat (byte-ch v) (byte-ch (fxshr v 8))))
+
+(def- i16-le ((v i64)) -> str
+  (u16-le (if (fx< v 0) (fx+ v 65536) v)))
+
+(def- score-entry ((sc i64) (lv i64) (w-bps i64)) -> str
+  (cat (byte-ch sc) (byte-ch lv) (u16-le w-bps)))
+
+(def- panel-entry ((x i64) (y i64) (w i64) (h i64) (ord i64) (flags i64)) -> str
+  (cat (i16-le x) (i16-le y) (i16-le w) (i16-le h) (u16-le ord) (u16-le flags)))
+
+(def- scan-substr ((hay str) (needle str) (hn i64) (nn i64) (i i64)) -> bool
+  (cond
+    ((fx> (fx+ i nn) hn) nil)
+    ((equal (sub hay i (fx+ i nn)) needle) t)
+    (t (scan-substr hay needle hn nn (fx+ i 1)))))
+
+(def- str-contains? ((hay str) (needle str)) -> bool
+  (let ((hn (len hay))
+        (nn (len needle)))
+    (if (fx> nn hn) nil (scan-substr hay needle hn nn 0))))
+
 (def main () -> i64 !io
   (let* ((pf0 (cons 0 0))
+         ;; --- Existing 6 leaves ---
          (pf1 (check "text-qc-6gram-clean"
                      (fx= (tqc/six-gram-overlap-count
                             "Nova and Toby debug the orbital relay"
                             "Different story about Saigon rain tonight")
                           0)
                      pf0))
-         (pf2 (check "text-qc-6gram-copied"
+         (pf2 (check "text-qc-6gram-copied-ci"
                      (fx= (tqc/six-gram-overlap-count
-                            "The orbital tether core just ignited above Sector 9"
+                            "The Orbital Tether Core just ignited above Sector 9"
                             "Suddenly the orbital tether core just ignited tonight")
                           1)
                      pf1))
-         (pf3 (check "text-qc-pacing-json"
-                     (fx> (len (tqc/measure-reading-pacing-json "One two three four five six" 3)) 40)
+         (pf3 (check "text-qc-6gram-short-under-6"
+                     (fx= (tqc/six-gram-overlap-count "one two three four five" "one two three four five") 0)
                      pf2))
-         (pf4 (check "text-qc-wrap-word-boundary"
-                     (fx>= (pvec-len (tqc/wrap-bubble-lines "Alpha beta gamma delta epsilon zeta" 180)) 2)
+         (pf4 (check "text-qc-pacing-json"
+                     (let ((j (tqc/measure-reading-pacing-json "One two three four five six" 3)))
+                       (and (str-contains? j "\"words\":6") (str-contains? j "\"density_bps\":9800")))
                      pf3))
-         (pf5 (match (pdf/render-script-pdf "Leaf PDF" "Pure-Alien pdf_write works.")
-                ((res/Err _) (check "pdf-script-17" nil pf4))
-                ((res/Ok b) (check "pdf-script-17" (and (fx> (len b) 400) (equal (sub b 0 8) "%PDF-1.7")) pf4))))
-         (pf6 (check "pdf-jpeg-empty-rejected" (res/err-p (pdf/render-comic-jpeg-pdf "Bad" "")) pf5))
-         (pf7 (match (wav/synth-panel-chime-wav 4)
-                ((res/Err _) (check "audio-wav-riff" nil pf6))
-                ((res/Ok b) (check "audio-wav-riff" (and (fx> (len b) 1000) (equal (sub b 0 4) "RIFF")) pf6))))
-         (pf8 (check "zip-guard-rejects-corrupt" (not (zipg/cbz-archive-safe? "not-a-zip-bytes")) pf7))
-         (pf9 (check "camera-3d-json"
-                     (fx> (len (cam/project-camera-rig-json 25 -10 35 0)) 100)
-                     pf8))
-         (pf10 (match (rp/render-svg-to-png-sized
+         (pf5 (check "text-qc-wrap-word-boundary"
+                     (fx>= (pvec-len (tqc/wrap-bubble-lines "Alpha beta gamma delta epsilon zeta" 180)) 2)
+                     pf4))
+         (pf6 (check "text-qc-wrap-escape-quote"
+                     (str-contains? (tqc/wrap-bubble-lines-json "Say \"hi\"\\now" 280) "\\\"hi\\\"\\\\now")
+                     pf5))
+         (pf7 (match (pdf/render-script-pdf "Leaf PDF" "Pure-Alien pdf_write works.")
+                ((res/Err _) (check "pdf-script-17" nil pf6))
+                ((res/Ok b) (check "pdf-script-17" (and (fx> (len b) 400) (equal (sub b 0 8) "%PDF-1.7")) pf6))))
+         (pf8 (check "pdf-jpeg-empty-rejected" (res/err-p (pdf/render-comic-jpeg-pdf "Bad" "")) pf7))
+         (pf9 (match (wav/synth-panel-chime-wav 4)
+                ((res/Err _) (check "audio-wav-riff" nil pf8))
+                ((res/Ok b) (check "audio-wav-riff" (and (fx> (len b) 1000) (equal (sub b 0 4) "RIFF")) pf8))))
+         (pf10 (check "zip-guard-rejects-corrupt" (not (zipg/cbz-archive-safe? "not-a-zip-bytes")) pf9))
+         (pf11 (check "camera-3d-json"
+                      (str-contains? (cam/project-camera-rig-json 25 -10 35 0) "\"head\":[")
+                      pf10))
+         (pf12 (match (rp/render-svg-to-png-sized
                         "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 32 32\"><rect width=\"32\" height=\"32\" fill=\"#0f766e\"/></svg>"
                         32 32)
-                 ((res/Err _) (check "raster-svg-to-png" nil pf9))
+                 ((res/Err _) (check "raster-svg-to-png" nil pf11))
                  ((res/Ok b) (check "raster-svg-to-png"
                                     (and (fx> (len b) 40) (fx= (byte b 0) 137) (fx= (byte b 1) 80))
-                                    pf9))))
-         (passed (car pf10))
-         (failed (cdr pf10)))
-    (print (cat "[OPS-LEAF-TEST] 6 Pure-Alien leaf libraries: "
+                                    pf11))))
+         ;; --- ops.comic_weighted_scorer ---
+         (pkt-ok (cat (byte-ch 4) (byte-ch 2) (u16-le 0)
+                      (score-entry 80 0 2000)
+                      (score-entry 90 0 3000)
+                      (score-entry 60 1 2500)
+                      (score-entry 100 1 2500)))
+         (pkt-cand (cat (byte-ch 4) (byte-ch 2) (u16-le 0)
+                        (score-entry 95 0 2000)
+                        (score-entry 90 0 3000)
+                        (score-entry 40 1 2500)
+                        (score-entry 100 1 2500)))
+         ;; weighted_sum = 80*2000 + 90*3000 + 60*2500 + 100*2500 = 160000+270000+150000+250000 = 830000 -> 8300
+         ;; lv0 = (160000+270000)*100/5000 = 8600, lv1 = (150000+250000)*100/5000 = 8000
+         (pf13 (check "ws-total-exact-8300" (fx= (ws/score-packet-total-x100 pkt-ok) 8300) pf12))
+         (pf14 (check "ws-level0-8600-level1-8000"
+                      (and (fx= (ws/score-packet-level-x100 pkt-ok 0) 8600)
+                           (fx= (ws/score-packet-level-x100 pkt-ok 1) 8000))
+                      pf13))
+         (pf15 (check "ws-level-oob-rejected" (fx= (ws/score-packet-level-x100 pkt-ok 2) -4) pf14))
+         (pf16 (check "ws-score-101-rejected"
+                      (fx= (ws/score-packet-total-x100
+                             (cat (byte-ch 1) (byte-ch 1) (u16-le 0) (score-entry 101 0 10000)))
+                           -3)
+                      pf15))
+         (pf17 (check "ws-weight-sum-9999-rejected"
+                      (fx= (ws/score-packet-total-x100
+                             (cat (byte-ch 1) (byte-ch 1) (u16-le 0) (score-entry 100 0 9999)))
+                           -5)
+                      pf16))
+         (pf18 (check "ws-weight-sum-10001-rejected"
+                      (fx= (ws/score-packet-total-x100
+                             (cat (byte-ch 2) (byte-ch 1) (u16-le 0)
+                                  (score-entry 100 0 5000) (score-entry 100 0 5001)))
+                           -5)
+                      pf17))
+         (pf19 (check "ws-axis-count-0-and-31-rejected"
+                      (and (fx= (ws/score-packet-validate (cat (byte-ch 0) (byte-ch 1) (u16-le 0))) -2)
+                           (fx= (ws/score-packet-validate (cat (byte-ch 31) (byte-ch 1) (u16-le 0))) -2))
+                      pf18))
+         (pf20 (check "ws-reserved-nonzero-rejected"
+                      (fx= (ws/score-packet-validate
+                             (cat (byte-ch 1) (byte-ch 1) (u16-le 1) (score-entry 100 0 10000)))
+                           -1)
+                      pf19))
+         (pf21 (check "ws-boundary-0-and-100"
+                      (and (fx= (ws/score-packet-total-x100
+                                  (cat (byte-ch 1) (byte-ch 1) (u16-le 0) (score-entry 0 0 10000)))
+                                0)
+                           (fx= (ws/score-packet-total-x100
+                                  (cat (byte-ch 1) (byte-ch 1) (u16-le 0) (score-entry 100 0 10000)))
+                                10000))
+                      pf20))
+         (pf22 (check "ws-json-top-gap-axis2"
+                      (let ((j (ws/score-packet-json pkt-ok)))
+                        (and (str-contains? j "\"total_x100\":8300")
+                             (str-contains? j "\"axis\":2,\"level\":1,\"score\":60,\"weight_bps\":2500,\"gap_bps_x100\":100000")))
+                      pf21))
+         (pf23 (check "ws-compare-delta-neg200"
+                      (let ((j (ws/score-packet-compare-json pkt-ok pkt-cand)))
+                        (and (str-contains? j "\"delta_total_x100\":-200")
+                             (str-contains? j "\"axis\":2,\"base\":60,\"cand\":40")
+                             (str-contains? j "\"axis\":0,\"base\":80,\"cand\":95")))
+                      pf22))
+         (pf24 (check "ws-vectors-match"
+                      (fx= (ws/score-weighted-vectors-x100
+                             (pvec-push (pvec-push (pvec-empty) 50) 100)
+                             (pvec-push (pvec-push (pvec-empty) 4000) 6000))
+                           8000)
+                      pf23))
+         (pf25 (check "ws-floor-div-exact"
+                      (fx= (ws/score-packet-total-x100
+                             (cat (byte-ch 2) (byte-ch 1) (u16-le 0)
+                                  (score-entry 1 0 1) (score-entry 0 0 9999)))
+                           0)
+                      pf24))
+         (pf26 (check "ws-empty-level-returns-neg7"
+                      (fx= (ws/score-packet-level-x100
+                             (cat (byte-ch 1) (byte-ch 2) (u16-le 0) (score-entry 90 0 10000)) 1)
+                           -7)
+                      pf25))
+         ;; --- ops.comic_color_contrast ---
+         (pf27 (check "wcag-parse-hex-valid"
+                      (and (fx= (wcag/parse-hex-rgb "#000000") 0)
+                           (fx= (wcag/parse-hex-rgb "#FFFFFF") 16777215)
+                           (fx= (wcag/parse-hex-rgb "0f766e") 1013358)
+                           (fx= (wcag/parse-hex-rgb "#abc") 11189196)
+                           (fx= (wcag/parse-hex-rgb "F0A") 16711850))
+                      pf26))
+         (pf28 (check "wcag-parse-hex-invalid"
+                      (and (fx= (wcag/parse-hex-rgb "") -1)
+                           (fx= (wcag/parse-hex-rgb "#12") -1)
+                           (fx= (wcag/parse-hex-rgb "#12345") -1)
+                           (fx= (wcag/parse-hex-rgb "#gggggg") -1)
+                           (fx= (wcag/parse-hex-rgb "#1234567") -1))
+                      pf27))
+         (pf29 (check "wcag-lum-endpoints-and-cutoff"
+                      (and (fx= (wcag/relative-luminance-u 0) 0)
+                           (fx= (wcag/relative-luminance-u 16777215) 1000000)
+                           (fx= (wcag/relative-luminance-u 657930) 3035)
+                           (fx= (wcag/relative-luminance-u 723723) 3347)
+                           (fx= (wcag/relative-luminance-u -1) -1)
+                           (fx= (wcag/relative-luminance-u 16777216) -1))
+                      pf28))
+         (pf30 (check "wcag-contrast-bw-2100-self-100"
+                      (and (fx= (wcag/wcag-contrast-x100 0 16777215) 2100)
+                           (fx= (wcag/wcag-contrast-x100 16777215 0) 2100)
+                           (fx= (wcag/wcag-contrast-x100 1013358 1013358) 100))
+                      pf29))
+         (pf31 (check "wcag-aa-aaa-gates"
+                      ;; #0f766e on #f8fafc (~5.20:1): AA normal pass, AAA normal fail, AAA large pass
+                      (let ((fg (wcag/parse-hex-rgb "#0f766e"))
+                            (bg (wcag/parse-hex-rgb "#f8fafc")))
+                        (and (fx= (wcag/wcag-passes? fg bg 0) 1)
+                             (fx= (wcag/wcag-passes? fg bg 1) 1)
+                             (fx= (wcag/wcag-passes? fg bg 2) 0)
+                             (fx= (wcag/wcag-passes? fg bg 3) 1)
+                             (fx= (wcag/wcag-passes? fg bg 4) -1)))
+                      pf30))
+         (pf32 (check "wcag-bubble-legibility-states"
+                      (let ((blk 0)
+                            (wht 16777215)
+                            (pale 15658734)
+                            (teal 1013358))
+                        (and (fx= (wcag/bubble-legibility-code blk wht blk 94 1) 3)
+                             (fx= (wcag/bubble-legibility-code teal wht blk 94 1) 2)
+                             (fx= (wcag/bubble-legibility-code blk wht pale 94 1) 1)
+                             (fx= (wcag/bubble-legibility-code pale wht blk 94 1) 0)
+                             (fx= (wcag/bubble-legibility-code blk wht blk 0 0) -1)
+                             (fx= (wcag/bubble-legibility-code blk wht blk 120 2) -1)))
+                      pf31))
+         (pf33 (check "wcag-hex-json"
+                      (str-contains? (wcag/contrast-hex-json "#000000" "#ffffff") "\"ratio_x100\":2100")
+                      pf32))
+         ;; --- ops.comic_panel_qc ---
+         (pf34 (check "pqc-overlap-cases"
+                      (and (fx= (pqc/rect-overlap-area 0 0 100 100 50 50 100 100) 2500)
+                           (fx= (pqc/rect-overlap-area 0 0 50 50 50 0 50 50) 0)
+                           (fx= (pqc/rect-overlap-area 0 0 0 50 0 0 50 50) 0)
+                           (fx= (pqc/rect-overlap-area 0 0 -10 50 0 0 50 50) 0))
+                      pf33))
+         (pf35 (check "pqc-aspect-guard"
+                      (and (fx= (pqc/aspect-ratio-milli 360 220) 1636)
+                           (fx= (pqc/aspect-ratio-ok? 360 220 250 4000) 1)
+                           (fx= (pqc/aspect-ratio-ok? 100 500 250 4000) 0)
+                           (fx= (pqc/aspect-ratio-ok? 0 500 250 4000) -1))
+                      pf34))
+         (pf36 (check "pqc-bubble-containment-mask"
+                      (and (fx= (pqc/bubble-containment-mask 10 10 100 40 0 0 360 220 6) 0)
+                           (fx= (pqc/bubble-containment-mask 5 10 100 40 0 0 360 220 6) 1)
+                           (fx= (pqc/bubble-containment-mask 10 5 100 40 0 0 360 220 6) 2)
+                           (fx= (pqc/bubble-containment-mask 260 10 100 40 0 0 360 220 6) 4)
+                           (fx= (pqc/bubble-containment-mask 10 180 100 40 0 0 360 220 6) 8)
+                           (fx= (pqc/bubble-containment-mask 0 0 400 300 0 0 360 220 6) 15)
+                           (fx= (pqc/bubble-containment-mask 10 10 100 40 0 0 20 20 10) -1))
+                      pf35))
+         (pqc-ltr (cat (u16-le 400) (u16-le 300) (byte-ch 0) (byte-ch 4)
+                       (u16-le 10) (u16-le 0) (u16-le 16)
+                       (panel-entry 10 10 180 130 1 0)
+                       (panel-entry 210 10 180 130 2 0)
+                       (panel-entry 10 160 180 130 3 0)
+                       (panel-entry 210 160 180 130 4 0)))
+         (pqc-rtl-bad (cat (u16-le 400) (u16-le 300) (byte-ch 1) (byte-ch 2)
+                           (u16-le 10) (u16-le 0) (u16-le 16)
+                           (panel-entry 10 10 180 130 1 0)
+                           (panel-entry 210 10 180 130 2 0)))
+         (pqc-rtl-ok (cat (u16-le 400) (u16-le 300) (byte-ch 1) (byte-ch 2)
+                          (u16-le 10) (u16-le 0) (u16-le 16)
+                          (panel-entry 210 10 180 130 1 0)
+                          (panel-entry 10 10 180 130 2 0)))
+         (pqc-webtoon-bad (cat (u16-le 800) (u16-le 2000) (byte-ch 2) (byte-ch 2)
+                               (u16-le 0) (u16-le 0) (u16-le 0)
+                               (panel-entry 0 500 800 400 1 0)
+                               (panel-entry 0 499 800 400 2 0)))
+         (pqc-bleed-ok (cat (u16-le 400) (u16-le 300) (byte-ch 0) (byte-ch 1)
+                            (u16-le 10) (u16-le 12) (u16-le 16)
+                            (panel-entry -10 -10 420 320 1 1)))
+         (pf37 (check "pqc-ltr-clean-0" (fx= (pqc/panel-qc-flags pqc-ltr) 0) pf36))
+         (pf38 (check "pqc-rtl-order-flag"
+                      (and (fx= (pqc/panel-qc-flags pqc-rtl-ok) 0)
+                           (fx= (pqc/panel-qc-flags pqc-rtl-bad) 8))
+                      pf37))
+         (pf39 (check "pqc-webtoon-overlap-and-order"
+                      (fx= (pqc/panel-qc-flags pqc-webtoon-bad) 10)
+                      pf38))
+         (pf40 (check "pqc-bleed-allowed-clean"
+                      (and (fx= (pqc/panel-qc-flags pqc-bleed-ok) 0)
+                           (str-contains? (pqc/panel-qc-packet-json pqc-bleed-ok) "\"ok\":true"))
+                      pf39))
+         (pf41 (check "pqc-invalid-mode-and-zero-dim"
+                      (and (fx= (pqc/panel-qc-flags
+                                  (cat (u16-le 400) (u16-le 300) (byte-ch 3) (byte-ch 1)
+                                       (u16-le 0) (u16-le 0) (u16-le 0)
+                                       (panel-entry 0 0 100 100 1 0)))
+                                -2)
+                           (fx= (pqc/panel-qc-flags
+                                  (cat (u16-le 400) (u16-le 300) (byte-ch 0) (byte-ch 1)
+                                       (u16-le 0) (u16-le 0) (u16-le 0)
+                                       (panel-entry 0 0 0 100 1 0)))
+                                -4))
+                      pf40))
+         ;; --- ops.comic_prompt_budget ---
+         (pf42 (check "pbud-fnv1a32-known-vectors"
+                      (and (fx= (pbud/fnv1a-32 "") 2166136261)
+                           (fx= (pbud/fnv1a-32 "a") 3826002220)
+                           (fx= (pbud/fnv1a-32 "foobar") 3214735720))
+                      pf41))
+         (pf43 (check "pbud-compact-ws"
+                      (equal (pbud/compact-prompt "  cyber\t\tlotus\n  rain   ") "cyber lotus rain")
+                      pf42))
+         (pf44 (check "pbud-utf8-runes-words-tokens"
+                      (let ((vi "Xin chào"))
+                        (and (fx= (pbud/utf8-rune-count vi) 8)
+                             (fx= (len vi) 9)
+                             (fx= (pbud/prompt-word-count vi) 2)
+                             (fx= (pbud/estimate-tokens "") 0)
+                             (fx= (pbud/estimate-tokens "   \t\n ") 0)
+                             (fx> (pbud/estimate-tokens vi) 1)))
+                      pf43))
+         (pf45 (check "pbud-truncate-bytes-rune-safe"
+                      ;; "ab" + 2-byte "à" (bytes 2..4) -> max 3 bytes must drop partial "à" -> "ab"
+                      (and (equal (pbud/truncate-prompt-bytes "abà" 3) "ab")
+                           (equal (pbud/truncate-prompt-bytes "abà" 4) "abà")
+                           (equal (pbud/truncate-prompt-bytes "abà" 0) ""))
+                      pf44))
+         (pf46 (check "pbud-truncate-tokens-and-metrics"
+                      (let* ((t1 (pbud/truncate-prompt-tokens "alpha beta gamma delta epsilon" 3))
+                             (j (pbud/prompt-metrics-json "  foobar  " 1)))
+                        (and (fx<= (pbud/estimate-tokens t1) 3)
+                             (str-contains? j "\"fnv1a_32\":3214735720")
+                             (str-contains? j "\"over_budget\":true")))
+                      pf45))
+         (passed (car pf46))
+         (failed (cdr pf46)))
+    (print (cat "[OPS-LEAF-TEST] 10 Pure-Alien leaf libraries: "
                 (number-to-string passed) " passed, "
                 (number-to-string failed) " failed"))
     (if (fx= failed 0) 0 1)))

@@ -1,10 +1,14 @@
-;;; wasm/comic_studio_ops_wasm.aln -- Thin C-ABI facade over 5 Pure-Alien leaf libraries:
-;;;   ops.comic_text_qc       (6-gram gate, pacing JSON, UTF-8/CJK word-boundary wrap)
-;;;   ops.comic_pdf_booklet   (%PDF-1.7 script booklet + JPEG-embedded comic book PDF!)
-;;;   ops.comic_audio_wav     (RIFF/WAVE 16-bit PCM multi-note panel chimes)
-;;;   ops.comic_zip_guard     (anti-CVE PKZIP / Zip-Slip / Zip-Bomb .CBZ validator)
-;;;   ops.comic_camera_3d     (bob-alien style 3D mannequin pinhole camera projection)
-;;; Compiles to zero-import `site/runtimes/studio-ops/comic-studio-ops.wasm` (ABI v2).
+;;; wasm/comic_studio_ops_wasm.aln -- Thin C-ABI facade over 9 Pure-Alien leaf libraries:
+;;;   ops.comic_text_qc         (6-gram gate, pacing JSON, UTF-8/CJK word-boundary wrap)
+;;;   ops.comic_pdf_booklet     (%PDF-1.7 script booklet + JPEG-embedded comic book PDF)
+;;;   ops.comic_audio_wav       (RIFF/WAVE 16-bit PCM multi-note panel chimes)
+;;;   ops.comic_zip_guard       (anti-CVE PKZIP / Zip-Slip / Zip-Bomb .CBZ validator)
+;;;   ops.comic_camera_3d       (bob-alien style 3D mannequin pinhole camera projection)
+;;;   ops.comic_weighted_scorer (multi-level 30-axis / 6-level integer bps weighted scorer & comparator)
+;;;   ops.comic_color_contrast  (WCAG 2.1 integer-LUT sRGB contrast & bubble legibility gate)
+;;;   ops.comic_panel_qc        (panel bounds/bleed, overlap, aspect, LTR/RTL/Webtoon order & bubble containment)
+;;;   ops.comic_prompt_budget   (FNV-1a 32-bit dedupe hash, UTF-8 rune/word/token estimator & compaction)
+;;; Compiles to zero-import `site/runtimes/studio-ops/comic-studio-ops.wasm` (ABI v3).
 
 (import result :as res)
 (import ops.comic_text_qc :as tqc)
@@ -12,9 +16,13 @@
 (import ops.comic_audio_wav :as wav)
 (import ops.comic_zip_guard :as zipg)
 (import ops.comic_camera_3d :as cam)
+(import ops.comic_weighted_scorer :as ws)
+(import ops.comic_color_contrast :as wcag)
+(import ops.comic_panel_qc :as pqc)
+(import ops.comic_prompt_budget :as pbud)
 
-;; Returns ABI version for comic-studio-ops WASM kernel (2).
-(def studio-ops-abi-version () -> i64 2)
+;; Returns ABI version for comic-studio-ops WASM kernel (3).
+(def studio-ops-abi-version () -> i64 3)
 
 (def- write-fit ((dst int) (cap i64) (payload str)) -> i64 !ffi
   (let ((n (len payload)))
@@ -84,6 +92,100 @@
                                     (out-ptr int) (out-cap i64)) -> i64 !ffi
   (write-fit out-ptr out-cap (cam/project-camera-rig-json yaw-deg pitch-deg focal-mm subj-x)))
 
+;; --- ops.comic_weighted_scorer ---
+(def studio-ops-weighted-score-total-x100 ((pkt-ptr int) (pkt-len i64)) -> i64 !ffi
+  (let ((pkt (read-bounded pkt-ptr pkt-len 128)))
+    (if (null pkt) -1 (ws/score-packet-total-x100 pkt))))
+
+(def studio-ops-weighted-score-level-x100 ((pkt-ptr int) (pkt-len i64) (level-idx i64)) -> i64 !ffi
+  (let ((pkt (read-bounded pkt-ptr pkt-len 128)))
+    (if (null pkt) -1 (ws/score-packet-level-x100 pkt level-idx))))
+
+(def studio-ops-weighted-score-json ((pkt-ptr int) (pkt-len i64)
+                                     (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (let ((pkt (read-bounded pkt-ptr pkt-len 128)))
+    (if (null pkt) -1 (write-fit out-ptr out-cap (ws/score-packet-json pkt)))))
+
+(def studio-ops-weighted-score-compare-json ((base-ptr int) (base-len i64)
+                                             (cand-ptr int) (cand-len i64)
+                                             (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (let ((base (read-bounded base-ptr base-len 128))
+        (cand (read-bounded cand-ptr cand-len 128)))
+    (if (or (null base) (null cand))
+      -1
+      (write-fit out-ptr out-cap (ws/score-packet-compare-json base cand)))))
+
+;; --- ops.comic_color_contrast ---
+(def studio-ops-parse-hex-rgb ((hex-ptr int) (hex-len i64)) -> i64 !ffi
+  (let ((s (read-bounded hex-ptr hex-len 16)))
+    (if (null s) -1 (wcag/parse-hex-rgb s))))
+
+(def studio-ops-relative-luminance-u ((rgb24 i64)) -> i64
+  (wcag/relative-luminance-u rgb24))
+
+(def studio-ops-wcag-contrast-x100 ((fg-rgb24 i64) (bg-rgb24 i64)) -> i64
+  (wcag/wcag-contrast-x100 fg-rgb24 bg-rgb24))
+
+(def studio-ops-wcag-passes ((fg-rgb24 i64) (bg-rgb24 i64) (level-code i64)) -> i64
+  (wcag/wcag-passes? fg-rgb24 bg-rgb24 level-code))
+
+(def studio-ops-bubble-legibility ((fg-rgb24 i64) (bg-rgb24 i64) (border-rgb24 i64)
+                                   (font-tenth-px i64) (is-bold i64)) -> i64
+  (wcag/bubble-legibility-code fg-rgb24 bg-rgb24 border-rgb24 font-tenth-px is-bold))
+
+(def studio-ops-contrast-hex-json ((fg-ptr int) (fg-len i64) (bg-ptr int) (bg-len i64)
+                                   (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (let ((fg (read-bounded fg-ptr fg-len 16))
+        (bg (read-bounded bg-ptr bg-len 16)))
+    (if (or (null fg) (null bg)) -1 (write-fit out-ptr out-cap (wcag/contrast-hex-json fg bg)))))
+
+;; --- ops.comic_panel_qc ---
+(def studio-ops-rect-overlap-area ((ax i64) (ay i64) (aw i64) (ah i64)
+                                   (bx i64) (by i64) (bw i64) (bh i64)) -> i64
+  (let ((area (pqc/rect-overlap-area ax ay aw ah bx by bw bh)))
+    (if (fx> area 2147483647) -1 area)))
+
+(def studio-ops-aspect-ratio-ok ((w i64) (h i64) (min-milli i64) (max-milli i64)) -> i64
+  (pqc/aspect-ratio-ok? w h min-milli max-milli))
+
+(def studio-ops-bubble-containment-mask ((bx i64) (by i64) (bw i64) (bh i64)
+                                         (px i64) (py i64) (pw i64) (ph i64)
+                                         (margin i64)) -> i64
+  (pqc/bubble-containment-mask bx by bw bh px py pw ph margin))
+
+(def studio-ops-panel-qc-flags ((pkt-ptr int) (pkt-len i64)) -> i64 !ffi
+  (let ((pkt (read-bounded pkt-ptr pkt-len 512)))
+    (if (null pkt) -1 (pqc/panel-qc-flags pkt))))
+
+(def studio-ops-panel-qc-json ((pkt-ptr int) (pkt-len i64)
+                               (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (let ((pkt (read-bounded pkt-ptr pkt-len 512)))
+    (if (null pkt) -1 (write-fit out-ptr out-cap (pqc/panel-qc-packet-json pkt)))))
+
+;; --- ops.comic_prompt_budget ---
+(def studio-ops-prompt-fnv1a32 ((ptr int) (n i64)) -> i64 !ffi
+  (let ((s (read-bounded ptr n 131072)))
+    (if (null s) 0 (pbud/fnv1a-32 s))))
+
+(def studio-ops-prompt-estimate-tokens ((ptr int) (n i64)) -> i64 !ffi
+  (let ((s (read-bounded ptr n 131072)))
+    (if (null s) -1 (pbud/estimate-tokens s))))
+
+(def studio-ops-prompt-compact ((ptr int) (n i64) (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (let ((s (read-bounded ptr n 131072)))
+    (if (null s) -1 (write-fit out-ptr out-cap (pbud/compact-prompt s)))))
+
+(def studio-ops-prompt-truncate-bytes ((ptr int) (n i64) (max-bytes i64)
+                                       (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (let ((s (read-bounded ptr n 131072)))
+    (if (null s) -1 (write-fit out-ptr out-cap (pbud/truncate-prompt-bytes s max-bytes)))))
+
+(def studio-ops-prompt-metrics-json ((ptr int) (n i64) (max-tokens i64)
+                                     (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (let ((s (read-bounded ptr n 131072)))
+    (if (null s) -1 (write-fit out-ptr out-cap (pbud/prompt-metrics-json s max-tokens)))))
+
+;; --- Exports (existing 9 + 20 new = 29 C-ABI exports) ---
 (export-c "studio_ops_abi_version" studio-ops-abi-version () -> i32 :on-error -1)
 (export-c "studio_ops_six_gram_overlap" studio-ops-six-gram-overlap
           ((src-ptr c-ptr) (src-len i32) (dst-ptr c-ptr) (dst-len i32)) -> i32 :on-error -1)
@@ -106,3 +208,48 @@
 (export-c "studio_ops_project_camera_rig" studio-ops-project-camera-rig
           ((yaw-deg i32) (pitch-deg i32) (focal-mm i32) (subj-x i32)
            (out-ptr c-ptr) (out-cap i32)) -> i32 :on-error -1)
+(export-c "studio_ops_weighted_score_total_x100" studio-ops-weighted-score-total-x100
+          ((pkt-ptr c-ptr) (pkt-len i32)) -> i32 :on-error -1)
+(export-c "studio_ops_weighted_score_level_x100" studio-ops-weighted-score-level-x100
+          ((pkt-ptr c-ptr) (pkt-len i32) (level-idx i32)) -> i32 :on-error -1)
+(export-c "studio_ops_weighted_score_json" studio-ops-weighted-score-json
+          ((pkt-ptr c-ptr) (pkt-len i32) (out-ptr c-ptr) (out-cap i32)) -> i32 :on-error -1)
+(export-c "studio_ops_weighted_score_compare_json" studio-ops-weighted-score-compare-json
+          ((base-ptr c-ptr) (base-len i32) (cand-ptr c-ptr) (cand-len i32)
+           (out-ptr c-ptr) (out-cap i32)) -> i32 :on-error -1)
+(export-c "studio_ops_parse_hex_rgb" studio-ops-parse-hex-rgb
+          ((hex-ptr c-ptr) (hex-len i32)) -> i32 :on-error -1)
+(export-c "studio_ops_relative_luminance_u" studio-ops-relative-luminance-u
+          ((rgb24 i32)) -> i32 :on-error -1)
+(export-c "studio_ops_wcag_contrast_x100" studio-ops-wcag-contrast-x100
+          ((fg-rgb24 i32) (bg-rgb24 i32)) -> i32 :on-error -1)
+(export-c "studio_ops_wcag_passes" studio-ops-wcag-passes
+          ((fg-rgb24 i32) (bg-rgb24 i32) (level-code i32)) -> i32 :on-error -1)
+(export-c "studio_ops_bubble_legibility" studio-ops-bubble-legibility
+          ((fg-rgb24 i32) (bg-rgb24 i32) (border-rgb24 i32)
+           (font-tenth-px i32) (is-bold i32)) -> i32 :on-error -1)
+(export-c "studio_ops_contrast_hex_json" studio-ops-contrast-hex-json
+          ((fg-ptr c-ptr) (fg-len i32) (bg-ptr c-ptr) (bg-len i32)
+           (out-ptr c-ptr) (out-cap i32)) -> i32 :on-error -1)
+(export-c "studio_ops_rect_overlap_area" studio-ops-rect-overlap-area
+          ((ax i32) (ay i32) (aw i32) (ah i32)
+           (bx i32) (by i32) (bw i32) (bh i32)) -> i32 :on-error -1)
+(export-c "studio_ops_aspect_ratio_ok" studio-ops-aspect-ratio-ok
+          ((w i32) (h i32) (min-milli i32) (max-milli i32)) -> i32 :on-error -1)
+(export-c "studio_ops_bubble_containment_mask" studio-ops-bubble-containment-mask
+          ((bx i32) (by i32) (bw i32) (bh i32)
+           (px i32) (py i32) (pw i32) (ph i32) (margin i32)) -> i32 :on-error -1)
+(export-c "studio_ops_panel_qc_flags" studio-ops-panel-qc-flags
+          ((pkt-ptr c-ptr) (pkt-len i32)) -> i32 :on-error -1)
+(export-c "studio_ops_panel_qc_json" studio-ops-panel-qc-json
+          ((pkt-ptr c-ptr) (pkt-len i32) (out-ptr c-ptr) (out-cap i32)) -> i32 :on-error -1)
+(export-c "studio_ops_prompt_fnv1a32" studio-ops-prompt-fnv1a32
+          ((ptr c-ptr) (len i32)) -> i32 :on-error 0)
+(export-c "studio_ops_prompt_estimate_tokens" studio-ops-prompt-estimate-tokens
+          ((ptr c-ptr) (len i32)) -> i32 :on-error -1)
+(export-c "studio_ops_prompt_compact" studio-ops-prompt-compact
+          ((ptr c-ptr) (len i32) (out-ptr c-ptr) (out-cap i32)) -> i32 :on-error -1)
+(export-c "studio_ops_prompt_truncate_bytes" studio-ops-prompt-truncate-bytes
+          ((ptr c-ptr) (len i32) (max-bytes i32) (out-ptr c-ptr) (out-cap i32)) -> i32 :on-error -1)
+(export-c "studio_ops_prompt_metrics_json" studio-ops-prompt-metrics-json
+          ((ptr c-ptr) (len i32) (max-tokens i32) (out-ptr c-ptr) (out-cap i32)) -> i32 :on-error -1)
