@@ -1,0 +1,183 @@
+;;; wasm/ops/comic_panel_templates.aln -- [LEAF] Pure-Alien (--caps none --strict-types) Panel Templates.
+;;; Zero internal world.* or sibling imports.
+;;; Formats: 0=webtoon_vertical (4), 1=four_koma (4), 2=grid_2x2 (4), 3=grid_3x2 (6),
+;;;          4=shonen_diagonal (4), 5=splash_hero (3). Supports RTL flip for Manga reading order.
+;;; Error codes: -1 bad template_id (0..5)  -2 bad canvas (64..16384)  -3 bad gutter/margin  -4 bad rtl (0..1)
+
+(module ops.comic_panel_templates
+  (export template-panel-count
+          template-layout-json
+          template-reflow-json)
+
+  (def- i-min ((a i64) (b i64)) -> i64 (if (fx<= a b) a b))
+
+  (def- template-name ((tid i64)) -> str
+    (cond
+      ((fx= tid 0) "webtoon_vertical")
+      ((fx= tid 1) "four_koma")
+      ((fx= tid 2) "grid_2x2")
+      ((fx= tid 3) "grid_3x2")
+      ((fx= tid 4) "shonen_diagonal")
+      ((fx= tid 5) "splash_hero")
+      (t "")))
+
+  ;; Returns canonical panel count for template_id (0..5), or -1 if invalid.
+  (def template-panel-count ((template-id i64)) -> i64
+    (cond
+      ((fx= template-id 0) 4)
+      ((fx= template-id 1) 4)
+      ((fx= template-id 2) 4)
+      ((fx= template-id 3) 6)
+      ((fx= template-id 4) 4)
+      ((fx= template-id 5) 3)
+      (t -1)))
+
+  (def- panel-json ((idx i64) (ord i64) (x i64) (y i64) (w i64) (h i64) (slant i64)) -> str
+    (let* ((ar (if (fx<= h 0) 0 (fx/ (fx* w 1000) h)))
+           (ins (i-min 12 (fx/ (i-min w h) 8))))
+      (cat (if (fx= idx 1) "" ",")
+           "{\"index\":" (number-to-string idx)
+           ",\"reading_order\":" (number-to-string ord)
+           ",\"x\":" (number-to-string x)
+           ",\"y\":" (number-to-string y)
+           ",\"w\":" (number-to-string w)
+           ",\"h\":" (number-to-string h)
+           ",\"aspect_milli\":" (number-to-string ar)
+           ",\"safe_x\":" (number-to-string (fx+ x ins))
+           ",\"safe_y\":" (number-to-string (fx+ y ins))
+           ",\"safe_w\":" (number-to-string (fx- w (fx* ins 2)))
+           ",\"safe_h\":" (number-to-string (fx- h (fx* ins 2)))
+           ",\"slant_px\":" (number-to-string slant) "}")))
+
+  (def- stack-vertical-json ((x i64) (y0 i64) (w i64) (row-h i64) (gutter i64)
+                             (i i64) (n i64) (acc str)) -> str
+    (if (fx> i n)
+      acc
+      (let ((y (fx+ y0 (fx* (fx- i 1) (fx+ row-h gutter)))))
+        (stack-vertical-json x y0 w row-h gutter (fx+ i 1) n
+                             (cat acc (panel-json i i x y w row-h 0))))))
+
+  (def- grid-rows-json ((rows i64) (margin i64) (gutter i64) (cw i64) (ch i64) (rtl i64)
+                        (r i64) (acc str)) -> str
+    (if (fx>= r rows)
+      acc
+      (let* ((usable-w (fx- cw (fx* margin 2)))
+             (usable-h (fx- ch (fx* margin 2)))
+             (col-w (fx/ (fx- usable-w gutter) 2))
+             (row-h (fx/ (fx- usable-h (fx* gutter (fx- rows 1))) rows))
+             (y (fx+ margin (fx* r (fx+ row-h gutter))))
+             (lx margin)
+             (rx (fx+ margin (fx+ col-w gutter)))
+             (base (fx* r 2))
+             (left-ord (fx+ base (if (fx= rtl 1) 2 1)))
+             (right-ord (fx+ base (if (fx= rtl 1) 1 2)))
+             (pair-str (if (fx= rtl 1)
+                         (cat (panel-json (fx+ base 1) right-ord rx y col-w row-h 0)
+                              (panel-json (fx+ base 2) left-ord lx y col-w row-h 0))
+                         (cat (panel-json (fx+ base 1) left-ord lx y col-w row-h 0)
+                              (panel-json (fx+ base 2) right-ord rx y col-w row-h 0)))))
+        (grid-rows-json rows margin gutter cw ch rtl (fx+ r 1) (cat acc pair-str)))))
+
+  (def- build-panels-json ((tid i64) (cw i64) (ch i64) (g i64) (m i64) (rtl i64)) -> str
+    (let* ((uw (fx- cw (fx* m 2)))
+           (uh (fx- ch (fx* m 2))))
+      (cond
+        ((fx= tid 0)
+         (let ((rh (fx/ (fx- uh (fx* g 3)) 4)))
+           (stack-vertical-json m m uw rh g 1 4 "")))
+        ((fx= tid 1)
+         (let* ((sw (i-min uw (fx/ (fx* ch 3) 4)))
+                (sx (fx/ (fx- cw sw) 2))
+                (rh (fx/ (fx- uh (fx* g 3)) 4)))
+           (stack-vertical-json sx m sw rh g 1 4 "")))
+        ((fx= tid 2) (grid-rows-json 2 m g cw ch rtl 0 ""))
+        ((fx= tid 3) (grid-rows-json 3 m g cw ch rtl 0 ""))
+        ((fx= tid 4)
+         (let* ((rem-h (fx- uh (fx* g 2)))
+                (h1 (fx/ (fx* rem-h 28) 100))
+                (h2 (fx/ (fx* rem-h 40) 100))
+                (h3 (fx- (fx- rem-h h1) h2))
+                (y1 m)
+                (y2 (fx+ y1 (fx+ h1 g)))
+                (y3 (fx+ y2 (fx+ h2 g)))
+                (w-big (fx/ (fx* (fx- uw g) 58) 100))
+                (w-sm (fx- (fx- uw g) w-big))
+                (slant (if (fx= rtl 1) -12 12))
+                (p1 (panel-json 1 1 m y1 uw h1 0))
+                (p2 (if (fx= rtl 1)
+                      (panel-json 2 2 (fx+ m (fx+ w-sm g)) y2 w-big h2 slant)
+                      (panel-json 2 2 m y2 w-big h2 slant)))
+                (p3 (if (fx= rtl 1)
+                      (panel-json 3 3 m y2 w-sm h2 slant)
+                      (panel-json 3 3 (fx+ m (fx+ w-big g)) y2 w-sm h2 slant)))
+                (p4 (panel-json 4 4 m y3 uw h3 0)))
+           (cat p1 p2 p3 p4)))
+        (t
+         (let* ((rem-h (fx- uh g))
+                (h1 (fx/ (fx* rem-h 62) 100))
+                (h2 (fx- rem-h h1))
+                (y2 (fx+ m (fx+ h1 g)))
+                (col-w (fx/ (fx- uw g) 2))
+                (p1 (panel-json 1 1 m m uw h1 0))
+                (p2 (if (fx= rtl 1)
+                      (panel-json 2 2 (fx+ m (fx+ col-w g)) y2 col-w h2 0)
+                      (panel-json 2 2 m y2 col-w h2 0)))
+                (p3 (if (fx= rtl 1)
+                      (panel-json 3 3 m y2 col-w h2 0)
+                      (panel-json 3 3 (fx+ m (fx+ col-w g)) y2 col-w h2 0))))
+           (cat p1 p2 p3))))))
+
+  ;; Public deterministic panel layout generator emitting JSON.
+  (def template-layout-json ((tid i64) (cw i64) (ch i64) (g i64) (m i64) (rtl i64)) -> str
+    (let ((cnt (template-panel-count tid)))
+      (cond
+        ((fx< cnt 0) "{\"valid\":false,\"error_code\":-1}")
+        ((or (fx< cw 64) (fx> cw 16384) (fx< ch 64) (fx> ch 16384))
+         "{\"valid\":false,\"error_code\":-2}")
+        ((or (fx< g 0) (fx< m 0)
+             (fx>= (fx+ (fx* m 2) (fx* g 2)) cw)
+             (fx>= (fx+ (fx* m 2) (fx* g 3)) ch)
+             (fx< (fx/ (fx- (fx- cw (fx* m 2)) g) 2) 16)
+             (fx< (fx/ (fx- (fx- ch (fx* m 2)) (fx* g 3)) 4) 12))
+         "{\"valid\":false,\"error_code\":-3}")
+        ((and (not (fx= rtl 0)) (not (fx= rtl 1)))
+         "{\"valid\":false,\"error_code\":-4}")
+        (t
+         (cat "{\"valid\":true,\"template_id\":" (number-to-string tid)
+              ",\"template_name\":\"" (template-name tid) "\""
+              ",\"rtl\":" (if (fx= rtl 1) "true" "false")
+              ",\"canvas_w\":" (number-to-string cw)
+              ",\"canvas_h\":" (number-to-string ch)
+              ",\"gutter\":" (number-to-string g)
+              ",\"margin\":" (number-to-string m)
+              ",\"panel_count\":" (number-to-string cnt)
+              ",\"panels\":[" (build-panels-json tid cw ch g m rtl) "]"
+              ",\"engine\":\"alien-comic-panel-templates\"}")))))
+
+  (def- map-loop ((i i64) (src-n i64) (dst-n i64) (acc str)) -> str
+    (if (fx> i src-n)
+      acc
+      (let* ((slot (if (fx<= i dst-n) i (fx+ (fxmod (fx- i 1) dst-n) 1)))
+             (ov (if (fx> i dst-n) "true" "false"))
+             (item (cat (if (fx= i 1) "" ",")
+                        "{\"src_panel\":" (number-to-string i)
+                        ",\"dst_slot\":" (number-to-string slot)
+                        ",\"overflow\":" ov "}")))
+        (map-loop (fx+ i 1) src-n dst-n (cat acc item)))))
+
+  ;; Maps 1..src_count panels deterministically onto dst_template_id slots (marking overflow/empty).
+  (def template-reflow-json ((src-count i64) (dst-tid i64)) -> str
+    (let ((dst-n (template-panel-count dst-tid)))
+      (cond
+        ((fx< dst-n 0) "{\"valid\":false,\"error_code\":-1}")
+        ((or (fx< src-count 1) (fx> src-count 24)) "{\"valid\":false,\"error_code\":-2}")
+        (t
+         (let ((empty (if (fx< src-count dst-n) (fx- dst-n src-count) 0))
+               (ov-cnt (if (fx> src-count dst-n) (fx- src-count dst-n) 0)))
+           (cat "{\"valid\":true,\"src_count\":" (number-to-string src-count)
+                ",\"dst_template_id\":" (number-to-string dst-tid)
+                ",\"dst_slots\":" (number-to-string dst-n)
+                ",\"overflow_count\":" (number-to-string ov-cnt)
+                ",\"empty_slots\":" (number-to-string empty)
+                ",\"mappings\":[" (map-loop 1 src-count dst-n "") "]"
+                ",\"engine\":\"alien-comic-panel-templates\"}")))))))
