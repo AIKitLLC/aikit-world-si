@@ -151,8 +151,9 @@ function findSafeBubbleFix(rawText, prefWidth, headZones, sfxBox, occupiedRects)
   return fallback;
 }
 
-export function computeBubbleLayout(episode, panel, locale) {
+export function computeBubbleLayout(episode, panel, locale, opts = {}) {
   const activeLoc = locale || episode.activeLocale || episode.defaultLocale || "vi-VN";
+  const dialogueOnly = opts.dialogueOnly === true;
   const chars = episode.characters || [];
   const primaryChar = chars.find((c) => c.characterId === panel.layers?.character?.characterId) || chars[0] || {
     characterId: "lead", name: "Lead", primaryHex: "#0f766e", secondaryHex: "#ccfbf1"
@@ -168,6 +169,7 @@ export function computeBubbleLayout(episode, panel, locale) {
   const deduped = new Map();
   for (const b of (panel.bubbles && panel.bubbles[activeLoc]) || []) {
     if (!b || (!(b.text && String(b.text).trim()) && !(b.sfx && String(b.sfx).trim()))) continue;
+    if (dialogueOnly && (String(b.style || "").toLowerCase() === "caption" || String(b.speaker || "").trim().toUpperCase() === "NARRATOR")) continue;
     const key = String(b.bubbleId || `anon-${deduped.size}`);
     deduped.set(key, b);
   }
@@ -333,7 +335,7 @@ export function buildSharedSvgDefs(skyHex = "#0c1921", linhHex = "#0f766e", pref
 export function renderPanelSvg(episode, panel, locale, opts = {}) {
   const showSafeZones = opts.showSafeZones === true;
   const pId = opts.sharedDefsPrefix || `p${Math.max(0, Math.trunc(Number(panel.panelIndex) || 0))}`;
-  const layout = computeBubbleLayout(episode, panel, locale);
+  const layout = computeBubbleLayout(episode, panel, locale, opts);
   const linhCol = safeHex(layout.primaryChar.primaryHex, "#0f766e");
   const primSec = safeHex(layout.primaryChar.secondaryHex, "#ccfbf1");
   const altCol = safeHex(layout.altChar.primaryHex, "#d97706");
@@ -389,7 +391,7 @@ export function previewPanelSvg(episode, panelIndex, locale, opts = {}) {
   const pIdx = Math.trunc(Number(panelIndex));
   const panel = (episode.panels || []).find((p) => p.panelIndex === pIdx);
   if (!panel) return null;
-  const layout = computeBubbleLayout(episode, panel, locale);
+  const layout = computeBubbleLayout(episode, panel, locale, opts);
   const svg = renderPanelSvg(episode, panel, layout.locale, { showSafeZones: opts.showSafeZones !== false });
   return {
     episodeId: episode.episodeId,

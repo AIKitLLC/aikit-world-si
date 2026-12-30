@@ -475,9 +475,10 @@
       ? `<image href="${esc(panel.inpaintMaskUrl)}" x="0" y="0" width="${w}" height="${h}" opacity="0.58"/>`
       : "";
 
-    // Speech Bubbles & Kinetic SFX
+    // Speech Bubbles & Kinetic SFX (dialogueOnly hides narrator/caption boxes)
     const bs = ((panel.bubbles && panel.bubbles[loc]) || [])
       .filter((b) => (b.text && String(b.text).trim()) || (b.sfx && String(b.sfx).trim()))
+      .filter((b) => !o.dialogueOnly || (String(b.style || "").toLowerCase() !== "caption" && String(b.speaker || "").trim().toUpperCase() !== "NARRATOR"))
       .slice()
       .sort((a, b) => Number(a.readingOrder || 1) - Number(b.readingOrder || 1));
     const secFirst = (secondary.name || "").toUpperCase().split(" ")[0];

@@ -414,10 +414,11 @@ export function exportEpisode(episode, format, locale) {
     };
     return { filename: `${safeId}-layered-svg.json`, contentType: "application/json; charset=utf-8", body: JSON.stringify(bundle) };
   }
-  if (fmt !== "webtoon_html" && fmt !== "print_html") {
+  if (fmt !== "webtoon_html" && fmt !== "print_html" && fmt !== "comic_dialogue_html") {
     throw httpError(`Unsupported export format: ${fmt}`, 400);
   }
   const isPrint = fmt === "print_html";
+  const isDialogueOnly = fmt === "comic_dialogue_html";
   const gutter = Math.max(0, Math.min(64, Math.trunc(Number(episode.layout?.gutterPx ?? 16)) || 0));
   const cols = isPrint ? Math.max(1, Math.min(4, Math.trunc(Number(episode.layout?.columns ?? 2)) || 2)) : 1;
   const maxW = isPrint
@@ -432,13 +433,17 @@ export function exportEpisode(episode, format, locale) {
       const pChar = episode.characters?.find((c) => c.characterId === p.layers?.character?.characterId) || episode.characters?.[0];
       const pLinh = safeHex(pChar?.primaryHex, sharedLinh).toLowerCase();
       const canShare = pSky === sharedSky && pLinh === sharedLinh.toLowerCase();
-      return `<figure class="panel"><figcaption>Panel ${Math.trunc(Number(p.panelIndex) || 0)} &middot; ${escapeXml(p.lens)} ${escapeXml(p.camera)}</figcaption>${renderPanelSvg(episode, p, loc, { showSafeZones: false, ...(canShare ? { sharedDefsPrefix: "sg" } : {}) })}</figure>`;
+      const cap = isDialogueOnly
+        ? ""
+        : `<figcaption>Panel ${Math.trunc(Number(p.panelIndex) || 0)} &middot; ${escapeXml(p.lens)} ${escapeXml(p.camera)}</figcaption>`;
+      return `<figure class="panel">${cap}${renderPanelSvg(episode, p, loc, { showSafeZones: false, dialogueOnly: isDialogueOnly, ...(canShare ? { sharedDefsPrefix: "sg" } : {}) })}</figure>`;
     })
     .join("");
-  const arcLine = isPrint && episode.arc?.logline ? `<p class="arc">${escapeXml(episode.arc.logline)}</p>` : "";
-  const html = `<!DOCTYPE html><html lang="${escapeXml(loc.slice(0, 2))}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeXml(episode.title)} (${escapeXml(loc)})</title><style>body{margin:0;font-family:system-ui,sans-serif;background:${isPrint ? "#fff" : "#0b1115"};color:${isPrint ? "#111827" : "#ecf3f6"}}main{max-width:${maxW}px;margin:0 auto;padding:24px 16px}h1{font-size:1.5rem;margin:0 0 6px}.sub{opacity:.72;font-size:.9rem;margin-bottom:20px}.arc{font-size:.92rem;font-style:italic;opacity:.85;margin:0 0 16px}.grid{display:grid;grid-template-columns:repeat(${cols},1fr);gap:${gutter}px}.panel{margin:0;border:1px solid ${isPrint ? "#cbd5e1" : "#243640"};border-radius:8px;padding:8px;background:#081014}figcaption{font-size:11px;color:#94a3b8;margin-bottom:6px;font-family:monospace}@page{margin:12mm}@media print{body{background:#fff;color:#000}.panel{break-inside:avoid}}</style></head><body><main>${sharedDefsSvg}<h1>${escapeXml(episode.title)}</h1><div class="sub">${escapeXml(episode.seriesTitle || episode.seriesSlug)} &middot; ${escapeXml(loc)} &middot; ${panels.length} panels</div>${arcLine}<div class="grid">${panelBlocks}</div></main></body></html>`;
+  const arcLine = isPrint && !isDialogueOnly && episode.arc?.logline ? `<p class="arc">${escapeXml(episode.arc.logline)}</p>` : "";
+  const modeLabel = isDialogueOnly ? "comic-dialogue" : isPrint ? "print" : "webtoon";
+  const html = `<!DOCTYPE html><html lang="${escapeXml(loc.slice(0, 2))}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeXml(episode.title)} (${escapeXml(loc)})</title><style>body{margin:0;font-family:system-ui,sans-serif;background:${isPrint ? "#fff" : "#0b1115"};color:${isPrint ? "#111827" : "#ecf3f6"}}main{max-width:${maxW}px;margin:0 auto;padding:24px 16px}h1{font-size:1.5rem;margin:0 0 6px}.sub{opacity:.72;font-size:.9rem;margin-bottom:20px}.arc{font-size:.92rem;font-style:italic;opacity:.85;margin:0 0 16px}.grid{display:grid;grid-template-columns:repeat(${cols},1fr);gap:${gutter}px}.panel{margin:0;border:1px solid ${isPrint ? "#cbd5e1" : "#243640"};border-radius:8px;padding:8px;background:#081014}figcaption{font-size:11px;color:#94a3b8;margin-bottom:6px;font-family:monospace}@page{margin:12mm}@media print{body{background:#fff;color:#000}.panel{break-inside:avoid}}</style></head><body><main>${sharedDefsSvg}<h1>${escapeXml(episode.title)}</h1><div class="sub">${escapeXml(episode.seriesTitle || episode.seriesSlug)} &middot; ${escapeXml(loc)} &middot; ${panels.length} panels${isDialogueOnly ? " &middot; Dialogue-Only Comic" : ""}</div>${arcLine}<div class="grid">${panelBlocks}</div></main></body></html>`;
   return {
-    filename: `${safeId}-${isPrint ? "print" : "webtoon"}-${loc}.html`,
+    filename: `${safeId}-${modeLabel}-${loc}.html`,
     contentType: "text/html; charset=utf-8",
     body: html
   };

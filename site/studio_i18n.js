@@ -108,6 +108,11 @@
   };
 
   const EN_TO_VI = {
+    // Comic vs Picture Book export modes
+    "Comic .HTML (Dialogue-Only)": "Truyện tranh .HTML (Chỉ đối thoại)",
+    "Comic (Dialogue-Only)": "Truyện tranh (Chỉ đối thoại)",
+    "Picture Book (Narrator)": "Sách tranh (Người kể chuyện)",
+
     // Topbar & Navigation
     "Skip to main content": "Bỏ qua tới nội dung chính",
     "Library": "Thư viện",

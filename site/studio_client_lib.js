@@ -665,8 +665,10 @@
     const safeSvg = showSafe
       ? `<rect x="${BUBBLE_SAFE_ZONE.x}" y="${BUBBLE_SAFE_ZONE.y}" width="${BUBBLE_SAFE_ZONE.width}" height="${BUBBLE_SAFE_ZONE.height}" rx="6" fill="none" stroke="#14b8a6" stroke-width="1" stroke-dasharray="4 4" opacity="0.75" /><rect x="${SFX_BOX.x}" y="${SFX_BOX.y}" width="${SFX_BOX.width}" height="${SFX_BOX.height}" rx="6" fill="none" stroke="#f59e0b" stroke-width="1" stroke-dasharray="3 3" opacity="0.7" />`
       : "";
+    const dialogueOnly = Boolean(opts && opts.dialogueOnly);
     const bs = ((panel.bubbles && panel.bubbles[loc]) || [])
       .filter((b) => (b.text && String(b.text).trim()) || (b.sfx && String(b.sfx).trim()))
+      .filter((b) => !dialogueOnly || (String(b.style || "").toLowerCase() !== "caption" && String(b.speaker || "").trim().toUpperCase() !== "NARRATOR"))
       .slice()
       .sort((a, b) => Number(a.readingOrder || 1) - Number(b.readingOrder || 1));
     const secName = (secondary.name || "").toUpperCase();
@@ -856,20 +858,22 @@
     URL.revokeObjectURL(url);
   }
 
-  function buildExportHtml(ep, isPrint, locale) {
+  function buildExportHtml(ep, isPrint, locale, opts) {
     const loc = locale || ep.activeLocale || ep.defaultLocale || "vi-VN";
+    const dialogueOnly = Boolean(opts && opts.dialogueOnly);
     const panels = ep.panels || [];
     const rawGutter = Number(ep.layout?.gutterPx);
     const gutter = Number.isFinite(rawGutter) ? Math.max(4, Math.min(36, Math.trunc(rawGutter))) : 16;
     const figs = panels
       .map((p, i) => {
         const idx = Number.isInteger(Number(p.panelIndex)) && Number(p.panelIndex) >= 1 ? Math.trunc(Number(p.panelIndex)) : i + 1;
-        return `<figure class="panel"><figcaption>Panel ${idx} &middot; ${esc(p.lens)} ${esc(p.camera)}</figcaption>${renderPanelSvg(ep, p, loc)}</figure>`;
+        const cap = dialogueOnly ? "" : `<figcaption>Panel ${idx} &middot; ${esc(p.lens)} ${esc(p.camera)}</figcaption>`;
+        return `<figure class="panel">${cap}${renderPanelSvg(ep, p, loc, { dialogueOnly })}</figure>`;
       })
       .join("\n");
     return `<!DOCTYPE html><html lang="${esc(loc.slice(0, 2))}"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>${esc(ep.title)}</title>
 <style>body{margin:0;font-family:system-ui,sans-serif;background:${isPrint ? "#fff" : "#0b1115"};color:${isPrint ? "#111" : "#ecf3f6"}}main{max-width:${isPrint ? "960px" : "520px"};margin:0 auto;padding:24px 16px}.grid{display:grid;grid-template-columns:${isPrint ? "1fr 1fr" : "1fr"};gap:${gutter}px}.panel{margin:0;border:1px solid #334155;border-radius:8px;padding:8px;background:#081014}figcaption{font:11px monospace;color:#94a3b8;margin-bottom:6px}@media print{body{background:#fff;color:#000}.panel{break-inside:avoid}}</style>
-</head><body><main><h1>${esc(ep.title)}</h1><p>${esc(ep.seriesTitle || ep.seriesSlug)} &middot; ${esc(loc)} &middot; ${panels.length} panels</p><div class="grid">${figs}</div></main></body></html>`;
+</head><body><main><h1>${esc(ep.title)}</h1><p>${esc(ep.seriesTitle || ep.seriesSlug)} &middot; ${esc(loc)} &middot; ${panels.length} panels${dialogueOnly ? " &middot; Dialogue-Only Comic" : ""}</p><div class="grid">${figs}</div></main></body></html>`;
   }
 
   global.StudioLib = {

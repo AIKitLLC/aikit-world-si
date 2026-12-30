@@ -45,6 +45,7 @@
     activeStep: 1,
     activePanelIdx: 1,
     readerMode: "page",
+    readerDialogueOnly: false,
     view: "library",
     wasm: null,
     wasmInfo: "loading",
@@ -1429,6 +1430,7 @@
         <div class="row" style="margin-bottom:0.75rem;">
           <button class="btn btn-primary btn-sm" type="button" data-exp="cbz">Download .CBZ Archive</button>
           <button class="btn btn-sm" type="button" data-exp="webtoon">Webtoon .HTML</button>
+          <button class="btn btn-sm" type="button" data-exp="comic_dialogue">Comic .HTML (Dialogue-Only)</button>
           <button class="btn btn-sm" type="button" data-exp="print">Print .HTML</button>
           <button class="btn btn-sm" type="button" data-exp="layered">Layered SVG .JSON</button>
           <button class="btn btn-sm" type="button" data-exp="otio">OTIO 9:16 .JSON</button>
@@ -1448,12 +1450,13 @@
           <select id="s7-loc" style="width:auto;">${L.LOCALES.map((l) => `<option value="${l}" ${l === loc ? "selected" : ""}>${l}</option>`).join("")}</select>
           <button class="btn btn-sm ${state.readerMode === "page" ? "btn-primary" : ""}" data-rmode="page" type="button">Page Mode</button>
           <button class="btn btn-sm ${state.readerMode === "webtoon" ? "btn-primary" : ""}" data-rmode="webtoon" type="button">Webtoon Scroll</button>
+          <button class="btn btn-sm ${state.readerDialogueOnly ? "btn-primary" : ""}" id="btn-s7-dialogue-only" type="button">${state.readerDialogueOnly ? "Comic (Dialogue-Only)" : "Picture Book (Narrator)"}</button>
         </div>
       </div>
       <div class="reader-grid mode-${state.readerMode}">
         ${ep.panels.map((p) => `<figure class="reader-panel" style="margin:0;">
-          <figcaption><span>P${p.panelIndex} &middot; ${esc(p.title)}</span><span>${esc(p.lens)}</span></figcaption>
-          ${L.renderPanelSvg(ep, p, loc)}
+          ${state.readerDialogueOnly ? "" : `<figcaption><span>P${p.panelIndex} &middot; ${esc(p.title)}</span><span>${esc(p.lens)}</span></figcaption>`}
+          ${L.renderPanelSvg(ep, p, loc, { dialogueOnly: state.readerDialogueOnly })}
         </figure>`).join("")}
       </div>
     </div>`;
@@ -1475,6 +1478,11 @@
       state.readerMode = b.dataset.rmode;
       renderStep7QcExport(root, cur);
     }));
+    $("btn-s7-dialogue-only")?.addEventListener("click", () => {
+      const cur = getActiveEpisode() || ep;
+      state.readerDialogueOnly = !state.readerDialogueOnly;
+      renderStep7QcExport(root, cur);
+    });
 
     $("btn-publish-r2")?.addEventListener("click", async () => {
       const cur = getActiveEpisode() || ep;
@@ -1520,6 +1528,9 @@
       showToast(`Downloaded ${base}-${loc}.cbz (${entries.length} entries).`);
     } else if (fmt === "webtoon") {
       L.downloadBlob(`${base}-webtoon-${loc}.html`, new Blob([L.buildExportHtml(ep, false, loc)], { type: "text/html" }));
+    } else if (fmt === "comic_dialogue") {
+      L.downloadBlob(`${base}-comic-dialogue-${loc}.html`, new Blob([L.buildExportHtml(ep, false, loc, { dialogueOnly: true })], { type: "text/html" }));
+      showToast(`Downloaded ${base}-comic-dialogue-${loc}.html (dialogue-only).`);
     } else if (fmt === "print") {
       L.downloadBlob(`${base}-print-${loc}.html`, new Blob([L.buildExportHtml(ep, true, loc)], { type: "text/html" }));
     } else if (fmt === "layered") {

@@ -21,6 +21,7 @@ export const SECURITY_TIERS = Object.freeze(["org_private", "tee_attested", "pub
 export const EXPORT_FORMATS = Object.freeze([
   "webtoon_html",
   "print_html",
+  "comic_dialogue_html",
   "layered_svg_json",
   "comicinfo_xml",
   "otio_9x16",
