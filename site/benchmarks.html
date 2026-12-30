@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AIKit-WORLD SI — 10-Competitor × 30-Axis Benchmark Explorer</title>
+  <meta name="description" content="Zero-CDN interactive 10-competitor × 30 multi-level weighted axes benchmark explorer for AIKit-WORLD SI. Integer basis-point scoring, live what-if weights, 330 verified source citations, bilingual VI/EN." />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <style>
+    :root {
+      --bg: #0b1014;
+      --bg-elevated: #11181e;
+      --bg-card: #151f26;
+      --bg-subtle: #1b2830;
+      --border: #253640;
+      --border-strong: #37505e;
+      --text: #ecf3f6;
+      --text-muted: #98aeb9;
+      --accent: #14b8a6;
+      --accent-strong: #0d9488;
+      --accent-soft: rgba(20, 184, 166, 0.14);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.16);
+      --green: #22c55e;
+      --green-soft: rgba(34, 197, 94, 0.16);
+      --red: #f87171;
+      --red-soft: rgba(239, 68, 68, 0.16);
+      --slate-hi: #0f766e;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+      --radius: 12px;
+      --shadow: 0 12px 28px rgba(0, 0, 0, 0.34);
+    }
+
+    [data-theme="light"] {
+      --bg: #f4f6f2;
+      --bg-elevated: #e8ede6;
+      --bg-card: #ffffff;
+      --bg-subtle: #eef2ec;
+      --border: #ccd6ce;
+      --border-strong: #93a89d;
+      --text: #10191e;
+      --text-muted: #455963;
+      --accent: #0f766e;
+      --accent-strong: #115e59;
+      --accent-soft: rgba(15, 118, 110, 0.11);
+      --amber: #b45309;
+      --amber-soft: rgba(180, 83, 9, 0.12);
+      --green: #15803d;
+      --green-soft: rgba(21, 128, 61, 0.12);
+      --red: #b91c1c;
+      --red-soft: rgba(185, 28, 28, 0.11);
+      --slate-hi: #115e59;
+      --shadow: 0 8px 22px rgba(16, 25, 30, 0.08);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .mono { font-family: var(--font-mono); }
+
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      background: var(--accent-strong);
+      color: #ffffff;
+      padding: 0.5rem 0.9rem;
+      z-index: 100;
+      border-radius: 0 0 8px 0;
+    }
+    .skip-link:focus { left: 0; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: color-mix(in srgb, var(--bg) 92%, transparent);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 0.7rem 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      color: var(--text);
+      text-decoration: none;
+    }
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      background: var(--accent-strong);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 0.85rem;
+      letter-spacing: 0.02em;
+      flex-shrink: 0;
+    }
+    .brand-title { font-weight: 700; font-size: 0.98rem; line-height: 1.2; }
+    .brand-sub { font-size: 0.74rem; color: var(--text-muted); }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      padding: 0.42rem 0.72rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+      font: 600 0.79rem/1.2 var(--font-sans);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 120ms ease, background 120ms ease;
+    }
+    .btn:hover { border-color: var(--accent); background: var(--bg-subtle); text-decoration: none; }
+    .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .btn-primary {
+      background: var(--accent-strong);
+      border-color: var(--accent-strong);
+      color: #ffffff;
+    }
+    .btn-primary:hover { background: var(--accent); border-color: var(--accent); color: #06211e; }
+    .btn-active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .container {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 1.15rem 1rem 2.5rem;
+    }
+    .hero {
+      background: linear-gradient(135deg, var(--bg-card) 0%, var(--bg-elevated) 100%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.15rem 1.25rem;
+      box-shadow: var(--shadow);
+      margin-bottom: 1rem;
+    }
+    .hero h1 {
+      margin: 0 0 0.35rem;
+      font-size: clamp(1.25rem, 2.2vw, 1.75rem);
+      letter-spacing: -0.02em;
+      line-height: 1.22;
+    }
+    .hero p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      max-width: 92ch;
+    }
+    .meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.75rem;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text);
+    }
+    .badge-ok { background: var(--green-soft); border-color: color-mix(in srgb, var(--green) 45%, transparent); color: var(--green); }
+    .badge-warn { background: var(--amber-soft); border-color: color-mix(in srgb, var(--amber) 45%, transparent); color: var(--amber); }
+    .badge-self { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    .kpi {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.85rem 1rem;
+    }
+    .kpi-label { font-size: 0.75rem; color: var(--text-muted); font-weight: 600; }
+    .kpi-value { font-size: 1.45rem; font-weight: 800; margin-top: 0.15rem; font-family: var(--font-mono); letter-spacing: -0.02em; }
+    .kpi-sub { font-size: 0.73rem; color: var(--text-muted); margin-top: 0.12rem; }
+
+    .panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.05rem;
+      margin-bottom: 1rem;
+    }
+    .panel-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+    }
+    .panel-head h2 {
+      margin: 0;
+      font-size: 1.04rem;
+      letter-spacing: -0.01em;
+    }
+    .panel-sub { margin: 0.15rem 0 0; font-size: 0.8rem; color: var(--text-muted); }
+
+    .weights-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.75rem;
+      margin-top: 0.65rem;
+    }
+    .weight-box {
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      border-radius: 10px;
+      padding: 0.65rem 0.75rem;
+    }
+    .weight-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.4rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      margin-bottom: 0.35rem;
+    }
+    .weight-val { font-family: var(--font-mono); color: var(--accent); font-size: 0.8rem; white-space: nowrap; }
+    .weight-box input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .weight-hint { font-size: 0.7rem; color: var(--text-muted); margin-top: 0.2rem; }
+    .preset-row { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.45rem; }
+
+    .table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      min-width: 780px;
+    }
+    th, td {
+      padding: 0.58rem 0.62rem;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: middle;
+    }
+    th {
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+      position: sticky;
+      top: 0;
+    }
+    th button.sort-btn {
+      background: none;
+      border: none;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      text-transform: inherit;
+    }
+    th button.sort-btn:hover { color: var(--accent); }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    tbody tr { cursor: pointer; transition: background 100ms ease; }
+    tbody tr:hover { background: var(--bg-subtle); }
+    tbody tr.row-self { background: var(--accent-soft); }
+    tbody tr.row-self:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+    tbody tr.row-selected { outline: 2px solid var(--accent); outline-offset: -2px; }
+    .sys-name { font-weight: 700; color: var(--text); }
+    .sys-meta { font-size: 0.72rem; color: var(--text-muted); }
+
+    .heat-cell {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.78rem;
+      text-align: center;
+      border-radius: 6px;
+      padding: 0.28rem 0.4rem;
+      min-width: 58px;
+      display: inline-block;
+    }
+    .heat-hi { background: #0f766e; color: #f0fdfa; }
+    .heat-mid-hi { background: #1e4d54; color: #d5f4ef; }
+    .heat-mid { background: #3b4730; color: #f2f5db; }
+    .heat-mid-lo { background: #6b4312; color: #fef3c7; }
+    .heat-lo { background: #7f1d1d; color: #fee2e2; }
+    [data-theme="light"] .heat-hi { background: #0f766e; color: #ffffff; }
+    [data-theme="light"] .heat-mid-hi { background: #ccf2ec; color: #0b4a45; }
+    [data-theme="light"] .heat-mid { background: #e8ecd4; color: #36411c; }
+    [data-theme="light"] .heat-mid-lo { background: #fde6b8; color: #693b04; }
+    [data-theme="light"] .heat-lo { background: #fecaca; color: #7f1d1d; }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+      align-items: center;
+    }
+    select, input[type="search"] {
+      background: var(--bg-elevated);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.42rem 0.65rem;
+      font: 500 0.82rem/1.2 var(--font-sans);
+    }
+    select:focus-visible, input[type="search"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+    .split-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+      gap: 1rem;
+      align-items: start;
+    }
+    @media (max-width: 980px) {
+      .split-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    .axis-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      max-height: 620px;
+      overflow-y: auto;
+      padding-right: 0.25rem;
+    }
+    .axis-item {
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      border-radius: 9px;
+      padding: 0.6rem 0.72rem;
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+      color: inherit;
+      font: inherit;
+      transition: border-color 110ms ease, background 110ms ease;
+    }
+    .axis-item:hover { border-color: var(--accent); }
+    .axis-item.selected { border-color: var(--accent); background: var(--accent-soft); }
+    .axis-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.5rem;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+    .axis-bars {
+      display: grid;
+      grid-template-columns: 74px 1fr 40px;
+      gap: 0.4rem;
+      align-items: center;
+      margin-top: 0.34rem;
+      font-size: 0.73rem;
+    }
+    .bar-track {
+      height: 8px;
+      background: var(--bg);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .bar-fill-self { height: 100%; background: var(--accent); border-radius: 999px; }
+    .bar-fill-peer { height: 100%; background: var(--amber); border-radius: 999px; }
+
+    .delta-pos { color: var(--green); font-weight: 700; font-family: var(--font-mono); }
+    .delta-neg { color: var(--red); font-weight: 700; font-family: var(--font-mono); }
+    .delta-zero { color: var(--text-muted); font-weight: 600; font-family: var(--font-mono); }
+
+    .drill-card {
+      position: sticky;
+      top: 4.5rem;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      border-radius: 10px;
+      padding: 0.9rem;
+    }
+    .drill-card h3 { margin: 0 0 0.25rem; font-size: 0.98rem; }
+    .drill-entry {
+      border-top: 1px solid var(--border);
+      margin-top: 0.65rem;
+      padding-top: 0.65rem;
+      font-size: 0.8rem;
+    }
+    .drill-entry strong { display: block; margin-bottom: 0.2rem; }
+    .source-list {
+      margin: 0.4rem 0 0;
+      padding-left: 1.05rem;
+      font-size: 0.76rem;
+      word-break: break-all;
+    }
+
+    .footer-note {
+      margin-top: 1.25rem;
+      padding-top: 0.85rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    @media (max-width: 480px) {
+      .container { padding: 0.75rem 0.65rem 2rem; }
+      .hero { padding: 0.9rem; }
+      .panel { padding: 0.78rem; }
+      .kpi-value { font-size: 1.22rem; }
+      .axis-bars { grid-template-columns: 60px 1fr 34px; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content" id="skip-link">Skip to main content</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./index.html" id="brand-link">
+        <span class="brand-mark" aria-hidden="true">SI</span>
+        <span>
+          <span class="brand-title" id="t-brand-title">AIKit-WORLD SI Benchmarks</span><br />
+          <span class="brand-sub" id="t-brand-sub">10 Competitors × 30 Weighted Axes · Zero-CDN</span>
+        </span>
+      </a>
+      <nav class="topbar-actions" aria-label="Benchmark navigation">
+        <a class="btn" href="./index.html" id="nav-studio">Studio</a>
+        <a class="btn" href="./admin.html" id="nav-admin">Admin</a>
+        <a class="btn" href="./architecture.html" id="nav-arch">Architecture</a>
+        <a class="btn" href="./mcp.html" id="nav-mcp">MCP</a>
+        <button class="btn mono" id="lang-toggle" type="button" aria-label="Switch language">VI / EN</button>
+        <button class="btn" id="theme-toggle" type="button" aria-label="Toggle color theme">Theme</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container" id="main-content">
+    <section class="hero">
+      <h1 id="t-hero-title">10-Competitor × 30 Multi-Level Weighted Axes Benchmark</h1>
+      <p id="t-hero-lead">Evidence-backed, honest comparison of AIKit-WORLD SI (commit bc1e5ca) against 10 real creative, AI-diffusion, and comic production systems. Every axis is scored 0–100 integer points with a verified https:// source citation; totals use exact integer basis-point math floor(sum(score × weight_bps) / 100).</p>
+      <div class="meta-strip" id="meta-strip"></div>
+    </section>
+
+    <section class="kpi-grid" id="kpi-grid" aria-label="Summary metrics"></section>
+
+    <section class="panel" aria-labelledby="t-weights-title">
+      <div class="panel-head">
+        <div>
+          <h2 id="t-weights-title">Live Weight Sliders (What-If Re-Ranking)</h2>
+          <p class="panel-sub" id="t-weights-sub">Adjust any level importance to re-rank all 11 systems in real time. Weights auto-normalize to exactly 10,000 bps (100.00%).</p>
+        </div>
+        <div class="controls-row">
+          <span class="badge mono" id="weight-sum-badge">10000 bps (100.00%)</span>
+          <button class="btn" id="btn-reset-weights" type="button">Reset Default</button>
+        </div>
+      </div>
+      <div class="preset-row" id="preset-row"></div>
+      <div class="weights-grid" id="weights-grid"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="t-leaderboard-title">
+      <div class="panel-head">
+        <div>
+          <h2 id="t-leaderboard-title">Ranked Leaderboard &amp; Per-Level Heatmap</h2>
+          <p class="panel-sub" id="t-leaderboard-sub">Click any column header to sort, or click any row to inspect head-to-head deltas and citations.</p>
+        </div>
+        <div class="controls-row">
+          <input type="search" id="search-input" placeholder="Filter system or license..." aria-label="Filter system or license" />
+          <label class="badge" style="cursor:pointer;">
+            <input type="checkbox" id="toggle-active-only" style="margin-right:0.25rem;" />
+            <span id="t-active-only">Hide sunset</span>
+          </label>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table id="leaderboard-table">
+          <thead id="leaderboard-thead"></thead>
+          <tbody id="leaderboard-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="t-compare-title">
+      <div class="panel-head">
+        <div>
+          <h2 id="t-compare-title">30-Axis Head-to-Head Comparison &amp; Source Drill-Down</h2>
+          <p class="panel-sub" id="t-compare-sub">Inspect every single axis between AIKit-WORLD SI and any selected competitor. Click an axis row to view rationale, rubric, and verified source URLs.</p>
+        </div>
+        <div class="controls-row">
+          <label for="peer-select" class="sys-meta" id="t-peer-label">Compare vs</label>
+          <select id="peer-select"></select>
+          <select id="level-filter" aria-label="Filter by level"></select>
+          <select id="diff-filter" aria-label="Filter by delta">
+            <option value="all" id="opt-diff-all">All 30 axes</option>
+            <option value="gaps" id="opt-diff-gaps">Gaps (AIKit lower)</option>
+            <option value="wins" id="opt-diff-wins">Wins (AIKit higher)</option>
+            <option value="ties" id="opt-diff-ties">Ties</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="split-grid">
+        <div class="axis-list" id="axis-list" role="list"></div>
+        <aside class="drill-card" id="drill-card" aria-live="polite"></aside>
+      </div>
+    </section>
+
+    <footer class="footer-note">
+      <span id="t-footer-left">Zero-CDN static bundle · Pure safe DOM APIs (0 innerHTML) · Exact integer bps math</span>
+      <span id="t-footer-right" class="mono">Source: benchmarks/competitor_matrix_30axes.json</span>
+    </footer>
+  </main>
+
+  <script src="./benchmarks.js" defer></script>
+</body>
+</html>
