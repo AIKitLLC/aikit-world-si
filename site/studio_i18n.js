@@ -1087,10 +1087,23 @@
     }
   }
 
+  function syncLangUrlParam(next) {
+    try {
+      if (typeof history === "undefined" || typeof history.replaceState !== "function") return;
+      const params = new URLSearchParams(location.search);
+      if (!params.has("lang")) return;
+      params.set("lang", next);
+      const qs = params.toString();
+      const url = `${location.pathname || ""}${qs ? `?${qs}` : ""}${location.hash || ""}`;
+      history.replaceState(null, "", url);
+    } catch { /* ignore */ }
+  }
+
   function setLang(lang) {
     const next = lang === "en" ? "en" : "vi";
     currentLang = next;
     try { localStorage.setItem(STORAGE_KEY, next); } catch { /* ignore */ }
+    syncLangUrlParam(next);
     apply(document.body);
     syncObserver();
     window.dispatchEvent(new CustomEvent("studio-lang-change", { detail: { lang: next } }));

@@ -232,12 +232,17 @@
       let dialogue = line;
       let sfx = "";
       let action = line;
-      const sfxMatch = line.match(/\bSFX:\s*([^|;\n]{1,18})/i);
+      const sfxMatch = line.match(/\b[Ss][Ff][Xx]:\s*([^\s|;.,!?]+(?:[!?]+|\.{2,})|[^\s|;.,!?]+(?:\s+[A-Z0-9]{2,}[!?]*)?)/);
       if (sfxMatch) {
-        sfx = sfxMatch[1].trim().toUpperCase();
-        dialogue = line.replace(sfxMatch[0], "").replace(/[-–—·\s]+$/, "").trim();
+        sfx = sfxMatch[1].trim().slice(0, 24).toUpperCase();
+        dialogue = line
+          .replace(sfxMatch[0], "")
+          .replace(/^\s*[-–—·|;:\s]+/, "")
+          .replace(/[-–—·|;\s]+$/, "")
+          .trim();
+        action = dialogue || line;
       }
-      const spkMatch = dialogue.match(/^([A-Z][A-Z0-9_ ]{1,18}):\s*(.+)$/);
+      const spkMatch = dialogue.match(/^([A-Za-z][A-Za-z0-9_ ]{0,18}):\s*(.+)$/);
       if (spkMatch) {
         speaker = spkMatch[1].trim().toUpperCase();
         if (speaker === "ACTION" || speaker === "SCENE") {
@@ -368,6 +373,15 @@
   let paletteList = null;
   let helpBackdrop = null;
   let padCanvas = null;
+  let strokeCountBadge = null;
+
+  function formatStrokeCount(n) {
+    return n === 1 ? "1 stroke" : `${n} strokes`;
+  }
+
+  function syncStrokeCountBadge() {
+    if (strokeCountBadge) strokeCountBadge.textContent = formatStrokeCount(qcState.strokes.length);
+  }
 
   function currentTemplate() {
     return TEMPLATES.find((t) => t.id === qcState.selectedTemplateId) || TEMPLATES[0];
@@ -1119,12 +1133,14 @@
   function undoPad() {
     if (!qcState.strokes.length) return;
     qcState.redoStack.push(qcState.strokes.pop());
+    syncStrokeCountBadge();
     redrawPadCanvas();
   }
 
   function redoPad() {
     if (!qcState.redoStack.length) return;
     qcState.strokes.push(qcState.redoStack.pop());
+    syncStrokeCountBadge();
     redrawPadCanvas();
   }
 
@@ -1163,6 +1179,7 @@
       };
       qcState.redoStack = [];
       qcState.strokes.push(activeStroke);
+      syncStrokeCountBadge();
       redrawPadCanvas();
     });
     padCanvas.addEventListener("pointermove", (ev) => {
@@ -1170,7 +1187,10 @@
       activeStroke.points.push(toPt(ev));
       redrawPadCanvas();
     });
-    const endStroke = () => { activeStroke = null; };
+    const endStroke = () => {
+      activeStroke = null;
+      syncStrokeCountBadge();
+    };
     padCanvas.addEventListener("pointerup", endStroke);
     padCanvas.addEventListener("pointercancel", endStroke);
 
@@ -1268,6 +1288,7 @@
         ])
       : null;
 
+    strokeCountBadge = el("span", { class: "badge mono", text: formatStrokeCount(qcState.strokes.length) });
     container.appendChild(el("div", { class: "qc-grid-2" }, [
       el("div", { class: "qc-card" }, [
         el("div", { class: "qc-card-head" }, [
@@ -1303,7 +1324,7 @@
         el("div", { class: "qc-pill-row", style: "margin-top:0.55rem;" }, [
           el("button", { type: "button", class: "btn btn-sm", text: "Undo (⌘Z)", onclick: undoPad }),
           el("button", { type: "button", class: "btn btn-sm", text: "Redo (⌘⇧Z)", onclick: redoPad }),
-          el("button", { type: "button", class: "btn btn-sm", text: "Clear Strokes", onclick: () => { qcState.strokes = []; qcState.redoStack = []; redrawPadCanvas(); } }),
+          el("button", { type: "button", class: "btn btn-sm", text: "Clear Strokes", onclick: () => { qcState.strokes = []; qcState.redoStack = []; syncStrokeCountBadge(); redrawPadCanvas(); } }),
           el("button", {
             type: "button",
             class: "btn btn-sm btn-primary",
@@ -1329,7 +1350,7 @@
       el("div", { class: "qc-card" }, [
         el("div", { class: "qc-card-head" }, [
           el("h3", { class: "qc-card-title", text: "6-Layer Non-Destructive Stack" }),
-          el("span", { class: "badge mono", text: `${qcState.strokes.length} strokes` })
+          strokeCountBadge
         ]),
         layerRows,
         el("p", { class: "qc-hint", style: "margin-top:0.55rem;", text: "Non-destructive vector replay: toggle visibility, blend mode, or stabilizer anytime without losing stroke history." })
@@ -1622,6 +1643,7 @@
     openHelp,
     splitStoryBeats,
     compactPromptLocal,
+    formatStrokeCount,
     FORMATS,
     TEMPLATES
   });
