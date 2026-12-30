@@ -82,7 +82,7 @@
   const lazyScriptPromises = new Map();
   function loadScriptOnce(src) {
     const clean = String(src || "").trim();
-    if (!clean || !/^\.\/[a-zA-Z0-9._/-]+\.js$/.test(clean)) {
+    if (!clean || clean.includes("..") || !/^\.\/[a-zA-Z0-9._/-]+\.js$/.test(clean)) {
       return Promise.reject(new Error(`Disallowed lazy script path: ${clean}`));
     }
     if (lazyScriptPromises.has(clean)) return lazyScriptPromises.get(clean);
