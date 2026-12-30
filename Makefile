@@ -112,4 +112,4 @@ bench-perf:
 	node tests/perf_vitals_bench.mjs --strict
 
 bench-comp:
-	node scripts/score_competitors_30axes.mjs --check-sync --parity-wasm
+	node scripts/score_competitors_30axes.mjs --check-sync --parity-wasm site/runtimes/studio-ops/comic-studio-ops.wasm
