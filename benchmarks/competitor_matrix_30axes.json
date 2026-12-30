@@ -398,7 +398,7 @@
         },
         "L2-1": {
           "score": 92,
-          "rationale": "Core kernel aikit-world-si.wasm is 206,378 B raw (83,938 B gz9); optional PR #18 site/runtimes/* WASMs total ~2.85 MB raw (~1.05 MB gz9), still tiny vs GB installs.",
+          "rationale": "Core kernel aikit-world-si.wasm is 206,378 B raw (83,938 B gz9); optional PR #18 site/runtimes/**/*.wasm total 2,645,198 B (2.65 MB), or 2,851,576 B (2.85 MB) combined with core WASM — still tiny vs GB installs.",
           "url": "https://aikitllc.github.io/aikit-world-si/aikit-world-si.wasm"
         },
         "L2-2": {

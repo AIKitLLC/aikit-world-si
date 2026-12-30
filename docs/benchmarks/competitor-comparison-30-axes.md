@@ -37,7 +37,8 @@ Captured via `node scripts/score_competitors_30axes.mjs --refresh-evidence`:
 | Evidence Metric | Measured Value (`bc1e5ca`) |
 | :--- | :--- |
 | Core zero-import WASM (`site/aikit-world-si.wasm`) | `206,378 B` raw (`83,938 B` `gzip -9`), ABI v3, 0 host imports |
-| Studio-ops WASM (`comic-studio-ops.wasm`) | `270,866 B` raw (`108,551 B` `gzip -9`) |
+| Optional runtimes (`site/runtimes/**/*.wasm`) | `2,645,198 B` raw (`2.65 MB`), or `2,851,576 B` (`2.85 MB`) combined with core WASM |
+| Studio-ops WASM (`comic-studio-ops.wasm`) | `270,866 B` raw (`108,551 B` `gzip -9`) at `bc1e5ca` (`266,605 B` w/ 9 leaves in `swarm/leaf-ops`) |
 | Raster WASM (`comic-raster.wasm`) | `397,563 B` raw (`156,957 B` `gzip -9`) |
 | Optional Candle WASM (`alien_candle.wasm`) | `948,171 B` raw (`345,832 B` `gzip -9`) + FSM `633,623 B` raw |
 | ARCADE Balanced Architecture Score | `0.8966` (`PASS`, `220` entities, `0` cycles, `0` smells) |
@@ -135,6 +136,7 @@ node scripts/score_competitors_30axes.mjs --refresh-evidence
 node scripts/score_competitors_30axes.mjs --sync-js
 node scripts/score_competitors_30axes.mjs --check-sync
 
-# Parity-check integer totals against Pure-Alien comic_weighted_scorer.aln WASM build:
+# Parity-check integer totals & all 66 per-level scores against Pure-Alien comic_weighted_scorer.aln WASM build:
+# Verified on swarm/leaf-ops (f430e0d): [PARITY] PASS | 11/11 totals + 66/66 levels bit-exact vs Pure-Alien WASM (0 imports, bad-weight rc=-5)
 node scripts/score_competitors_30axes.mjs --parity-wasm site/runtimes/studio-ops/comic-studio-ops.wasm
 ```

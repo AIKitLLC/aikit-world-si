@@ -351,55 +351,91 @@ function collectLiveEvidence() {
   return out;
 }
 
+function encodeWeightedPacket(matrix, comp) {
+  const levelIdxById = new Map(matrix.levels.map((lv, i) => [lv.id, i]));
+  const pkt = new Uint8Array(4 + matrix.axes.length * 4);
+  const dv = new DataView(pkt.buffer);
+  dv.setUint8(0, matrix.axes.length);
+  dv.setUint8(1, matrix.levels.length);
+  dv.setUint16(2, 0, true);
+  matrix.axes.forEach((ax, i) => {
+    const off = 4 + i * 4;
+    dv.setUint8(off, comp.scores[ax.id].score);
+    dv.setUint8(off + 1, levelIdxById.get(ax.levelId));
+    dv.setUint16(off + 2, ax.weightBps, true);
+  });
+  return pkt;
+}
+
 async function runParityWasm(wasmPath, matrix, report) {
   if (!wasmPath || !fs.existsSync(wasmPath)) {
     throw new Error(`--parity-wasm file not found: ${wasmPath}`);
   }
   const bytes = fs.readFileSync(wasmPath);
-  const { instance } = await WebAssembly.instantiate(bytes, {});
-  const exportsObj = instance.exports;
-  const candidateNames = Object.keys(exportsObj).filter((k) => /weighted|scorer|score/i.test(k));
-  console.log(`[PARITY] Loaded ${wasmPath}; exports matching scorer:`, candidateNames);
-
-  // Hook ready for leaf-ops Pure-Alien comic_weighted_scorer.aln ABI:
-  // Supports C-ABI `weighted_score_batch(scoresPtr, weightsPtr, count) -> i32` or
-  // `comic_weighted_score_30(scoresPtr, weightsPtr) -> i32` (returns total_x100)
-  const mem = exportsObj.memory;
-  const scorerFn =
-    exportsObj.comic_weighted_total_x100 ||
-    exportsObj.weighted_total_x100 ||
-    exportsObj.comic_weighted_score_30 ||
-    exportsObj.studio_ops_weighted_total_x100;
-
-  if (!scorerFn || !mem) {
-    console.log("[PARITY] WARN: Pure-Alien scorer export name not yet matched; update adapter once leaf-ops posts exact C-ABI.");
-    console.log("[PARITY] Available exports:", Object.keys(exportsObj));
-    return { matched: false, checked: 0 };
+  const mod = await WebAssembly.compile(bytes);
+  const imports = WebAssembly.Module.imports(mod);
+  if (imports.length !== 0) {
+    throw new Error(`--parity-wasm requires 0-import WASM, got ${imports.length} imports`);
+  }
+  const { exports: e } = await WebAssembly.instantiate(mod, {});
+  const totalFn = e.studio_ops_weighted_score_total_x100;
+  const levelFn = e.studio_ops_weighted_score_level_x100;
+  if (typeof totalFn !== "function" || typeof levelFn !== "function" || !e.memory) {
+    throw new Error(`--parity-wasm missing studio_ops_weighted_score_{total,level}_x100 exports in ${wasmPath}`);
+  }
+  if (typeof e.alien_lib_init === "function" && Number(e.alien_lib_init()) !== 0) {
+    throw new Error("alien_lib_init() returned non-zero");
+  }
+  const alloc = e.alien_wasm_alloc;
+  const free = e.alien_wasm_free;
+  if (typeof alloc !== "function" || typeof free !== "function") {
+    throw new Error("--parity-wasm missing alien_wasm_alloc / alien_wasm_free");
   }
 
-  const weights = Int32Array.from(matrix.axes.map((a) => a.weightBps));
-  const scores = new Int32Array(30);
-  const alloc = exportsObj.malloc || exportsObj.alloc;
-  const basePtr = alloc ? alloc(256) : 1024;
-  const wPtr = basePtr;
-  const sPtr = basePtr + 128;
-
-  new Int32Array(mem.buffer, wPtr, 30).set(weights);
-  let checked = 0;
+  let totalsChecked = 0;
+  let levelsChecked = 0;
   for (const row of report.leaderboard) {
     const comp = matrix.competitors.find((c) => c.id === row.id);
-    matrix.axes.forEach((a, i) => {
-      scores[i] = comp.scores[a.id].score;
-    });
-    new Int32Array(mem.buffer, sPtr, 30).set(scores);
-    const wasmTotal = scorerFn(sPtr, wPtr, 30);
-    if (wasmTotal !== row.totalX100) {
-      throw new Error(`PARITY MISMATCH on ${row.id}: WASM=${wasmTotal} JS=${row.totalX100}`);
+    const pkt = encodeWeightedPacket(matrix, comp);
+    const ptr = Number(alloc(pkt.byteLength)) >>> 0;
+    if (!ptr) throw new Error("alien_wasm_alloc failed");
+    try {
+      new Uint8Array(e.memory.buffer, ptr, pkt.byteLength).set(pkt);
+      const wasmTotal = Number(totalFn(ptr, pkt.byteLength));
+      if (wasmTotal !== row.totalX100) {
+        throw new Error(`TOTAL PARITY MISMATCH on ${row.id}: WASM=${wasmTotal} JS=${row.totalX100}`);
+      }
+      totalsChecked += 1;
+      for (let li = 0; li < matrix.levels.length; li++) {
+        const lvId = matrix.levels[li].id;
+        const wasmLv = Number(levelFn(ptr, pkt.byteLength, li));
+        const jsLv = row.levels[lvId].scoreX100;
+        if (wasmLv !== jsLv) {
+          throw new Error(`LEVEL PARITY MISMATCH on ${row.id}.${lvId}: WASM=${wasmLv} JS=${jsLv}`);
+        }
+        levelsChecked += 1;
+      }
+    } finally {
+      free(ptr, pkt.byteLength);
     }
-    checked += 1;
   }
-  console.log(`[PARITY] PASS | ${checked}/11 systems matched Pure-Alien WASM bit-exactly`);
-  return { matched: true, checked };
+  // Negative check: corrupt weight sum must return -5
+  const badPkt = encodeWeightedPacket(matrix, matrix.competitors[0]);
+  const badDv = new DataView(badPkt.buffer);
+  badDv.setUint16(4 + 2, badDv.getUint16(4 + 2, true) + 1, true);
+  const badPtr = Number(alloc(badPkt.byteLength)) >>> 0;
+  let negRc = 0;
+  try {
+    new Uint8Array(e.memory.buffer, badPtr, badPkt.byteLength).set(badPkt);
+    negRc = Number(totalFn(badPtr, badPkt.byteLength));
+  } finally {
+    free(badPtr, badPkt.byteLength);
+  }
+  if (negRc !== -5) {
+    throw new Error(`Expected WASM error -5 for weight sum != 10000, got ${negRc}`);
+  }
+  console.log(`[PARITY] PASS | ${totalsChecked}/11 totals + ${levelsChecked}/66 levels bit-exact vs Pure-Alien WASM (0 imports, bad-weight rc=${negRc})`);
+  return { matched: true, totalsChecked, levelsChecked, negRc };
 }
 
 function renderMarkdown(matrix, report) {
@@ -541,7 +577,14 @@ async function main() {
   }
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === __filename;
+let isMain = false;
+if (process.argv[1]) {
+  try {
+    isMain = fs.realpathSync(process.argv[1]) === fs.realpathSync(__filename);
+  } catch {
+    isMain = path.resolve(process.argv[1]) === __filename;
+  }
+}
 if (isMain) {
   main().catch((err) => {
     console.error("[FATAL]", err.message || err);
