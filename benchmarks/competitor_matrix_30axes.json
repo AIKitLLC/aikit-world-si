@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "title": "AIKit-WORLD SI vs 10 Competitors — 30 Multi-Level Weighted Axes Benchmark",
-  "repoCommit": "bc1e5ca",
+  "repoCommit": "a363b5b",
   "verifiedDate": "2026-12-29",
   "axisScoreRange": [
     0,
@@ -10,7 +10,7 @@
   "totalWeightBps": 10000,
   "roundingRule": "floor(sum(score_i * weight_bps_i) / 100)",
   "levelScoreRule": "floor((sum_level(score_i * weight_bps_i) * 100) / level_weight_bps)",
-  "methodologyNote": "Honest evidence-backed audit anchored on AIKit-WORLD SI commit bc1e5ca and verified 2025/2026 public competitor docs. Dashtoon Studio is retained per scope with its August 15, 2026 shutdown & pivot to Frameo explicitly documented. Incumbent strengths in brush physics, photorealistic rendering, 3D VRM rigs, native iPad apps, marketplaces, and C2PA/SOC 2 are scored without inflation.",
+  "methodologyNote": "Honest evidence-backed audit anchored on AIKit-WORLD SI commit a363b5b (post Rounds 1-4 leaf decomposition, perf optimization & alien-pit v2.0.0; baseline bc1e5ca) and verified 2025/2026 public competitor docs. Dashtoon Studio is retained per scope with its August 15, 2026 shutdown & pivot to Frameo explicitly documented. Incumbent strengths in brush physics, photorealistic rendering, 3D VRM rigs, native iPad apps, marketplaces, and C2PA/SOC 2 are scored without inflation.",
   "levels": [
     {
       "id": "L0",
@@ -334,7 +334,7 @@
       "vendor": "AI Kit LLC",
       "category": "Pure-Alien WASM Comic Studio",
       "status": "active",
-      "version": "v1.0.0 (bc1e5ca)",
+      "version": "v1.0.0 (a363b5b)",
       "license": "Apache-2.0",
       "pricingSummary": "$0 open-source / BYO Cloudflare R2 & local Metal",
       "isSelf": true,
@@ -372,13 +372,13 @@
           "url": "https://github.com/AIKitLLC/aikit-world-si"
         },
         "L1-1": {
-          "score": 94,
-          "rationale": "11 Pure-Alien modules (20 entities each = 220), 0 cycles, 0 smells, ARCADE BalancedArchitectureScore 0.8966, plus 6 leaf libs in wasm/ops/.",
+          "score": 96,
+          "rationale": "11 Pure-Alien modules (20 entities each = 220, 0 cycles, 0 smells, ARCADE 0.8966), 10 zero-cross-import wasm/ops/*.aln leaves, plus 0-import cloud/studio_stage3d_math.mjs and lazy imports.",
           "url": "https://aikitllc.github.io/aikit-world-si/arcade/arcade-report.html"
         },
         "L1-2": {
           "score": 95,
-          "rationale": "Compiled with --caps none --strict-types --strict-c-abi; zero-import wasm32 kernels enforce strict capability isolation.",
+          "rationale": "Compiled with --caps none --strict-types --strict-c-abi; 0-import wasm32 kernels (comic-studio-ops ABI v3, 46 exports, fnv1a32 signed i32 fix) and traversal-guarded dynamic script loader.",
           "url": "https://aikitllc.github.io/aikit-world-si/aikit-world-si.wasm"
         },
         "L1-3": {
@@ -387,28 +387,28 @@
           "url": "https://github.com/AIKitLLC/aikit-world-si"
         },
         "L1-4": {
-          "score": 86,
-          "rationale": "98 checks in world_test.aln, 13 checks in ops_leaf_test.aln, R2 worker replay, i18n & uncensored policy tests, red-team adversarial suite.",
+          "score": 90,
+          "rationale": "world_test.aln (57 groups / 98 checks), ops_leaf_test.aln (46 assertions), pit_world_extra_test (34/34), pit_ops_extra_test (17/17), R2 worker, i18n, uncensored policy, red-team & strict perf_vitals_bench.",
           "url": "https://github.com/AIKitLLC/aikit-world-si"
         },
         "L1-5": {
-          "score": 58,
-          "rationale": "Static ARCADE spec & .redteam/policy.json gates enforced at bc1e5ca, but no mutation testing runs executed yet at baseline commit.",
-          "url": "https://aikitllc.github.io/aikit-world-si/arcade/arcade-report.html"
+          "score": 84,
+          "rationale": "alien-pit v2.0.0 executed on all 21/21 Pure-Alien modules (1,107 fast mutants, 0 unviable): 55.01% -> 84.01% raw (88.83% eff; src/world 95.33% / 99.34% eff, 14/21 at 100% eff); 117 wasm/ops gaps & formal proofs remain.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
         },
         "L2-1": {
-          "score": 92,
-          "rationale": "Core kernel aikit-world-si.wasm is 206,378 B raw (83,938 B gz9); optional PR #18 site/runtimes/**/*.wasm total 2,645,198 B (2.65 MB), or 2,851,576 B (2.85 MB) combined with core WASM — still tiny vs GB installs.",
+          "score": 94,
+          "rationale": "Rebuilt core WASM 203,683 B (84,376 B gz9), studio-ops 266,633 B (ABI v3, 9 leaves), raster 386,187 B; site/runtimes/**/*.wasm = 2,629,589 B (2,833,272 B combined); index.html blocking+WASM -53.3% (753,225 -> 351,551 B), mcp.html -62.2%.",
           "url": "https://aikitllc.github.io/aikit-world-si/aikit-world-si.wasm"
         },
         "L2-2": {
-          "score": 88,
-          "rationale": "Zero-import core WASM instantiates in milliseconds on browser/edge; full Studio boot loads modular JS bundles (measured separately by perf harness).",
+          "score": 92,
+          "rationale": "Uncontended Round 2 wins: world_test p50 -72.6%, run_case_study_json p50 -76.2% (2.35 ms), wrap_bubble_json p95 -98.4% (0.013 ms), studio_stage3d import -97.2% (3.20 ms), MCP panel.upsert p50 -92.9%, deferred idle WASM on Library view.",
           "url": "https://aikit-world-si.tony-6ab.workers.dev/"
         },
         "L2-3": {
-          "score": 88,
-          "rationale": "Core WASM uses 8-16 linear memory pages (512 KiB-1 MiB) within 128 MB Worker caps; optional local 8B-35B LLMs need 8-48 GB RAM.",
+          "score": 90,
+          "rationale": "comic-studio-ops 9->24 pg, comic-raster peak 85 pg (-10 pg), 0 B churn across all 7 WASMs, cloud cold-import heap -26%..-58%, 7.06/3.64 MiB native RSS; optional Candle WASMs peak 58.25+46.25 MiB & local LLMs need 8-48 GB RAM.",
           "url": "https://aikitllc.github.io/aikit-world-si/llms.txt"
         },
         "L2-4": {
