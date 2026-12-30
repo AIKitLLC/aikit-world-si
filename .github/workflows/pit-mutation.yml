@@ -1,0 +1,83 @@
+name: Pure-Alien Mutation Testing (alien-pit)
+
+on:
+  workflow_dispatch:
+    inputs:
+      kinds:
+        description: "Mutator preset (fast, standard, strong, all)"
+        required: false
+        default: "fast"
+  pull_request:
+    paths:
+      - "src/world/**/*.aln"
+      - "wasm/ops/**/*.aln"
+      - "tests/*test.aln"
+      - "tools/run_alien_pit.sh"
+      - ".github/workflows/pit-mutation.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alien-pit-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  alien-pit-scan-and-schemata:
+    name: alien-pit v2.0.0 Scan, Equivalents & Schemata
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Checkout alien-pit v2.0.0 into runner temp
+        uses: actions/checkout@v4
+        with:
+          repository: AIKitLLC/alien-pit
+          ref: v2.0.0
+          path: .alien-pit-src
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install & SHA-256 verify official Alien v0.1.1 Linux x86_64 compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v clang >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq clang lld
+          fi
+          TMP_DIR="$(mktemp -d)"
+          curl -fsSL -o "$TMP_DIR/alien-linux-x86_64.tar.gz" \
+            "https://github.com/alienlang/alien/releases/download/v0.1.1/alien-linux-x86_64.tar.gz"
+          curl -fsSL -o "$TMP_DIR/SHA256SUMS.txt" \
+            "https://github.com/alienlang/alien/releases/download/v0.1.1/SHA256SUMS.txt"
+          (cd "$TMP_DIR" && grep "alien-linux-x86_64.tar.gz" SHA256SUMS.txt | sha256sum -c -)
+          tar -xzf "$TMP_DIR/alien-linux-x86_64.tar.gz" -C "$TMP_DIR"
+          rm -rf "$HOME/.alien"
+          mv "$TMP_DIR/alien" "$HOME/.alien"
+          echo "$HOME/.alien/bin" >> "$GITHUB_PATH"
+          "$HOME/.alien/bin/alien" --version
+
+      - name: Build alien-pit v2.0.0 and run scan, equivalents & schemata gates
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ALIEN="$HOME/.alien/bin/alien"
+          export ALIEN_STDLIB="$HOME/.alien/lib"
+          bash tools/run_alien_pit.sh build-pit ".alien-pit-src"
+          bash tools/run_alien_pit.sh ci-fast --kinds "${{ github.event.inputs.kinds || 'all' }}"
+          rm -rf ".alien-pit-src"
+
+      - name: Upload alien-pit scan & schemata artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alien-pit-reports
+          path: |
+            build/pit-scans/
+          if-no-files-found: warn
