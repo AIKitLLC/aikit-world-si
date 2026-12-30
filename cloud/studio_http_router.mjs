@@ -9,17 +9,24 @@ import {
   listStudioEpisodes, publishEpisodeRelease, putStudioAsset, putStudioEpisodeLww, selectStageOptionWithWasm
 } from "./studio_store.mjs";
 import {
-  batchUpsertPanels, deleteBubbleById, deleteCharacterById, translateEpisodeBatch, upsertArc, upsertLayout
-} from "./studio_mcp_tools.mjs";
-import { getAdminConfig, putAdminConfig, resetAdminConfig } from "./studio_admin_config.mjs";
-import { getAdminSkills, putAdminSkills, resetAdminSkills } from "./studio_skills.mjs";
-import { applySafeAutoRefinement, evaluateMultiLevelScorecard } from "./studio_multilevel_scorer.mjs";
-import { buildServerCard, handleMcpRequest } from "./studio_mcp_server.mjs";
-import { handleStage3dRoute } from "./studio_stage3d.mjs";
-import {
   assertEnum, assertIntInRange, assertSafeId, assertSafeR2ObjectKey,
   httpError, MAX_JSON_BODY_BYTES, safeJsonParse, STUDIO_LOCALES
 } from "./studio_validators.mjs";
+
+const lazyMod = (loader) => {
+  let pending = null;
+  return () => {
+    if (!pending) pending = loader().catch((err) => { pending = null; throw err; });
+    return pending;
+  };
+};
+const loadMcpTools = lazyMod(() => import("./studio_mcp_tools.mjs"));
+const loadAdminConfig = lazyMod(() => import("./studio_admin_config.mjs"));
+const loadSkills = lazyMod(() => import("./studio_skills.mjs"));
+const loadScorer = lazyMod(() => import("./studio_multilevel_scorer.mjs"));
+const loadMcpServer = lazyMod(() => import("./studio_mcp_server.mjs"));
+const loadStage3d = lazyMod(() => import("./studio_stage3d.mjs"));
+const TD_UTF8 = new TextDecoder("utf-8", { fatal: false });
 
 export const CORS_HEADERS = Object.freeze({
   "access-control-allow-origin": "*",
@@ -115,7 +122,7 @@ export async function readBytesBounded(request, maxBytes, label = "Payload") {
 
 async function readJsonBounded(request, { allowArray = false } = {}) {
   const bytes = await readBytesBounded(request, MAX_JSON_BODY_BYTES, "Payload");
-  const text = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+  const text = TD_UTF8.decode(bytes);
   const parsed = safeJsonParse(text, MAX_JSON_BODY_BYTES);
   const isArr = Array.isArray(parsed);
   if (!parsed || typeof parsed !== "object" || (isArr && !allowArray)) {
@@ -140,9 +147,11 @@ export async function routeWorldRequest(request, env, ctx, wasmSource, helpers) 
     // 1. Stateless Dual-Era MCP 2026-07-28 Discovery & Execution
     if (url.pathname === "/.well-known/mcp/server-card.json") {
       if (!isGet) return methodNotAllowed("GET, HEAD, OPTIONS", traceId);
+      const { buildServerCard } = await loadMcpServer();
       return jsonResponse(buildServerCard(url.origin), 200, h, isHead);
     }
     if (url.pathname === "/mcp/v2" || url.pathname === "/mcp") {
+      const { buildServerCard, handleMcpRequest } = await loadMcpServer();
       if (isGet) return jsonResponse(buildServerCard(url.origin), 200, { "MCP-Protocol-Version": "2026-07-28", ...h }, isHead);
       if (method !== "POST") return methodNotAllowed("GET, HEAD, POST, OPTIONS", traceId);
       let cachedWasmExports = null;
@@ -164,6 +173,7 @@ export async function routeWorldRequest(request, env, ctx, wasmSource, helpers) 
 
     // 2. Comic Studio Admin Config & Manager / 7-Step Wizard REST API
     if (url.pathname === "/v1/studio/admin/config") {
+      const { getAdminConfig, putAdminConfig } = await loadAdminConfig();
       if (isGet) {
         const res = await getAdminConfig(env.ALIENDB_R2);
         return jsonResponse({ traceId, ...res }, 200, h, isHead);
@@ -178,11 +188,13 @@ export async function routeWorldRequest(request, env, ctx, wasmSource, helpers) 
     }
     if (url.pathname === "/v1/studio/admin/config/reset") {
       if (method !== "POST") return methodNotAllowed("POST, OPTIONS", traceId);
+      const { resetAdminConfig } = await loadAdminConfig();
       const res = await resetAdminConfig(env.ALIENDB_R2);
       console.log(JSON.stringify({ level: "info", event: "studio_admin_config_reset", traceId }));
       return jsonResponse({ traceId, ...res }, 200, h);
     }
     if (url.pathname === "/v1/studio/admin/skills") {
+      const { getAdminSkills, putAdminSkills } = await loadSkills();
       if (isGet) {
         const res = await getAdminSkills(env.ALIENDB_R2);
         return jsonResponse({ traceId, ...res }, 200, h, isHead);
@@ -197,16 +209,20 @@ export async function routeWorldRequest(request, env, ctx, wasmSource, helpers) 
     }
     if (url.pathname === "/v1/studio/admin/skills/reset") {
       if (method !== "POST") return methodNotAllowed("POST, OPTIONS", traceId);
+      const { resetAdminSkills } = await loadSkills();
       const res = await resetAdminSkills(env.ALIENDB_R2);
       console.log(JSON.stringify({ level: "info", event: "studio_admin_skills_reset", traceId }));
       return jsonResponse({ traceId, ...res }, 200, h);
     }
 
     // 2b. Stage-3D Scene IR, bob-alien compiler, Enhance Plan & ADX discovery
-    const stage3dRes = await handleStage3dRoute(request, url, env, {
-      jsonResponse, readJsonBounded, methodNotAllowed, traceId, isGet, isHead, wasmSource, instantiateAlienDbKernel
-    });
-    if (stage3dRes) return stage3dRes;
+    if (url.pathname === "/v1/studio/adx/schema" || url.pathname.includes("/stage3d")) {
+      const { handleStage3dRoute } = await loadStage3d();
+      const stage3dRes = await handleStage3dRoute(request, url, env, {
+        jsonResponse, readJsonBounded, methodNotAllowed, traceId, isGet, isHead, wasmSource, instantiateAlienDbKernel
+      });
+      if (stage3dRes) return stage3dRes;
+    }
 
     if (url.pathname === "/v1/studio/episodes") {
       if (isGet) {
@@ -239,24 +255,28 @@ export async function routeWorldRequest(request, env, ctx, wasmSource, helpers) 
 
     const epArcMatch = url.pathname.match(/^\/v1\/studio\/episodes\/([^/]+)\/arc$/);
     if (epArcMatch && request.method === "PUT") {
+      const { upsertArc } = await loadMcpTools();
       const res = await upsertArc(env.ALIENDB_R2, assertSafeId(epArcMatch[1], "episodeId"), await readJsonBounded(request));
       if (!res) return jsonResponse({ traceId, error: "NotFound" }, 404, h);
       return jsonResponse({ traceId, ...res }, 200, h);
     }
     const epLayoutMatch = url.pathname.match(/^\/v1\/studio\/episodes\/([^/]+)\/layout$/);
     if (epLayoutMatch && request.method === "PUT") {
+      const { upsertLayout } = await loadMcpTools();
       const res = await upsertLayout(env.ALIENDB_R2, assertSafeId(epLayoutMatch[1], "episodeId"), await readJsonBounded(request));
       if (!res) return jsonResponse({ traceId, error: "NotFound" }, 404, h);
       return jsonResponse({ traceId, ...res }, 200, h);
     }
     const epCharDelMatch = url.pathname.match(/^\/v1\/studio\/episodes\/([^/]+)\/characters\/([^/]+)$/);
     if (epCharDelMatch && request.method === "DELETE") {
+      const { deleteCharacterById } = await loadMcpTools();
       const res = await deleteCharacterById(env.ALIENDB_R2, assertSafeId(epCharDelMatch[1], "episodeId"), epCharDelMatch[2]);
       if (!res) return jsonResponse({ traceId, error: "NotFound" }, 404, h);
       return jsonResponse({ traceId, ...res }, res.deleted ? 200 : 404, h);
     }
     const epBubbleDelMatch = url.pathname.match(/^\/v1\/studio\/episodes\/([^/]+)\/panels\/([^/]+)\/bubbles\/([^/]+)\/([^/]+)$/);
     if (epBubbleDelMatch && request.method === "DELETE") {
+      const { deleteBubbleById } = await loadMcpTools();
       const res = await deleteBubbleById(
         env.ALIENDB_R2,
         assertSafeId(epBubbleDelMatch[1], "episodeId"),
@@ -269,6 +289,7 @@ export async function routeWorldRequest(request, env, ctx, wasmSource, helpers) 
     }
     const epPanelsBatchMatch = url.pathname.match(/^\/v1\/studio\/episodes\/([^/]+)\/panels\/batch$/);
     if (epPanelsBatchMatch && request.method === "POST") {
+      const { batchUpsertPanels } = await loadMcpTools();
       const body = await readJsonBounded(request);
       const res = await batchUpsertPanels(env.ALIENDB_R2, assertSafeId(epPanelsBatchMatch[1], "episodeId"), body.panels);
       if (!res) return jsonResponse({ traceId, error: "NotFound" }, 404, h);
@@ -276,6 +297,7 @@ export async function routeWorldRequest(request, env, ctx, wasmSource, helpers) 
     }
     const epTranslateBatchMatch = url.pathname.match(/^\/v1\/studio\/episodes\/([^/]+)\/translate\/batch$/);
     if (epTranslateBatchMatch && request.method === "POST") {
+      const { translateEpisodeBatch } = await loadMcpTools();
       const body = await readJsonBounded(request);
       const res = await translateEpisodeBatch(env.ALIENDB_R2, assertSafeId(epTranslateBatchMatch[1], "episodeId"), body.entries);
       if (!res) return jsonResponse({ traceId, error: "NotFound" }, 404, h);
@@ -341,6 +363,7 @@ export async function routeWorldRequest(request, env, ctx, wasmSource, helpers) 
       if (!ep) return jsonResponse({ traceId, error: "NotFound" }, 404, h, isHead);
       const rawLoc = url.searchParams.get("locale");
       const locale = rawLoc ? assertEnum(rawLoc, STUDIO_LOCALES, "locale") : undefined;
+      const { evaluateMultiLevelScorecard } = await loadScorer();
       const kernel = instantiateAlienDbKernel(wasmSource);
       return jsonResponse({ traceId, episodeId: epId, scorecard: evaluateMultiLevelScorecard(ep, kernel.exports, { locale }) }, 200, h, isHead);
     }
@@ -350,6 +373,7 @@ export async function routeWorldRequest(request, env, ctx, wasmSource, helpers) 
       const ep = await getStudioEpisode(env.ALIENDB_R2, epId);
       if (!ep) return jsonResponse({ traceId, error: "NotFound" }, 404, h);
       const body = await readJsonBounded(request);
+      const { applySafeAutoRefinement } = await loadScorer();
       const kernel = instantiateAlienDbKernel(wasmSource);
       const result = applySafeAutoRefinement(ep, {
         targetAxis: body.targetAxis || null,
