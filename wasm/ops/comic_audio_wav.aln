@@ -9,17 +9,16 @@
   (import wav :as wav)
 
   ;; Generates a 16-bit mono triangle-wave sample envelope with linear decay (0.35s @ 22050 Hz).
-  (def- fill-chime-samples ((n i64) (i i64) (period i64) (acc !i64-vec)) -> !i64-vec
+  (def- fill-chime-samples ((n i64) (i i64) (period i64) (half i64) (acc !i64-vec)) -> !i64-vec
     (if (fx>= i n)
       acc
       (let* ((phase (fxmod i period))
-             (half (fx/ period 2))
              (tri (if (fx< phase half)
                     (fx- (fx/ (fx* phase 28000) half) 14000)
                     (fx- 14000 (fx/ (fx* (fx- phase half) 28000) half))))
              (env (fx/ (fx* tri (fx- n i)) n))
              ((next !i64-vec) (put acc i env)))
-        (fill-chime-samples n (fx+ i 1) period next))))
+        (fill-chime-samples n (fx+ i 1) period half next))))
 
   ;; Synthesizes a deterministic 16-bit mono RIFF/WAVE audio chime seeded by panel index (1..24).
   (def synth-panel-chime-wav ((panel-idx i64)) -> (res/Result str str)
@@ -32,8 +31,9 @@
            (n 7717)
            (freq (fx+ 260 (fx* (fxmod idx 8) 55)))
            (period (fx/ rate freq))
+           (half (fx/ period 2))
            ((buf0 !i64-vec) (i64-vec-make n 0))
-           (buf (fill-chime-samples n 0 period buf0)))
+           (buf (fill-chime-samples n 0 period half buf0)))
       (match (pcm/pcm-int rate 1 16 buf)
         ((res/Err e) (res/Err e))
         ((res/Ok p) (wav/wav-encode p))))))

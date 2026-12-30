@@ -8,35 +8,38 @@
           wrap-bubble-lines
           wrap-bubble-lines-json)
 
-  ;; Tokenizes ASCII/UTF-8 text into alphanumeric word tokens.
-  (def- tokenize-loop ((s str) (n i64) (i i64) (cur i64) (acc (pvec str))) -> (pvec str)
+  ;; Collects [start, end] byte pairs for alphanumeric tokens without allocating substrings.
+  (def- scan-token-bounds ((s str) (n i64) (i i64) (cur i64) (acc (pvec i64))) -> (pvec i64)
     (cond
-      ((fx>= i n) (if (fx>= cur 0) (pvec-push acc (sub s cur n)) acc))
+      ((fx>= i n) (if (fx>= cur 0) (pvec-push (pvec-push acc cur) n) acc))
       ((let ((b (byte s i)))
          (or (and (fx>= b 48) (fx<= b 57))
              (and (fx>= b 65) (fx<= b 90))
              (and (fx>= b 97) (fx<= b 122))))
-       (tokenize-loop s n (fx+ i 1) (if (fx< cur 0) i cur) acc))
-      (t (tokenize-loop s n (fx+ i 1) -1 (if (fx>= cur 0) (pvec-push acc (sub s cur i)) acc)))))
+       (scan-token-bounds s n (fx+ i 1) (if (fx< cur 0) i cur) acc))
+      (t (scan-token-bounds s n (fx+ i 1) -1
+                            (if (fx>= cur 0) (pvec-push (pvec-push acc cur) i) acc)))))
 
-  ;; Overflow-safe 32-bit FNV-1a signature over tokens[start..start+6) (fits signed 61-bit fixnum).
-  (def- six-gram-hash ((toks (pvec str)) (start i64) (k i64) (wi i64) (h i64)) -> i64
+  ;; Overflow-safe 32-bit FNV-1a signature over tokens[start..start+6) directly over source bytes.
+  (def- six-gram-hash ((s str) (bounds (pvec i64)) (start i64) (k i64) (pos i64) (h i64)) -> i64
     (if (fx>= k 6)
       h
-      (let* ((w (pvec-ref toks (fx+ start k)))
-             (wn (len w)))
-        (if (fx>= wi wn)
-          (six-gram-hash toks start (fx+ k 1) 0 (fxand (fx* (fxxor h 31) 16777619) 4294967295))
-          (let* ((b0 (byte w wi))
+      (let* ((ti (fx* (fx+ start k) 2))
+             (ws (pvec-ref bounds ti))
+             (we (pvec-ref bounds (fx+ ti 1)))
+             (p (if (fx< pos ws) ws pos)))
+        (if (fx>= p we)
+          (six-gram-hash s bounds start (fx+ k 1) 0 (fxand (fx* (fxxor h 31) 16777619) 4294967295))
+          (let* ((b0 (byte s p))
                  (b (if (and (fx>= b0 65) (fx<= b0 90)) (fx+ b0 32) b0)))
-            (six-gram-hash toks start k (fx+ wi 1)
+            (six-gram-hash s bounds start k (fx+ p 1)
                            (fxand (fx* (fxxor h b) 16777619) 4294967295)))))))
 
-  (def- collect-six-grams ((toks (pvec str)) (i i64) (limit i64) (acc (pvec i64))) -> (pvec i64)
+  (def- collect-six-grams ((s str) (bounds (pvec i64)) (i i64) (limit i64) (acc (pvec i64))) -> (pvec i64)
     (if (fx> i limit)
       acc
-      (collect-six-grams toks (fx+ i 1) limit
-                         (pvec-push acc (six-gram-hash toks i 0 0 2166136261)))))
+      (collect-six-grams s bounds (fx+ i 1) limit
+                         (pvec-push acc (six-gram-hash s bounds i 0 -1 2166136261)))))
 
   (def- hash-present-p ((xs (pvec i64)) (h i64) (i i64) (n i64)) -> bool
     (cond
@@ -52,17 +55,19 @@
 
   ;; Counts overlapping 6-word sequences between reference src and candidate dst (0 = clean original).
   (def six-gram-overlap-count ((src str) (dst str)) -> i64
-    (let* ((st (tokenize-loop src (len src) 0 -1 (pvec-empty)))
-           (dt (tokenize-loop dst (len dst) 0 -1 (pvec-empty))))
-      (if (or (fx< (pvec-len st) 6) (fx< (pvec-len dt) 6))
+    (let* ((sb (scan-token-bounds src (len src) 0 -1 (pvec-empty)))
+           (db (scan-token-bounds dst (len dst) 0 -1 (pvec-empty)))
+           (sn (fx/ (pvec-len sb) 2))
+           (dn (fx/ (pvec-len db) 2)))
+      (if (or (fx< sn 6) (fx< dn 6))
         0
-        (count-overlaps (collect-six-grams st 0 (fx- (pvec-len st) 6) (pvec-empty))
-                        (collect-six-grams dt 0 (fx- (pvec-len dt) 6) (pvec-empty))
-                        0 (fx- (pvec-len dt) 5) 0))))
+        (count-overlaps (collect-six-grams src sb 0 (fx- sn 6) (pvec-empty))
+                        (collect-six-grams dst db 0 (fx- dn 6) (pvec-empty))
+                        0 (fx- dn 5) 0))))
 
   ;; Returns dialogue word count, reading time in seconds, and visual density score (bps) as JSON.
   (def measure-reading-pacing-json ((text str) (panel-count i64)) -> str
-    (let* ((words (pvec-len (tokenize-loop text (len text) 0 -1 (pvec-empty))))
+    (let* ((words (fx/ (pvec-len (scan-token-bounds text (len text) 0 -1 (pvec-empty))) 2))
            (panels (if (fx< panel-count 1) 1 panel-count))
            (read-sec (fx+ (fx/ (fx+ (fx* words 42) 50) 100) (fx/ (fx* panels 25) 10)))
            (wpp (fx/ words panels))
@@ -74,60 +79,74 @@
            ",\"density_bps\":" (number-to-string bps)
            ",\"engine\":\"alien-comic-text-qc\"}")))
 
-  ;; UTF-8 sequence byte length and visual milli-unit width (CJK=172, Upper=118, Narrow=56, Default=96).
-  (def- utf8-step-width ((s str) (i i64) (n i64)) -> (pair i64 i64)
-    (let ((b (byte s i)))
-      (cond
-        ((fx< b 128)
-         (cons 1 (cond
-                   ((and (fx>= b 65) (fx<= b 90)) 118)
-                   ((or (fx= b 32) (fx= b 46) (fx= b 44) (fx= b 58) (fx= b 33) (fx= b 105) (fx= b 108)) 56)
-                   (t 96))))
-        ((and (fx>= b 224) (fx<= b 239) (fx<= (fx+ i 3) n)) (cons 3 (if (fx= b 225) 98 172)))
-        ((and (fx>= b 192) (fx<= (fx+ i 2) n)) (cons 2 96))
-        ((and (fx>= b 240) (fx<= (fx+ i 4) n)) (cons 4 172))
-        (t (cons 1 96)))))
-
-  (def- last-space-idx ((s str) (i i64)) -> i64
-    (cond ((fx< i 0) -1) ((fx= (byte s i) 32) i) (t (last-space-idx s (fx- i 1)))))
-
-  (def- json-esc-loop ((s str) (i i64) (n i64) (acc str)) -> str
-    (if (fx>= i n)
-      acc
-      (let* ((b (byte s i))
-             (piece (cond ((fx= b 34) "\\\"") ((fx= b 92) "\\\\") ((fx= b 10) "\\n")
-                          ((fx= b 13) "\\r") ((fx= b 9) "\\t") (t (sub s i (fx+ i 1))))))
-        (json-esc-loop s (fx+ i 1) n (cat acc piece)))))
-
-  (def- wrap-loop ((s str) (n i64) (i i64) (max-mw i64)
-                   (cur str) (cur-mw i64) (lines (pvec str))) -> (pvec str)
+  ;; Unboxed UTF-8 sequence byte length and visual milli-unit width (CJK=172, Upper=118, Narrow=56, Default=96).
+  (def- utf8-step ((b i64) (i i64) (n i64)) -> i64
     (cond
-      ((fx>= i n) (if (fx> (len cur) 0) (pvec-push lines cur) lines))
+      ((fx< b 128) 1)
+      ((and (fx>= b 224) (fx<= b 239) (fx<= (fx+ i 3) n)) 3)
+      ((and (fx>= b 192) (fx<= b 223) (fx<= (fx+ i 2) n)) 2)
+      ((and (fx>= b 240) (fx<= (fx+ i 4) n)) 4)
+      (t 1)))
+
+  (def- utf8-width ((b i64) (step i64)) -> i64
+    (cond
+      ((fx= step 1)
+       (cond
+         ((and (fx>= b 65) (fx<= b 90)) 118)
+         ((or (fx= b 32) (fx= b 46) (fx= b 44) (fx= b 58) (fx= b 33) (fx= b 105) (fx= b 108)) 56)
+         (t 96)))
+      ((fx= step 3) (if (fx= b 225) 98 172))
+      ((fx= step 4) 172)
+      (t 96)))
+
+  (def- last-space-in-range ((s str) (lo i64) (i i64)) -> i64
+    (cond ((fx< i lo) -1) ((fx= (byte s i) 32) i) (t (last-space-in-range s lo (fx- i 1)))))
+
+  ;; Span-based JSON string escaping (zero allocations on clean text).
+  (def- json-esc-span ((s str) (i i64) (n i64) (span-start i64) (acc str)) -> str
+    (if (fx>= i n)
+      (cond
+        ((fx= span-start 0) s)
+        ((fx< span-start n) (cat acc (sub s span-start n)))
+        (t acc))
+      (let* ((b (byte s i))
+             (esc (cond ((fx= b 34) "\\\"") ((fx= b 92) "\\\\") ((fx= b 10) "\\n")
+                        ((fx= b 13) "\\r") ((fx= b 9) "\\t") (t ""))))
+        (if (fx= (len esc) 0)
+          (json-esc-span s (fx+ i 1) n span-start acc)
+          (json-esc-span s (fx+ i 1) n (fx+ i 1) (cat acc (sub s span-start i) esc))))))
+
+  ;; Span-based wrapper tracking byte slice [line-start..i) (zero per-char string concat or pair boxing).
+  (def- wrap-loop ((s str) (n i64) (i i64) (max-mw i64)
+                   (line-start i64) (cur-mw i64) (lines (pvec str))) -> (pvec str)
+    (cond
+      ((fx>= i n) (if (fx> i line-start) (pvec-push lines (sub s line-start n)) lines))
       ((fx>= (pvec-len lines) 4) lines)
       (t
-       (let* ((sw (utf8-step-width s i n))
-              (step (car sw))
-              (mw (cdr sw))
-              (ch (sub s i (fx+ i step)))
-              (b (byte s i)))
+       (let* ((b (byte s i))
+              (step (utf8-step b i n))
+              (mw (utf8-width b step)))
          (cond
-           ((fx= b 10) (wrap-loop s n (fx+ i step) max-mw "" 0
-                                  (if (fx> (len cur) 0) (pvec-push lines cur) lines)))
-           ((and (fx> (fx+ cur-mw mw) max-mw) (fx> (len cur) 0))
+           ((fx= b 10)
+            (wrap-loop s n (fx+ i step) max-mw (fx+ i step) 0
+                       (if (fx> i line-start) (pvec-push lines (sub s line-start i)) lines)))
+           ((and (fx> (fx+ cur-mw mw) max-mw) (fx> i line-start))
             (if (fx= b 32)
-              (wrap-loop s n (fx+ i step) max-mw "" 0 (pvec-push lines cur))
-              (let ((sp (last-space-idx cur (fx- (len cur) 1))))
-                (if (fx> sp 0)
-                  (wrap-loop s n (fx- i (len (sub cur (fx+ sp 1) (len cur)))) max-mw "" 0
-                             (pvec-push lines (sub cur 0 sp)))
-                  (wrap-loop s n i max-mw "" 0 (pvec-push lines cur))))))
-           (t (wrap-loop s n (fx+ i step) max-mw (cat cur ch) (fx+ cur-mw mw) lines)))))))
+              (wrap-loop s n (fx+ i step) max-mw (fx+ i step) 0
+                         (pvec-push lines (sub s line-start i)))
+              (let ((sp (last-space-in-range s line-start (fx- i 1))))
+                (if (fx> sp line-start)
+                  (wrap-loop s n (fx+ sp 1) max-mw (fx+ sp 1) 0
+                             (pvec-push lines (sub s line-start sp)))
+                  (wrap-loop s n i max-mw i 0
+                             (pvec-push lines (sub s line-start i)))))))
+           (t (wrap-loop s n (fx+ i step) max-mw line-start (fx+ cur-mw mw) lines)))))))
 
   ;; Public Pure-Alien word/CJK-width wrapper returning vector of lines (up to 4 lines).
   (def wrap-bubble-lines ((text str) (max-width-px i64)) -> (pvec str)
     (let* ((usable (if (fx< max-width-px 120) 96 (fx- max-width-px 28)))
            (max-mw (fx* (fx/ usable 7) 100)))
-      (wrap-loop text (len text) 0 max-mw "" 0 (pvec-empty))))
+      (wrap-loop text (len text) 0 max-mw 0 0 (pvec-empty))))
 
   (def- lines-json-loop ((xs (pvec str)) (i i64) (n i64) (acc str)) -> str
     (if (fx>= i n)
@@ -135,7 +154,7 @@
       (let* ((item (pvec-ref xs i))
              (sep (if (fx= i 0) "" ",")))
         (lines-json-loop xs (fx+ i 1) n
-                         (cat acc sep "\"" (json-esc-loop item 0 (len item) "") "\"")))))
+                         (cat acc sep "\"" (json-esc-span item 0 (len item) 0 "") "\"")))))
 
   ;; Public JSON array emitter for WASM C-ABI consumption.
   (def wrap-bubble-lines-json ((text str) (max-width-px i64)) -> str
