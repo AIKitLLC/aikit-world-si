@@ -29,6 +29,9 @@ Every subagent MUST operate in an isolated `git worktree` and edit only its assi
 2. **Hard Pure-Alien & AlienDB-on-R2 Architectural Invariants:**
    - Every module in `src/world/*.aln` MUST compile cleanly under `alien --check-only --caps none --strict-types`, stay `<= 20` entities and `<= 600` LOC, and pass `alien-fmt --check`.
    - `site/aikit-world-si.wasm` MUST compile with **`0` WebAssembly host imports**, stay `< 96 KiB` gzipped, and recover all committed rows via `world_wasm_verify_r2_adbw`.
+   - `site/runtimes/studio-ops/comic-studio-ops.wasm` bundles **`9` Pure-Alien leaf libraries** (`text_qc`, `pdf_booklet`, `audio_wav`, `zip_guard`, `camera_3d`, `weighted_scorer`, `color_contrast`, `panel_qc`, `prompt_budget`; `266 KB`, ABI v3, `0` host imports).
+   - Web boot (`site/index.html`) lazy-loads `studio_stage3d.js`, `studio_skills_scorer.js`, and deferred `aikit-world-si.wasm` via `window.StudioLoader` (CSP `'self'`, zero `eval`, zero CDN); `studio_i18n.js` loads with `defer` and only runs its `MutationObserver` in `vi` mode.
+   - Multi-metric `10x30` benchmark showcase lives at `site/benchmarks.html` (`/benchmarks`, `/benchmarks.html` CSP headers in `site/_headers`).
 3. **Run All Verification Tiers Before Pushing Topic Branch:**
    ```bash
    make test-fast        # alien-fmt + --caps none --strict-types + 57-check native binary + R2 Worker replay & tamper test

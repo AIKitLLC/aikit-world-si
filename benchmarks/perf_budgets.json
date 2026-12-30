@@ -1,0 +1,249 @@
+{
+  "version": "1.1.0-round2",
+  "baselineCommit": "bc1e5ca",
+  "notes": "Tightened Round 2 fail-closed budgets locking in leaf-ops (ABI v3, 266633B, 9->24pg), opt-web-boot (index.html doc 546847->420029B incl defer i18n; render-blocking incl idle WASM 753225->351551B, mcp blocking 108880->41198B, architecture blocking 181277->113595B), and opt-cloud-leaf (-26%..-58% cold-import heap). Note: perf_vitals_bench static regex still counts defer studio_i18n.js in eagerDocumentAssets and fetch('./aikit-world-si.wasm') in eagerIncludingBootWasm for apples-to-apples continuity with bc1e5ca.",
+  "native": {
+    "world_test": {
+      "rawMaxBytes": 655360,
+      "wallP95MaxMs": 100,
+      "maxRssMaxMiB": 12,
+      "peakFootprintMaxMiB": 10,
+      "maxInstructionsRetired": 72000000,
+      "swapsMustBeZero": true
+    },
+    "ops_leaf_test": {
+      "rawMaxBytes": 1146880,
+      "wallP95MaxMs": 50,
+      "maxRssMaxMiB": 8,
+      "peakFootprintMaxMiB": 6,
+      "maxInstructionsRetired": 20000000,
+      "swapsMustBeZero": true
+    }
+  },
+  "wasm": {
+    "aikit-world-si": {
+      "rawMaxBytes": 208896,
+      "gzip9MaxBytes": 87040,
+      "brotli11MaxBytes": 73728,
+      "importsExact": 0,
+      "abiVersionExact": 3,
+      "coldCompileMaxMs": 60,
+      "warmInstP95MaxMs": 25,
+      "initialMemMaxBytes": 655360,
+      "peakMemMaxBytes": 3801088,
+      "churnGrowthMaxBytes": 0,
+      "heavyChurnGrowthMaxBytes": 0,
+      "kernelP50MaxMs": {
+        "weighted_ooda_bps": 0.2,
+        "downstream_stale_mask": 0.2,
+        "release_eligible": 0.2,
+        "select_compute_tier": 0.2,
+        "run_case_study_json": 120,
+        "verify_r2_adbw": 15,
+        "search_in_memory": 15
+      },
+      "kernelP95MaxMs": {
+        "weighted_ooda_bps": 5,
+        "downstream_stale_mask": 5,
+        "release_eligible": 5,
+        "select_compute_tier": 5,
+        "run_case_study_json": 500,
+        "verify_r2_adbw": 150,
+        "search_in_memory": 150
+      }
+    },
+    "comic-studio-ops": {
+      "rawMaxBytes": 272384,
+      "gzip9MaxBytes": 118784,
+      "brotli11MaxBytes": 98304,
+      "importsExact": 0,
+      "abiVersionExact": 3,
+      "coldCompileMaxMs": 50,
+      "warmInstP95MaxMs": 20,
+      "initialMemMaxBytes": 589824,
+      "peakMemMaxBytes": 1703936,
+      "churnGrowthMaxBytes": 0,
+      "kernelP50MaxMs": {
+        "six_gram_overlap": 1,
+        "reading_pacing_json": 0.1,
+        "wrap_bubble_json": 0.5,
+        "render_script_pdf": 10,
+        "synth_chime_wav": 2,
+        "validate_cbz_zip": 0.1,
+        "project_camera_rig": 0.2
+      },
+      "kernelP95MaxMs": {
+        "six_gram_overlap": 5,
+        "reading_pacing_json": 2,
+        "wrap_bubble_json": 5,
+        "render_script_pdf": 120,
+        "synth_chime_wav": 30,
+        "validate_cbz_zip": 2,
+        "project_camera_rig": 2
+      }
+    },
+    "comic-raster": {
+      "rawMaxBytes": 393216,
+      "gzip9MaxBytes": 163840,
+      "brotli11MaxBytes": 137216,
+      "importsExact": 0,
+      "abiVersionExact": 1,
+      "coldCompileMaxMs": 100,
+      "warmInstP95MaxMs": 25,
+      "initialMemMaxBytes": 1048576,
+      "peakMemMaxBytes": 5898240,
+      "churnGrowthMaxBytes": 0,
+      "heavyChurnGrowthMaxBytes": 0,
+      "kernelP50MaxMs": {
+        "raster_svg_to_png_64x64": 15,
+        "raster_svg_to_png_360x220": 150
+      },
+      "kernelP95MaxMs": {
+        "raster_svg_to_png_64x64": 500,
+        "raster_svg_to_png_360x220": 1000
+      }
+    },
+    "dllm-alien": {
+      "rawMaxBytes": 65536,
+      "gzip9MaxBytes": 30720,
+      "brotli11MaxBytes": 26624,
+      "importsExact": 0,
+      "abiVersionExact": 1,
+      "coldCompileMaxMs": 400,
+      "warmInstP95MaxMs": 150,
+      "initialMemMaxBytes": 8388608,
+      "peakMemMaxBytes": 8388608,
+      "churnGrowthMaxBytes": 0,
+      "heavyChurnGrowthMaxBytes": 0,
+      "kernelP95MaxMs": {
+        "verify_invariants": 1500,
+        "q8_q4_demo": 300,
+        "run_block_demo": 2500
+      }
+    },
+    "liteca-alien": {
+      "rawMaxBytes": 344064,
+      "gzip9MaxBytes": 141312,
+      "brotli11MaxBytes": 114688,
+      "importsExact": 0,
+      "abiVersionExact": 1,
+      "coldCompileMaxMs": 200,
+      "warmInstP95MaxMs": 150,
+      "initialMemMaxBytes": 8388608,
+      "peakMemMaxBytes": 13631488,
+      "churnGrowthMaxBytes": 0,
+      "heavyChurnGrowthMaxBytes": 0,
+      "kernelP50MaxMs": {
+        "q8_demo": 20,
+        "run_demo_128x128_4step": 60000,
+        "run_scene_192x192_6step": 60000
+      },
+      "kernelP95MaxMs": {
+        "q8_demo": 400,
+        "run_demo_128x128_4step": 60000,
+        "run_scene_192x192_6step": 60000
+      }
+    },
+    "alien-candle": {
+      "rawMaxBytes": 966656,
+      "gzip9MaxBytes": 360448,
+      "brotli11MaxBytes": 245760,
+      "importsExact": 0,
+      "abiVersionExact": 1,
+      "coldCompileMaxMs": 150,
+      "warmInstP95MaxMs": 80,
+      "initialMemMaxBytes": 11010048,
+      "peakMemMaxBytes": 62914560,
+      "churnGrowthMaxBytes": 0,
+      "heavyChurnGrowthMaxBytes": 0,
+      "kernelP50MaxMs": {
+        "load_gguf_mini": 25,
+        "model_info": 0.5,
+        "run_kernel_bench_k8": 4000,
+        "prefill_4tok": 100,
+        "decode_step_1tok": 25
+      },
+      "kernelP95MaxMs": {
+        "load_gguf_mini": 400,
+        "model_info": 5,
+        "run_kernel_bench_k8": 6000,
+        "prefill_4tok": 300,
+        "decode_step_1tok": 150
+      }
+    },
+    "alien-candle-fsm": {
+      "rawMaxBytes": 655360,
+      "gzip9MaxBytes": 245760,
+      "brotli11MaxBytes": 167936,
+      "importsExact": 0,
+      "abiVersionExact": 1,
+      "coldCompileMaxMs": 400,
+      "warmInstP95MaxMs": 200,
+      "initialMemMaxBytes": 11010048,
+      "peakMemMaxBytes": 50331648,
+      "churnGrowthMaxBytes": 0,
+      "coldBalloonMaxBytes": 37748736,
+      "kernelP95MaxMs": {
+        "compile_json_schema": 60,
+        "mask": 5,
+        "stats": 5
+      }
+    }
+  },
+  "cloudColdImports": {
+    "studio_store": { "coldImportMaxMs": 50, "heapUsedDeltaMaxBytes": 458752 },
+    "studio_mcp_server": { "coldImportMaxMs": 50, "heapUsedDeltaMaxBytes": 393216 },
+    "studio_multilevel_scorer": { "coldImportMaxMs": 50, "heapUsedDeltaMaxBytes": 327680 },
+    "studio_skills": { "coldImportMaxMs": 50, "heapUsedDeltaMaxBytes": 196608 },
+    "studio_stage3d": { "coldImportMaxMs": 50, "heapUsedDeltaMaxBytes": 262144 },
+    "studio_admin_config": { "coldImportMaxMs": 50, "heapUsedDeltaMaxBytes": 196608 },
+    "studio_i18n": { "coldImportMaxMs": 50, "heapUsedDeltaMaxBytes": 393216 }
+  },
+  "cloudHeapChurn": {
+    "heapDeltaMaxBytes": 524288
+  },
+  "mcp": {
+    "server/discover": { "p95MaxMs": 10, "maxWireBytes": 16384 },
+    "tools/list": { "p95MaxMs": 15, "maxWireBytes": 32768 },
+    "studio.episode.create": { "p95MaxMs": 25, "maxWireBytes": 32768 },
+    "studio.panel.upsert": { "p95MaxMs": 25, "maxWireBytes": 4096 },
+    "studio.qc.evaluate": { "p95MaxMs": 25, "maxWireBytes": 4096 },
+    "studio.episode.export:webtoon_html": { "p95MaxMs": 25, "maxWireBytes": 65536 },
+    "studio.episode.export:layered_svg_json": { "p95MaxMs": 25, "maxWireBytes": 98304 },
+    "comic.search": { "p95MaxMs": 10, "maxWireBytes": 4096 }
+  },
+  "webBoot": {
+    "site/index.html": {
+      "eagerDocRawMaxBytes": 445000,
+      "eagerDocGzip9MaxBytes": 123000,
+      "eagerDocBrotli11MaxBytes": 107000,
+      "eagerTotalRawMaxBytes": 655000,
+      "eagerTotalGzip9MaxBytes": 212000,
+      "eagerTotalBrotli11MaxBytes": 182000
+    },
+    "site/admin.html": {
+      "eagerDocRawMaxBytes": 312000,
+      "eagerDocGzip9MaxBytes": 82000,
+      "eagerDocBrotli11MaxBytes": 71000,
+      "eagerTotalRawMaxBytes": 312000,
+      "eagerTotalGzip9MaxBytes": 82000,
+      "eagerTotalBrotli11MaxBytes": 71000
+    },
+    "site/architecture.html": {
+      "eagerDocRawMaxBytes": 192000,
+      "eagerDocGzip9MaxBytes": 57000,
+      "eagerDocBrotli11MaxBytes": 49000,
+      "eagerTotalRawMaxBytes": 405000,
+      "eagerTotalGzip9MaxBytes": 145000,
+      "eagerTotalBrotli11MaxBytes": 124000
+    },
+    "site/mcp.html": {
+      "eagerDocRawMaxBytes": 116000,
+      "eagerDocGzip9MaxBytes": 36000,
+      "eagerDocBrotli11MaxBytes": 31000,
+      "eagerTotalRawMaxBytes": 116000,
+      "eagerTotalGzip9MaxBytes": 36000,
+      "eagerTotalBrotli11MaxBytes": 31000
+    }
+  }
+}

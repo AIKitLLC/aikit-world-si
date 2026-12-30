@@ -16,7 +16,7 @@ ALIEN_STDLIB ?= $(shell if [ -n "$(ALIEN)" ]; then \
   elif [ -d "$$HOME/.cache/alien-src/lib" ]; then echo "$$HOME/.cache/alien-src/lib"; \
   else echo ""; fi; fi)
 
-.PHONY: all check test-fast build-wasm check-arch check-contracts check-docs check-i18n check-models sync-site
+.PHONY: all check test-fast build-wasm check-arch check-contracts check-docs check-i18n check-models sync-site pit-scan test-pit bench-perf bench-comp
 
 all: check
 
@@ -45,7 +45,7 @@ build-wasm:
 test-fast: build-wasm
 	@if [ -n "$(ALIEN)" ] && [ -n "$(ALIEN_STDLIB)" ]; then \
 		mkdir -p "$(BUILD_DIR)"; \
-		for f in src/world/*.aln tests/world_test.aln wasm/world_wasm.aln; do \
+		for f in src/world/*.aln tests/world_test.aln wasm/world_wasm.aln wasm/ops/*.aln wasm/comic_studio_ops_wasm.aln tests/ops_leaf_test.aln tests/pit_world_extra_test.aln tests/pit_ops_extra_test.aln; do \
 			"$(ALIEN)" --fmt-check --file "$$f"; \
 		done; \
 		for f in src/world/*.aln; do \
@@ -89,10 +89,27 @@ check-docs: sync-site check-i18n
 	test -s site/llms.txt
 	test -s site/onboard.md
 	test -s site/aikit-world-si.wasm
+	test -s site/runtimes/studio-ops/comic-studio-ops.wasm
+	test -s site/benchmarks.html
+	test -s site/benchmarks.js
 	test -s site/.well-known/mcp/server-card.json
 	test -s docs/CHANGELOG.md
 	cmp -s contracts/openapi.yaml site/contracts/openapi.yaml
 	cmp -s architecture.spec.json site/contracts/architecture.spec.json
 	node --check site/app.js
 	node --check site/studio_client_lib.js
-	@echo "[DOCS] PASS | llms.txt, onboard.md, aikit-world-si.wasm, server-card.json, CHANGELOG.md, and site/contracts synced"
+	node --check site/benchmarks.js
+	@echo "[DOCS] PASS | llms.txt, onboard.md, aikit-world-si.wasm, comic-studio-ops.wasm, benchmarks.{html,js}, server-card.json, CHANGELOG.md, and site/contracts synced"
+
+pit-scan:
+	bash tools/run_alien_pit.sh ci-fast --kinds all
+
+test-pit:
+	bash tools/run_alien_pit.sh run src/world/governance_gates.aln --kinds fast --min-score 9000 --json build/pit_governance.json
+	bash tools/run_alien_pit.sh run wasm/ops/comic_zip_guard.aln --kinds fast --min-score 9000 --json build/pit_zip_guard.json
+
+bench-perf:
+	node tests/perf_vitals_bench.mjs --strict
+
+bench-comp:
+	node scripts/score_competitors_30axes.mjs --check-sync --parity-wasm site/runtimes/studio-ops/comic-studio-ops.wasm

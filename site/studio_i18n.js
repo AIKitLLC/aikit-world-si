@@ -116,6 +116,7 @@
     "Admin": "Quản trị",
     "Runtimes": "Bộ chạy AI",
     "Architecture": "Kiến trúc",
+    "Benchmarks (10x30)": "Đo chuẩn (10x30)",
     "Theme": "Giao diện",
     "Light / Dark": "Sáng / Tối",
     "Studio": "Studio",
@@ -862,6 +863,7 @@
   let currentLang = detectInitialLang();
   let applying = false;
   let observer = null;
+  let observerActive = false;
   let pendingTimer = null;
 
   function translateText(orig) {
@@ -1043,11 +1045,37 @@
     }
   }
 
+  function syncObserver() {
+    if (currentLang === "vi") {
+      if (!observer && document.body && typeof MutationObserver !== "undefined") {
+        observer = new MutationObserver(() => {
+          if (applying || currentLang !== "vi") return;
+          clearTimeout(pendingTimer);
+          pendingTimer = setTimeout(() => {
+            if (currentLang === "vi") apply(document.body);
+          }, 40);
+        });
+      }
+      if (observer && document.body && !observerActive) {
+        observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+        observerActive = true;
+      }
+    } else if (observer && observerActive) {
+      observer.disconnect();
+      observerActive = false;
+      if (pendingTimer) {
+        clearTimeout(pendingTimer);
+        pendingTimer = null;
+      }
+    }
+  }
+
   function setLang(lang) {
     const next = lang === "en" ? "en" : "vi";
     currentLang = next;
     try { localStorage.setItem(STORAGE_KEY, next); } catch { /* ignore */ }
     apply(document.body);
+    syncObserver();
     window.dispatchEvent(new CustomEvent("studio-lang-change", { detail: { lang: next } }));
   }
 
@@ -1061,16 +1089,13 @@
       btn._i18nBound = true;
       btn.addEventListener("click", toggleLang);
     }
-    apply(document.body);
-
-    if (!observer && document.body && typeof MutationObserver !== "undefined") {
-      observer = new MutationObserver(() => {
-        if (applying) return;
-        clearTimeout(pendingTimer);
-        pendingTimer = setTimeout(() => apply(document.body), 40);
-      });
-      observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    if (currentLang === "vi") {
+      apply(document.body);
+    } else {
+      document.documentElement.lang = "en";
+      updateToggleButton();
     }
+    syncObserver();
   }
 
   global.StudioI18n = {

@@ -6,9 +6,7 @@
  *   parameter-substituted prompts, compact JSON wire payloads, strict size/JSON/batch hardening.
  */
 
-import { getStudioEpisode, listStudioEpisodes } from "./studio_store.mjs";
 import { MCP_TOOLS } from "./studio_mcp_schemas.mjs";
-import { executeStudioTool } from "./studio_mcp_tools.mjs";
 import {
   DISCOVER_RECOMMENDED_SEQUENCE,
   DISCOVER_WORKFLOW_STEPS,
@@ -21,6 +19,78 @@ import {
 import { assertSafeId, MAX_JSON_BODY_BYTES, projectFields, redactSecrets, safeJsonParse } from "./studio_validators.mjs";
 
 export { MCP_PROMPTS, MCP_TOOLS };
+
+const lazyMod = (loader) => {
+  let pending = null;
+  return () => {
+    if (!pending) pending = loader().catch((err) => { pending = null; throw err; });
+    return pending;
+  };
+};
+const loadStudioStore = lazyMod(() => import("./studio_store.mjs"));
+const loadMcpTools = lazyMod(() => import("./studio_mcp_tools.mjs"));
+const TD_UTF8 = new TextDecoder("utf-8", { fatal: false });
+
+let _toolsListResultJson = null;
+let _promptsListResultJson = null;
+const _discoverResultJsonByVer = new Map();
+
+function getToolsListResultJson() {
+  if (_toolsListResultJson === null) {
+    _toolsListResultJson = JSON.stringify({
+      resultType: "complete",
+      cacheScope: "public",
+      ttlMs: 60000,
+      _meta: { serverInfo: MCP_SERVER_INFO },
+      tools: MCP_TOOLS
+    });
+  }
+  return _toolsListResultJson;
+}
+
+function getPromptsListResultJson() {
+  if (_promptsListResultJson === null) {
+    _promptsListResultJson = JSON.stringify({
+      resultType: "complete",
+      cacheScope: "public",
+      ttlMs: 60000,
+      prompts: MCP_PROMPTS
+    });
+  }
+  return _promptsListResultJson;
+}
+
+let _discoverToolsSummary = null;
+function getDiscoverResultJson(version) {
+  let cached = _discoverResultJsonByVer.get(version);
+  if (cached === undefined) {
+    if (!_discoverToolsSummary) {
+      _discoverToolsSummary = MCP_TOOLS.map((t) => ({
+        name: t.name, title: t.title, description: t.description, annotations: t.annotations
+      }));
+    }
+    cached = JSON.stringify({
+      resultType: "complete",
+      cacheScope: "public",
+      ttlMs: 60000,
+      protocolVersion: version,
+      instructions: MCP_SERVER_INSTRUCTIONS,
+      workflowSteps: DISCOVER_WORKFLOW_STEPS,
+      recommendedSequence: DISCOVER_RECOMMENDED_SEQUENCE,
+      _meta: { serverInfo: MCP_SERVER_INFO },
+      capabilities: {
+        tools: { listChanged: false },
+        resources: { listChanged: false, subscribe: false },
+        prompts: { listChanged: false }
+      },
+      tools: _discoverToolsSummary,
+      resources: MCP_STATIC_RESOURCES,
+      prompts: MCP_PROMPTS
+    });
+    _discoverResultJsonByVer.set(version, cached);
+  }
+  return cached;
+}
 
 export const SUPPORTED_MCP_VERSIONS = Object.freeze([
   "2026-07-28",
@@ -72,6 +142,7 @@ function negotiateVersion(request, body) {
 async function listDynamicResources(r2Bucket) {
   const dynamic = [];
   try {
+    const { listStudioEpisodes } = await loadStudioStore();
     const eps = await listStudioEpisodes(r2Bucket, { seedIfEmpty: true });
     for (const ep of eps) {
       dynamic.push({
@@ -131,28 +202,7 @@ async function handleSingleRpc(request, body, deps) {
   if (method === "server/discover") {
     return {
       version,
-      payload: {
-        jsonrpc: "2.0",
-        id,
-        result: {
-          resultType: "complete",
-          cacheScope: "public",
-          ttlMs: 60000,
-          protocolVersion: version,
-          instructions: MCP_SERVER_INSTRUCTIONS,
-          workflowSteps: DISCOVER_WORKFLOW_STEPS,
-          recommendedSequence: DISCOVER_RECOMMENDED_SEQUENCE,
-          _meta: { serverInfo: MCP_SERVER_INFO },
-          capabilities: {
-            tools: { listChanged: false },
-            resources: { listChanged: false, subscribe: false },
-            prompts: { listChanged: false }
-          },
-          tools: MCP_TOOLS.map((t) => ({ name: t.name, title: t.title, description: t.description, annotations: t.annotations })),
-          resources: MCP_STATIC_RESOURCES,
-          prompts: MCP_PROMPTS
-        }
-      }
+      rawJson: `{"jsonrpc":"2.0","id":${JSON.stringify(id)},"result":${getDiscoverResultJson(version)}}`
     };
   }
 
@@ -179,11 +229,7 @@ async function handleSingleRpc(request, body, deps) {
   if (method === "tools/list") {
     return {
       version,
-      payload: {
-        jsonrpc: "2.0",
-        id,
-        result: { resultType: "complete", cacheScope: "public", ttlMs: 60000, _meta: { serverInfo: MCP_SERVER_INFO }, tools: MCP_TOOLS }
-      }
+      rawJson: `{"jsonrpc":"2.0","id":${JSON.stringify(id)},"result":${getToolsListResultJson()}}`
     };
   }
 
@@ -193,6 +239,7 @@ async function handleSingleRpc(request, body, deps) {
     const compact = body?.params?.compact === true || body?.params?._meta?.compact === true;
     const rawFields = body?.params?.fields ?? body?.params?._meta?.fields;
     try {
+      const { executeStudioTool } = await loadMcpTools();
       const rawOut = await executeStudioTool(toolName, args, { ...deps, _sanitized: true });
       const redacted = redactSecrets(rawOut);
       const out = rawFields !== undefined ? projectFields(redacted, rawFields) : redacted;
@@ -255,6 +302,7 @@ async function handleSingleRpc(request, body, deps) {
       return { version, payload: { jsonrpc: "2.0", id, result: { contents: [guide] } } };
     }
     if (uri === "comic://projects") {
+      const { listStudioEpisodes } = await loadStudioStore();
       const eps = await listStudioEpisodes(deps.env.ALIENDB_R2);
       return {
         version,
@@ -269,6 +317,7 @@ async function handleSingleRpc(request, body, deps) {
       } catch (err) {
         return { version, payload: { jsonrpc: "2.0", id, error: { code: -32602, message: String(err?.message || err) } } };
       }
+      const { getStudioEpisode } = await loadStudioStore();
       const ep = await getStudioEpisode(deps.env.ALIENDB_R2, cleanId);
       if (!ep) {
         return { version, payload: { jsonrpc: "2.0", id, error: { code: -32002, message: `Resource not found: ${uri}` } } };
@@ -291,7 +340,7 @@ async function handleSingleRpc(request, body, deps) {
   if (method === "prompts/list") {
     return {
       version,
-      payload: { jsonrpc: "2.0", id, result: { resultType: "complete", cacheScope: "public", ttlMs: 60000, prompts: MCP_PROMPTS } }
+      rawJson: `{"jsonrpc":"2.0","id":${JSON.stringify(id)},"result":${getPromptsListResultJson()}}`
     };
   }
 
@@ -359,7 +408,7 @@ export async function handleMcpRequest(request, deps, { corsHeaders, traceId }) 
       const merged = new Uint8Array(total);
       let offset = 0;
       for (const part of chunks) { merged.set(part, offset); offset += part.byteLength; }
-      text = new TextDecoder("utf-8", { fatal: false }).decode(merged);
+      text = TD_UTF8.decode(merged);
     } else {
       text = await request.text();
     }
@@ -379,17 +428,21 @@ export async function handleMcpRequest(request, deps, { corsHeaders, traceId }) 
         { status: 400, headers: jsonRpcHeaders("2026-07-28", traceId, corsHeaders) }
       );
     }
-    const results = [];
+    const parts = [];
     let version = "2026-07-28";
     for (const item of rawBody) {
       const r = await handleSingleRpc(request, item, deps);
       version = r.version;
-      if (r.payload !== null) results.push(r.payload);
+      if (r.rawJson !== undefined) parts.push(r.rawJson);
+      else if (r.payload !== null) parts.push(JSON.stringify(r.payload));
     }
-    return new Response(JSON.stringify(results), { status: 200, headers: jsonRpcHeaders(version, traceId, corsHeaders) });
+    return new Response(`[${parts.join(",")}]`, { status: 200, headers: jsonRpcHeaders(version, traceId, corsHeaders) });
   }
 
   const single = await handleSingleRpc(request, rawBody, deps);
+  if (single.rawJson !== undefined) {
+    return new Response(single.rawJson, { status: 200, headers: jsonRpcHeaders(single.version, traceId, corsHeaders) });
+  }
   if (single.payload === null) {
     return new Response(null, { status: 202, headers: { "MCP-Protocol-Version": single.version, "x-trace-id": traceId, ...corsHeaders } });
   }

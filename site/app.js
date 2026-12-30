@@ -78,23 +78,85 @@
     showToast._t = setTimeout(() => el.classList.remove("show"), 3200);
   }
 
-  // ---- Pure-Alien WASM Loader (0-import ABI v3) ----
-  async function initWasm() {
-    try {
-      const res = await fetch("./aikit-world-si.wasm");
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const buf = await res.arrayBuffer();
-      const mod = await WebAssembly.compile(buf);
-      const inst = await WebAssembly.instantiate(mod, {});
-      const e = inst.exports;
-      if (typeof e.alien_lib_init === "function") e.alien_lib_init();
-      state.wasm = e;
-      state.wasmInfo = `ABI v${e.world_wasm_abi_version?.() ?? "?"} (0 imports)`;
-    } catch (err) {
-      state.wasm = null;
-      state.wasmInfo = `JS fallback (${err.message})`;
+  // ---- Shared cached same-origin lazy <script> loader (CSP 'self', zero eval/CDN) ----
+  const lazyScriptPromises = new Map();
+  function loadScriptOnce(src) {
+    const clean = String(src || "").trim();
+    if (!clean || clean.includes("..") || !/^\.\/[a-zA-Z0-9._/-]+\.js$/.test(clean)) {
+      return Promise.reject(new Error(`Disallowed lazy script path: ${clean}`));
+    }
+    if (lazyScriptPromises.has(clean)) return lazyScriptPromises.get(clean);
+    const p = new Promise((resolve, reject) => {
+      const existing = document.querySelector(`script[src="${clean}"]`);
+      if (existing && existing.dataset.loaded === "1") return resolve();
+      const s = existing || document.createElement("script");
+      if (existing) {
+        existing.addEventListener("load", () => { existing.dataset.loaded = "1"; resolve(); }, { once: true });
+        existing.addEventListener("error", () => { lazyScriptPromises.delete(clean); reject(new Error(`Failed to load ${clean}`)); }, { once: true });
+        return;
+      }
+      s.src = clean;
+      s.async = true;
+      s.onload = () => { s.dataset.loaded = "1"; resolve(); };
+      s.onerror = () => {
+        lazyScriptPromises.delete(clean);
+        s.remove();
+        reject(new Error(`Failed to load ${clean}`));
+      };
+      document.head.appendChild(s);
+    });
+    lazyScriptPromises.set(clean, p);
+    return p;
+  }
+
+  // ---- Pure-Alien WASM Loader (0-import ABI v3, deferred until idle or demand) ----
+  let wasmInitPromise = null;
+  function ensureWasm() {
+    if (state.wasm) return Promise.resolve(state.wasm);
+    if (wasmInitPromise) return wasmInitPromise;
+    wasmInitPromise = (async () => {
+      try {
+        const res = await fetch("./aikit-world-si.wasm");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const buf = await res.arrayBuffer();
+        const mod = await WebAssembly.compile(buf);
+        const inst = await WebAssembly.instantiate(mod, {});
+        const e = inst.exports;
+        if (typeof e.alien_lib_init === "function") e.alien_lib_init();
+        state.wasm = e;
+        state.wasmInfo = `ABI v${e.world_wasm_abi_version?.() ?? "?"} (0 imports)`;
+        if (state.view === "wizard" && state.activeStep === 7) renderWizard();
+      } catch (err) {
+        state.wasm = null;
+        state.wasmInfo = `JS fallback (${err.message})`;
+        wasmInitPromise = null;
+      }
+      return state.wasm;
+    })();
+    return wasmInitPromise;
+  }
+
+  function scheduleIdleWasm() {
+    if (scheduleIdleWasm._done || state.wasm || wasmInitPromise) return;
+    scheduleIdleWasm._done = true;
+    const kick = () => { void ensureWasm(); };
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(kick, { timeout: 2500 });
+    } else {
+      setTimeout(kick, 1200);
     }
   }
+
+  window.StudioLoader = Object.freeze({
+    loadScript: loadScriptOnce,
+    ensureStage3D: () => (window.StudioStage3D
+      ? Promise.resolve(window.StudioStage3D)
+      : loadScriptOnce("./studio_stage3d.js").then(() => window.StudioStage3D)),
+    ensureSkillsScorer: () => (window.StudioSkills && window.StudioRefinementLoop
+      ? Promise.resolve({ StudioSkills: window.StudioSkills, StudioRefinementLoop: window.StudioRefinementLoop })
+      : loadScriptOnce("./studio_skills_scorer.js").then(() => ({ StudioSkills: window.StudioSkills, StudioRefinementLoop: window.StudioRefinementLoop }))),
+    ensureWasm
+  });
 
   // ---- 3-Tier LWW Persistence (In-Memory + LocalStorage + Cloudflare R2) ----
   function loadLocalStorageTier() {
@@ -273,6 +335,7 @@
     });
     if (viewName === "library") renderLibrary();
     if (viewName === "wizard") {
+      void ensureWasm();
       if (!state.activeEpisodeId || !state.episodes.has(state.activeEpisodeId)) {
         state.activeEpisodeId = state.episodes.keys().next().value || null;
       }
@@ -1290,7 +1353,7 @@
     });
   }
 
-  function handleExport(ep, fmt, loc) {
+  async function handleExport(ep, fmt, loc) {
     const base = L.slugify(ep.episodeId);
     if (fmt === "cbz") {
       const xml = `<?xml version="1.0" encoding="utf-8"?><ComicInfo><Title>${esc(ep.title)}</Title><Series>${esc(ep.seriesTitle || ep.seriesSlug)}</Series><Summary>${esc(ep.arc?.logline || "")}</Summary><Genre>${esc(ep.genre)}</Genre><LanguageISO>${esc(loc.slice(0, 2))}</LanguageISO><PageCount>${ep.panels.length}</PageCount></ComicInfo>`;
@@ -1315,19 +1378,20 @@
     } else if (fmt === "json") {
       L.downloadBlob(`${base}.json`, new Blob([JSON.stringify(ep, null, 2)], { type: "application/json" }));
     } else if (fmt === "adbw") {
-      if (!state.wasm) return showToast("Alien WASM kernel unavailable.", true);
+      const wasm = state.wasm || (await ensureWasm());
+      if (!wasm) return showToast("Alien WASM kernel unavailable.", true);
       const cap = 65536;
-      const ptr = state.wasm.alien_wasm_alloc(cap) >>> 0;
+      const ptr = wasm.alien_wasm_alloc(cap) >>> 0;
       if (!ptr) return showToast("WASM allocation failed.", true);
       try {
-        state.wasm.world_wasm_run_case_study_json(ptr, cap);
-        const len = state.wasm.world_wasm_export_r2_object_bytes(3, ptr, cap);
+        wasm.world_wasm_run_case_study_json(ptr, cap);
+        const len = wasm.world_wasm_export_r2_object_bytes(3, ptr, cap);
         if (len <= 0) return showToast("Failed to export ADBW checkpoint bytes.", true);
-        const bytes = new Uint8Array(state.wasm.memory.buffer, ptr, len).slice();
+        const bytes = new Uint8Array(wasm.memory.buffer, ptr, len).slice();
         L.downloadBlob(`cyber-lotus-ep01-gen2.adbw`, new Blob([bytes], { type: "application/octet-stream" }));
         showToast(`Exported AlienDB ADBW v3 checkpoint (${len} B).`);
       } finally {
-        state.wasm.alien_wasm_free(ptr, cap);
+        wasm.alien_wasm_free(ptr, cap);
       }
     }
   }
@@ -1434,16 +1498,24 @@
   function closeModal(id) { $(id)?.classList.remove("open"); }
 
   function renderSyncModal() {
+    const paint = () => {
+      $("settings-sync-report").textContent = [
+        `WASM Kernel: ${state.wasmInfo}`,
+        `Tier 1 (In-Memory): ${state.episodes.size} episodes`,
+        `Tier 2 (LocalStorage): ${loadLocalStorageTier().length} episodes`,
+        `Tier 3 (Cloudflare R2): ${state.workerUrl || "(not configured)"}`,
+        `Last Sync: ${state.syncMeta.lastSyncAt || "—"}`,
+        state.syncMeta.lastError ? `Last Error: ${state.syncMeta.lastError}` : "Status: OK"
+      ].join("\n");
+    };
     $("settings-worker-url").value = state.workerUrl;
-    $("settings-sync-report").textContent = [
-      `WASM Kernel: ${state.wasmInfo}`,
-      `Tier 1 (In-Memory): ${state.episodes.size} episodes`,
-      `Tier 2 (LocalStorage): ${loadLocalStorageTier().length} episodes`,
-      `Tier 3 (Cloudflare R2): ${state.workerUrl || "(not configured)"}`,
-      `Last Sync: ${state.syncMeta.lastSyncAt || "—"}`,
-      state.syncMeta.lastError ? `Last Error: ${state.syncMeta.lastError}` : "Status: OK"
-    ].join("\n");
+    paint();
     openModal("modal-sync-settings");
+    if (!state.wasm) {
+      void ensureWasm().then(() => {
+        if ($("modal-sync-settings")?.classList.contains("open")) paint();
+      });
+    }
   }
 
   function wireEvents() {
@@ -1556,8 +1628,8 @@
       if (savedTheme === "light" || savedTheme === "dark") document.documentElement.dataset.theme = savedTheme;
     } catch { /* ignore */ }
     wireEvents();
-    await initWasm();
     await syncAllThreeTiers(true);
+    scheduleIdleWasm();
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);

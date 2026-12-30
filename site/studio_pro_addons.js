@@ -10,9 +10,26 @@
   const P = window.ProRenderer;
   const R = window.AlienRuntimes;
   const E = window.StudioExports;
-  const SK = window.StudioSkills;
-  const LOOP = window.StudioRefinementLoop;
   if (!L || !P || !R || !E) return;
+
+  function ensureSkillsLoaded() {
+    if (window.StudioSkills && window.StudioRefinementLoop) {
+      return Promise.resolve({ SK: window.StudioSkills, LOOP: window.StudioRefinementLoop });
+    }
+    if (window.StudioLoader?.ensureSkillsScorer) {
+      return window.StudioLoader.ensureSkillsScorer().then((mod) => ({
+        SK: mod?.StudioSkills || window.StudioSkills || null,
+        LOOP: mod?.StudioRefinementLoop || window.StudioRefinementLoop || null
+      }));
+    }
+    return Promise.resolve({ SK: null, LOOP: null });
+  }
+
+  function ensureStage3DLoaded() {
+    if (window.StudioStage3D) return Promise.resolve(window.StudioStage3D);
+    if (window.StudioLoader?.ensureStage3D) return window.StudioLoader.ensureStage3D();
+    return Promise.resolve(null);
+  }
 
   const esc = L.esc;
   const $ = (id) => document.getElementById(id);
@@ -235,6 +252,7 @@
       body.appendChild(box);
 
       $("pro-ai-bible")?.addEventListener("click", async () => {
+        await ensureSkillsLoaded();
         const sc = R.getStepConfig(1);
         const res = await R.generateText(
           sc.systemPrompt || "You are a comic IP bible architect. Reply concisely with JSON {setting, characters:[{name,role,primaryHex,secondaryHex,outfit,voiceAnchor,lore}]}.",
@@ -332,6 +350,7 @@
       </div>`;
       body.appendChild(box);
       $("pro-ai-arc")?.addEventListener("click", async () => {
+        await ensureSkillsLoaded();
         const sc = R.getStepConfig(2);
         const res = await R.generateText(
           sc.systemPrompt || "You are a comic story editor. Propose 3 crisp alternative story arc twists (Option A, B, C) with cliffhangers.",
@@ -427,6 +446,7 @@
           const out = await R.runDllmInfill(`Panel 1: ${p1}\nPanel 2: `, `\nPanel 3: ${p3}`, sc.infillMaxTokens);
           showAiModal("Step 3 — dllm-alien /v1/infill Result", out.source, out.text, applyInfill);
         } catch (err) {
+          await ensureSkillsLoaded();
           const fb = await R.generateText(
             sc.systemPrompt || "You are a comic script writer. Write the single missing dialogue line for Panel 2.",
             `Panel 1: ${p1}\nPanel 2: [INFILL]\nPanel 3: ${p3}`,
@@ -482,9 +502,20 @@
       </div>`;
       box.appendChild(bobCard);
       body.appendChild(box);
-      if (window.StudioStage3D?.mountStep4StageDirector) {
-        window.StudioStage3D.mountStep4StageDirector(s3dMount, ep, { saveActiveEp, getWorkerBase, notify, esc });
-      }
+      s3dMount.innerHTML = `<div class="card-subtle tiny mono" style="padding:0.75rem;margin-bottom:0.75rem;">Loading 3D Stage Director...</div>`;
+      void ensureStage3DLoaded().then((S3D) => {
+        if (!s3dMount.isConnected) return;
+        if (S3D?.mountStep4StageDirector) {
+          s3dMount.innerHTML = "";
+          S3D.mountStep4StageDirector(s3dMount, ep, { saveActiveEp, getWorkerBase, notify, esc });
+        } else {
+          s3dMount.innerHTML = "";
+        }
+      }).catch((err) => {
+        if (s3dMount.isConnected) {
+          s3dMount.innerHTML = `<div class="card-subtle tiny" style="color:var(--red);margin-bottom:0.75rem;">Stage 3D failed to load: ${esc(err.message)}</div>`;
+        }
+      });
       const drawCam3d = async () => {
         const yaw = Number($("cam-yaw")?.value || 25);
         const pit = Number($("cam-pit")?.value || -8);
@@ -620,9 +651,20 @@
         const preview = $("s5-preview");
         if (preview) preview.innerHTML = P.renderProPanelSvg(ep, panel, loc, { showSafeZones: ep.layout?.showSafeZones, showMask: true });
       };
-      if (window.StudioStage3D?.mountStep5Enhancer) {
-        window.StudioStage3D.mountStep5Enhancer(enhMount, ep, panel, { saveActiveEp, getWorkerBase, notify, liveRefresh, esc });
-      }
+      enhMount.innerHTML = `<div class="card-subtle tiny mono" style="padding:0.75rem;margin-bottom:0.75rem;">Loading 3D → Diffusion Enhancer...</div>`;
+      void ensureStage3DLoaded().then((S3D) => {
+        if (!enhMount.isConnected) return;
+        if (S3D?.mountStep5Enhancer) {
+          enhMount.innerHTML = "";
+          S3D.mountStep5Enhancer(enhMount, ep, panel, { saveActiveEp, getWorkerBase, notify, liveRefresh, esc });
+        } else {
+          enhMount.innerHTML = "";
+        }
+      }).catch((err) => {
+        if (enhMount.isConnected) {
+          enhMount.innerHTML = `<div class="card-subtle tiny" style="color:var(--red);margin-bottom:0.75rem;">Enhancer failed to load: ${esc(err.message)}</div>`;
+        }
+      });
       $("pro-bg-style")?.addEventListener("change", (e) => { panel.layers.background.backdropStyle = e.target.value; saveActiveEp(ep); liveRefresh(); });
       $("pro-lut")?.addEventListener("change", (e) => { panel.lut = e.target.value; saveActiveEp(ep); liveRefresh(); });
       $("pro-s5-expr")?.addEventListener("change", (e) => { panel.expression = e.target.value; saveActiveEp(ep); liveRefresh(); });
@@ -717,6 +759,7 @@
       </div>`;
       body.appendChild(box);
       $("pro-ai-trans")?.addEventListener("click", async () => {
+        await ensureSkillsLoaded();
         const curEp = getActiveEp() || ep;
         const curLoc = curEp.activeLocale || curEp.defaultLocale || loc;
         const sc = R.getStepConfig(6);
@@ -963,11 +1006,18 @@
         }
       });
 
-      // Multi-Level Scorecard (3 Levels × 16 Axes) + Compact Continuous Auto-Refinement Loop
-      if (SK) {
-        const scCard = document.createElement("div");
-        scCard.className = "card";
-        scCard.style.marginTop = "1rem";
+      // Multi-Level Scorecard (3 Levels × 16 Axes) + Compact Continuous Auto-Refinement Loop (lazy-loaded)
+      const scCard = document.createElement("div");
+      scCard.className = "card";
+      scCard.style.marginTop = "1rem";
+      scCard.innerHTML = `<div class="tiny mono">Loading Multi-Level Scorecard &amp; Continuous Loop...</div>`;
+      box.appendChild(scCard);
+      void ensureSkillsLoaded().then(({ SK, LOOP }) => {
+        if (!scCard.isConnected) return;
+        if (!SK) {
+          scCard.remove();
+          return;
+        }
         scCard.innerHTML = `<div class="row-between" style="margin-bottom:0.65rem;">
           <div>
             <h3 style="margin:0;">Multi-Level Scorecard (3 Levels &times; 16 Axes) &amp; Continuous Loop</h3>
@@ -987,7 +1037,6 @@
         </div>
         <div id="pro-sc-host" style="margin-bottom:0.75rem;"></div>
         <pre class="code-box" id="pro-lp-log" role="status" aria-live="polite" style="max-height:140px;overflow-y:auto;">Click Evaluate Scorecard, Step Once, or Start Loop to inspect live delta updates.</pre>`;
-        box.appendChild(scCard);
 
         const renderStep7Loop = (snap) => {
           const stEl = $("pro-lp-status");
@@ -1063,7 +1112,11 @@
           if (!LOOP) return;
           renderStep7Loop(LOOP.stop());
         });
-      }
+      }).catch((err) => {
+        if (scCard.isConnected) {
+          scCard.innerHTML = `<div class="tiny" style="color:var(--red);">Scorecard failed to load: ${esc(err.message)}</div>`;
+        }
+      });
     }
 
     // Prepend small assigned skills badge chip across Steps 1–7

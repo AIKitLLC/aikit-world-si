@@ -1,0 +1,256 @@
+;;; wasm/ops/comic_panel_qc.aln -- [LEAF] Pure-Alien (--caps none --strict-types) Comic Geometry QC.
+;;; Zero internal world.* or sibling imports.
+;;; Checks: panel bounds & bleed, safe-margin inset, aspect-ratio guard, pairwise overlap area,
+;;; reading-order monotonicity (0=LTR, 1=RTL manga, 2=WEBTOON vertical), and speech-bubble containment.
+;;; Binary packet layout (little-endian, 12 + 12*panel_count bytes, max 300 B):
+;;;   header[0..1]   = canvas_w       (u16le, 1..16384)
+;;;   header[2..3]   = canvas_h       (u16le, 1..16384)
+;;;   header[4]      = reading_mode   (u8, 0=LTR, 1=RTL, 2=WEBTOON_VERTICAL)
+;;;   header[5]      = panel_count    (u8, 1..24)
+;;;   header[6..7]   = safe_margin_px (u16le, 0..min(w,h)/2)
+;;;   header[8..9]   = bleed_px       (u16le, 0..1024)
+;;;   header[10..11] = row_tol_px     (u16le, 0..1024)
+;;;   panel i @ 12+12*i:
+;;;     +0..+1 x (i16le), +2..+3 y (i16le), +4..+5 w (i16le > 0), +6..+7 h (i16le > 0),
+;;;     +8..+9 reading_order (u16le), +10..+11 flags (u16le, bit0=allow_bleed)
+;;; QC flag bits: 1=bounds/bleed  2=overlap  4=aspect_ratio  8=reading_order  16=safe_margin
+
+(module ops.comic_panel_qc
+  (export rect-overlap-area
+          aspect-ratio-milli
+          aspect-ratio-ok?
+          bubble-containment-mask
+          panel-qc-flags
+          panel-qc-packet-json)
+
+  (def- dec-u16-le ((s str) (off i64)) -> i64
+    (fx+ (byte s off) (fxshl (byte s (fx+ off 1)) 8)))
+
+  (def- dec-i16-le ((s str) (off i64)) -> i64
+    (let ((u (dec-u16-le s off)))
+      (if (fx>= u 32768) (fx- u 65536) u)))
+
+  (def- i-abs ((v i64)) -> i64 (if (fx< v 0) (fx- 0 v) v))
+  (def- i-min ((a i64) (b i64)) -> i64 (if (fx<= a b) a b))
+  (def- i-max ((a i64) (b i64)) -> i64 (if (fx>= a b) a b))
+
+  ;; Returns intersection area (>= 0) of axis-aligned rects A and B; touching/disjoint/degenerate => 0.
+  (def rect-overlap-area ((ax i64) (ay i64) (aw i64) (ah i64)
+                          (bx i64) (by i64) (bw i64) (bh i64)) -> i64
+    (if (or (fx<= aw 0) (fx<= ah 0) (fx<= bw 0) (fx<= bh 0))
+      0
+      (let* ((x0 (i-max ax bx))
+             (y0 (i-max ay by))
+             (x1 (i-min (fx+ ax aw) (fx+ bx bw)))
+             (y1 (i-min (fx+ ay ah) (fx+ by bh))))
+        (if (and (fx> x1 x0) (fx> y1 y0))
+          (fx* (fx- x1 x0) (fx- y1 y0))
+          0))))
+
+  ;; Returns floor(w * 1000 / h), or -1 if w <= 0 or h <= 0.
+  (def aspect-ratio-milli ((w i64) (h i64)) -> i64
+    (if (or (fx<= w 0) (fx<= h 0))
+      -1
+      (fx/ (fx* w 1000) h)))
+
+  ;; Returns 1 if min_milli <= aspect_ratio_milli(w,h) <= max_milli, 0 if out of guard, -1 if invalid args.
+  (def aspect-ratio-ok? ((w i64) (h i64) (min-milli i64) (max-milli i64)) -> i64
+    (let ((ar (aspect-ratio-milli w h)))
+      (cond
+        ((or (fx< ar 0) (fx<= min-milli 0) (fx< max-milli min-milli)) -1)
+        ((and (fx>= ar min-milli) (fx<= ar max-milli)) 1)
+        (t 0))))
+
+  ;; Checks bubble B inside panel P inset by margin on all 4 sides.
+  ;; Returns bitmask (0=clean, 1=left, 2=top, 4=right, 8=bottom), or -1 on invalid rect/margin.
+  (def bubble-containment-mask ((bx i64) (by i64) (bw i64) (bh i64)
+                                (px i64) (py i64) (pw i64) (ph i64) (margin i64)) -> i64
+    (if (or (fx<= bw 0) (fx<= bh 0) (fx<= pw 0) (fx<= ph 0)
+            (fx< margin 0) (fx>= (fx* margin 2) pw) (fx>= (fx* margin 2) ph))
+      -1
+      (let ((sl (fx+ px margin))
+            (st (fx+ py margin))
+            (sr (fx- (fx+ px pw) margin))
+            (sb (fx- (fx+ py ph) margin)))
+        (fxor (fxor (if (fx< bx sl) 1 0) (if (fx< by st) 2 0))
+              (fxor (if (fx> (fx+ bx bw) sr) 4 0) (if (fx> (fx+ by bh) sb) 8 0))))))
+
+  (def- panel-off ((i i64)) -> i64 (fx+ 12 (fx* i 12)))
+
+  (def- validate-panel-pkt ((pkt str)) -> i64
+    (let ((plen (len pkt)))
+      (if (fx< plen 12)
+        -1
+        (let* ((cw (dec-u16-le pkt 0))
+               (ch (dec-u16-le pkt 2))
+               (mode (byte pkt 4))
+               (pc (byte pkt 5))
+               (m (dec-u16-le pkt 6))
+               (bl (dec-u16-le pkt 8))
+               (rt (dec-u16-le pkt 10))
+               (half-min (fx/ (i-min cw ch) 2)))
+          (cond
+            ((or (fx< cw 1) (fx> cw 16384) (fx< ch 1) (fx> ch 16384)) -1)
+            ((fx> mode 2) -2)
+            ((or (fx< pc 1) (fx> pc 24)) -3)
+            ((not (fx= plen (fx+ 12 (fx* pc 12)))) -1)
+            ((or (fx> m half-min) (fx> bl 1024) (fx> rt 1024)) -5)
+            (t (validate-dims-loop pkt 0 pc)))))))
+
+  (def- validate-dims-loop ((pkt str) (i i64) (pc i64)) -> i64
+    (if (fx>= i pc)
+      0
+      (let* ((o (panel-off i))
+             (w (dec-i16-le pkt (fx+ o 4)))
+             (h (dec-i16-le pkt (fx+ o 6))))
+        (if (or (fx<= w 0) (fx<= h 0)) -4 (validate-dims-loop pkt (fx+ i 1) pc)))))
+
+  ;; Counts bounds/bleed, safe-margin, and aspect-ratio violations across all panels.
+  (def- check-single-panels ((pkt str) (i i64) (pc i64) (cw i64) (ch i64)
+                             (margin i64) (bleed i64) (bv i64) (mv i64) (av i64)) -> (pvec i64)
+    (if (fx>= i pc)
+      (pvec-push (pvec-push (pvec-push (pvec-empty) bv) mv) av)
+      (let* ((o (panel-off i))
+             (x (dec-i16-le pkt o))
+             (y (dec-i16-le pkt (fx+ o 2)))
+             (w (dec-i16-le pkt (fx+ o 4)))
+             (h (dec-i16-le pkt (fx+ o 6)))
+             (fl (dec-u16-le pkt (fx+ o 10)))
+             (allow-b (fx= (fxand fl 1) 1))
+             (x-min (if allow-b (fx- 0 bleed) 0))
+             (y-min (if allow-b (fx- 0 bleed) 0))
+             (x-max (if allow-b (fx+ cw bleed) cw))
+             (y-max (if allow-b (fx+ ch bleed) ch))
+             (b-bad (or (fx< x x-min) (fx< y y-min) (fx> (fx+ x w) x-max) (fx> (fx+ y h) y-max)))
+             (m-bad (and (not allow-b)
+                         (or (fx< x margin) (fx< y margin)
+                             (fx> (fx+ x w) (fx- cw margin))
+                             (fx> (fx+ y h) (fx- ch margin)))))
+             (ar-bad (fx= (aspect-ratio-ok? w h 250 4000) 0)))
+        (check-single-panels pkt (fx+ i 1) pc cw ch margin bleed
+                             (fx+ bv (if b-bad 1 0))
+                             (fx+ mv (if m-bad 1 0))
+                             (fx+ av (if ar-bad 1 0))))))
+
+  (def- check-overlaps-inner ((pkt str) (i i64) (j i64) (pc i64) (cnt i64) (area-sum i64)) -> (pair i64 i64)
+    (if (fx>= j pc)
+      (cons cnt area-sum)
+      (let* ((oi (panel-off i))
+             (oj (panel-off j))
+             (a (rect-overlap-area (dec-i16-le pkt oi) (dec-i16-le pkt (fx+ oi 2))
+                                   (dec-i16-le pkt (fx+ oi 4)) (dec-i16-le pkt (fx+ oi 6))
+                                   (dec-i16-le pkt oj) (dec-i16-le pkt (fx+ oj 2))
+                                   (dec-i16-le pkt (fx+ oj 4)) (dec-i16-le pkt (fx+ oj 6)))))
+        (check-overlaps-inner pkt i (fx+ j 1) pc
+                              (fx+ cnt (if (fx> a 0) 1 0))
+                              (fx+ area-sum a)))))
+
+  (def- check-overlaps-outer ((pkt str) (i i64) (pc i64) (cnt i64) (area-sum i64)) -> (pair i64 i64)
+    (if (fx>= i pc)
+      (cons cnt area-sum)
+      (let ((r (check-overlaps-inner pkt i (fx+ i 1) pc cnt area-sum)))
+        (check-overlaps-outer pkt (fx+ i 1) pc (car r) (cdr r)))))
+
+  (def- used-idx-p ((xs (pvec i64)) (v i64) (i i64) (n i64)) -> bool
+    (cond
+      ((fx>= i n) nil)
+      ((fx= (pvec-ref xs i) v) t)
+      (t (used-idx-p xs v (fx+ i 1) n))))
+
+  ;; Picks unvisited panel index with lowest reading_order.
+  (def- pick-min-order-idx ((pkt str) (used (pvec i64)) (i i64) (pc i64)
+                            (best-i i64) (best-o i64)) -> i64
+    (if (fx>= i pc)
+      best-i
+      (let ((ord (dec-u16-le pkt (fx+ (panel-off i) 8))))
+        (if (and (not (used-idx-p used i 0 (pvec-len used)))
+                 (or (fx< best-i 0) (fx< ord best-o)))
+          (pick-min-order-idx pkt used (fx+ i 1) pc i ord)
+          (pick-min-order-idx pkt used (fx+ i 1) pc best-i best-o)))))
+
+  (def- sort-by-order ((pkt str) (pc i64) (used (pvec i64))) -> (pvec i64)
+    (if (fx>= (pvec-len used) pc)
+      used
+      (sort-by-order pkt pc (pvec-push used (pick-min-order-idx pkt used 0 pc -1 99999)))))
+
+  (def- order-pair-ok? ((pkt str) (ia i64) (ib i64) (mode i64) (row-tol i64)) -> bool
+    (let* ((oa (panel-off ia))
+           (ob (panel-off ib))
+           (ax (dec-i16-le pkt oa))
+           (ay (dec-i16-le pkt (fx+ oa 2)))
+           (ao (dec-u16-le pkt (fx+ oa 8)))
+           (bx (dec-i16-le pkt ob))
+           (by (dec-i16-le pkt (fx+ ob 2)))
+           (bo (dec-u16-le pkt (fx+ ob 8))))
+      (cond
+        ((fx>= ao bo) nil)
+        ((fx= mode 2) (fx>= by ay))
+        ((fx> (fx- by ay) row-tol) t)
+        ((fx> (i-abs (fx- by ay)) row-tol) nil)
+        ((fx= mode 0) (fx>= bx ax))
+        (t (fx<= bx ax)))))
+
+  (def- count-order-violations ((pkt str) (sorted (pvec i64)) (k i64) (n i64)
+                                (mode i64) (row-tol i64) (bad i64)) -> i64
+    (if (fx>= (fx+ k 1) n)
+      bad
+      (let ((ok (order-pair-ok? pkt (pvec-ref sorted k) (pvec-ref sorted (fx+ k 1)) mode row-tol)))
+        (count-order-violations pkt sorted (fx+ k 1) n mode row-tol (fx+ bad (if ok 0 1))))))
+
+  ;; Returns QC bitmask (0=clean, 1=bounds, 2=overlap, 4=aspect, 8=order, 16=margin), or negative error code.
+  (def panel-qc-flags ((pkt str)) -> i64
+    (let ((err (validate-panel-pkt pkt)))
+      (if (fx< err 0)
+        err
+        (let* ((cw (dec-u16-le pkt 0))
+               (ch (dec-u16-le pkt 2))
+               (mode (byte pkt 4))
+               (pc (byte pkt 5))
+               (margin (dec-u16-le pkt 6))
+               (bleed (dec-u16-le pkt 8))
+               (rtol (dec-u16-le pkt 10))
+               (sv (check-single-panels pkt 0 pc cw ch margin bleed 0 0 0))
+               (ov (check-overlaps-outer pkt 0 pc 0 0))
+               (ord-bad (count-order-violations pkt (sort-by-order pkt pc (pvec-empty)) 0 pc mode rtol 0)))
+          (fxor (fxor (if (fx> (pvec-ref sv 0) 0) 1 0)
+                      (if (fx> (car ov) 0) 2 0))
+                (fxor (if (fx> (pvec-ref sv 2) 0) 4 0)
+                      (fxor (if (fx> ord-bad 0) 8 0)
+                            (if (fx> (pvec-ref sv 1) 0) 16 0))))))))
+
+  ;; Public full geometry QC JSON report.
+  (def panel-qc-packet-json ((pkt str)) -> str
+    (let ((err (validate-panel-pkt pkt)))
+      (if (fx< err 0)
+        (cat "{\"valid\":false,\"error_code\":" (number-to-string err) "}")
+        (let* ((cw (dec-u16-le pkt 0))
+               (ch (dec-u16-le pkt 2))
+               (mode (byte pkt 4))
+               (pc (byte pkt 5))
+               (margin (dec-u16-le pkt 6))
+               (bleed (dec-u16-le pkt 8))
+               (rtol (dec-u16-le pkt 10))
+               (sv (check-single-panels pkt 0 pc cw ch margin bleed 0 0 0))
+               (bv (pvec-ref sv 0))
+               (mv (pvec-ref sv 1))
+               (av (pvec-ref sv 2))
+               (ov (check-overlaps-outer pkt 0 pc 0 0))
+               (oc (car ov))
+               (oa (cdr ov))
+               (ord-bad (count-order-violations pkt (sort-by-order pkt pc (pvec-empty)) 0 pc mode rtol 0))
+               (flags (fxor (fxor (if (fx> bv 0) 1 0) (if (fx> oc 0) 2 0))
+                            (fxor (if (fx> av 0) 4 0)
+                                  (fxor (if (fx> ord-bad 0) 8 0) (if (fx> mv 0) 16 0)))))
+               (pen (fx+ (fx* bv 2000) (fx+ (fx* oc 1500) (fx+ (fx* av 1000) (fx+ (fx* ord-bad 1500) (fx* mv 800))))))
+               (score (if (fx> pen 10000) 0 (fx- 10000 pen))))
+          (cat "{\"valid\":true,\"ok\":" (if (fx= flags 0) "true" "false")
+               ",\"flags\":" (number-to-string flags)
+               ",\"panel_count\":" (number-to-string pc)
+               ",\"bounds_violations\":" (number-to-string bv)
+               ",\"margin_violations\":" (number-to-string mv)
+               ",\"aspect_violations\":" (number-to-string av)
+               ",\"overlap_pairs\":" (number-to-string oc)
+               ",\"overlap_area_px\":" (number-to-string oa)
+               ",\"order_violations\":" (number-to-string ord-bad)
+               ",\"score_bps\":" (number-to-string score)
+               ",\"engine\":\"alien-comic-panel-qc\"}"))))))

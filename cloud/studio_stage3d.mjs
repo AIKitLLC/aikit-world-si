@@ -4,48 +4,36 @@
  * and ADX machine-readable discovery manifest for AIKit Comic Studio.
  */
 
-import { getAdminConfig } from "./studio_admin_config.mjs";
-import { getStudioEpisode, putStudioEpisodeLww } from "./studio_store.mjs";
+import {
+  BASE_RIG_LOCAL, clampNum, defaultCameraForLens, ENV_DEFAULTS, ENV_PRESETS, EXPRESSIONS,
+  LENS_FOV_DEG, LENS_MM_OPTIONS, parseLensMm, pipeIdent, pipePoseFor, POSES,
+  projectStageKeypoints2d, PROP_KINDS, r3, RIG_EDGES, SFX_SAFE, STAGE3D_SCHEMA, TRANSITION_STYLES
+} from "./studio_stage3d_math.mjs";
 import {
   assertSafeId, hasTraversalSequence, httpError, safeHex, sanitizeObject,
   stripBidiAndControls, SVG_VIEWBOX_H, SVG_VIEWBOX_W
 } from "./studio_validators.mjs";
 
-const STAGE3D_SCHEMA = "stage3d.scene.v1";
+export {
+  BASE_RIG_LOCAL, ENV_DEFAULTS, ENV_PRESETS, EXPRESSIONS, LENS_FOV_DEG, LENS_MM_OPTIONS,
+  POSES, projectStageKeypoints2d, PROP_KINDS, RIG_EDGES, SFX_SAFE, STAGE3D_SCHEMA, TRANSITION_STYLES
+};
+
+const lazyMod = (loader) => {
+  let pending = null;
+  return () => {
+    if (!pending) pending = loader().catch((err) => { pending = null; throw err; });
+    return pending;
+  };
+};
+const loadAdminConfig = lazyMod(() => import("./studio_admin_config.mjs"));
+const loadStudioStore = lazyMod(() => import("./studio_store.mjs"));
+
 const STAGE3D_PREFIX = "studio/stage3d/";
-const ENV_PRESETS = Object.freeze(["cyber-sector-9", "rooftop-rain", "corridor-noir", "orbital-bay"]);
-const LENS_MM_OPTIONS = Object.freeze([18, 24, 35, 50, 85]);
-const TRANSITION_STYLES = Object.freeze(["cut", "pan", "push-in", "whip"]);
-const POSES = Object.freeze(["standing", "action", "duo", "distant", "hands", "closeup-visor", "crouch", "point"]);
-const EXPRESSIONS = Object.freeze(["neutral", "determined", "alert", "calm", "shock", "smirk", "focused"]);
-const PROP_KINDS = Object.freeze(["console", "tower", "oscilloscope", "crate", "pillar", "beacon", "rail", "holo-desk"]);
 const SECRET_KEYS = new Set(["apikey", "api_key", "byokey", "byo_key", "secret", "token", "password", "authorization"]);
-const SFX_SAFE = Object.freeze({ x: 242, y: 184, w: 106, h: 24 });
 const MAX_DATA_URL_LEN = 512 * 1024;
 const stage3dKey = (epId) => `${STAGE3D_PREFIX}${assertSafeId(epId, "episodeId")}.json`;
 
-const ENV_DEFAULTS = Object.freeze({
-  "cyber-sector-9": { keyHex: "#38bdf8", rimHex: "#f59e0b", ambientHex: "#0e1c24", sunAzimuthDeg: 38, sunElevationDeg: 28, fogDensity: 0.025 },
-  "rooftop-rain": { keyHex: "#60a5fa", rimHex: "#14b8a6", ambientHex: "#0a1622", sunAzimuthDeg: 132, sunElevationDeg: 18, fogDensity: 0.04 },
-  "corridor-noir": { keyHex: "#f59e0b", rimHex: "#ef4444", ambientHex: "#111318", sunAzimuthDeg: -45, sunElevationDeg: 22, fogDensity: 0.03 },
-  "orbital-bay": { keyHex: "#e2e8f0", rimHex: "#0ea5e9", ambientHex: "#0b1220", sunAzimuthDeg: 75, sunElevationDeg: 42, fogDensity: 0.01 }
-});
-const LENS_FOV_DEG = Object.freeze({ 18: 72, 24: 58, 35: 44, 50: 32, 85: 20 });
-const RIG_EDGES = Object.freeze([
-  ["head", "neck"], ["neck", "chest"], ["chest", "hips"],
-  ["chest", "l_shoulder"], ["l_shoulder", "l_elbow"], ["l_elbow", "l_hand"],
-  ["chest", "r_shoulder"], ["r_shoulder", "r_elbow"], ["r_elbow", "r_hand"],
-  ["hips", "l_knee"], ["l_knee", "l_foot"], ["hips", "r_knee"], ["r_knee", "r_foot"]
-]);
-const BASE_RIG_LOCAL = Object.freeze({
-  hips: [0, 0, 0.92], chest: [0, 0, 1.30], neck: [0, 0, 1.46], head: [0, 0, 1.63],
-  l_shoulder: [0.20, 0, 1.38], l_elbow: [0.28, -0.05, 1.12], l_hand: [0.30, -0.14, 0.90],
-  r_shoulder: [-0.20, 0, 1.38], r_elbow: [-0.28, -0.05, 1.12], r_hand: [-0.30, -0.14, 0.90],
-  l_knee: [0.11, -0.02, 0.48], l_foot: [0.12, 0.0, 0.04], r_knee: [-0.11, -0.02, 0.48], r_foot: [-0.12, 0.0, 0.04]
-});
-
-const r3 = (n) => Math.round(n * 1000) / 1000;
-const clampNum = (raw, min, max, fb) => (Number.isFinite(Number(raw)) ? Math.max(min, Math.min(max, Number(raw))) : fb);
 const cleanStr = (raw, maxLen, fb = "") => (raw === undefined || raw === null ? fb : stripBidiAndControls(String(raw)).trim().slice(0, maxLen));
 const cleanVec3 = (raw, fb, min = -100, max = 100) =>
   Array.isArray(raw) && raw.length === 3
@@ -73,23 +61,6 @@ function safeStageAssetUrl(raw, allowSvgData = false) {
   return "";
 }
 
-function parseLensMm(raw, fb = 35) {
-  const num = typeof raw === "string" ? parseInt(raw.replace(/[^0-9]/g, ""), 10) : Math.round(Number(raw));
-  if (LENS_MM_OPTIONS.includes(num)) return num;
-  if (!Number.isFinite(num)) return fb;
-  return LENS_MM_OPTIONS.reduce((best, cur) => (Math.abs(cur - num) < Math.abs(best - num) ? cur : best), fb);
-}
-
-function pipeIdent(raw, fb) {
-  const s = String(raw || "").toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 28);
-  return !s || /^[0-9]/.test(s) ? fb : s;
-}
-
-const vSub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const vDot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const vCross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const vNorm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
-
 function defaultActorsForPanel(episode, panel, idx) {
   const chars = Array.isArray(episode?.characters) && episode.characters.length > 0
     ? episode.characters : [{ characterId: "char-lead", name: "Lead", primaryHex: "#0f766e", secondaryHex: "#ccfbf1" }];
@@ -104,15 +75,6 @@ function defaultActorsForPanel(episode, panel, idx) {
     pos: [r3(count === 1 ? (idx % 2 === 0 ? -0.15 : 0.15) : (i === 0 ? -0.85 : 0.85)), r3(count === 1 ? 0 : (i === 0 ? 0.1 : -0.15)), 0],
     yawDeg: count === 1 ? (idx % 2 === 0 ? 8 : -10) : (i === 0 ? 22 : -28), scale: 1
   }));
-}
-
-function defaultCameraForLens(lensMm, pose, idx) {
-  const fovDeg = LENS_FOV_DEG[lensMm] || 44;
-  if (pose === "closeup-visor" || lensMm === 85) return { pos: [0.15, -2.55, 1.56], target: [0.05, 0, 1.52], fovDeg, rollDeg: 0 };
-  if (lensMm === 18) return { pos: [-0.9, -5.8, 1.2], target: [0, 0.3, 1.15], fovDeg, rollDeg: idx % 2 ? 2 : -2 };
-  if (lensMm === 24) return { pos: [0.6, -5.0, 1.45], target: [0, 0.1, 1.15], fovDeg, rollDeg: 0 };
-  if (lensMm === 50) return { pos: [-0.35, -3.55, 1.48], target: [0, 0, 1.3], fovDeg, rollDeg: 0 };
-  return { pos: [0.25, -4.3, 1.42], target: [0, 0, 1.2], fovDeg, rollDeg: 0 };
 }
 
 export function createDefaultStage3d(episode) {
@@ -231,93 +193,6 @@ export async function putStage3d(r2Bucket, epId, body, episode) {
   return { source: r2Bucket ? "r2" : "memory", key: stage3dKey(safeId), stage3d };
 }
 
-function posedJointOffsets(pose) {
-  if (pose === "action") return { l_elbow: [0.34, -0.22, 1.24], l_hand: [0.46, -0.45, 1.38], r_elbow: [-0.30, 0.14, 1.18], r_hand: [-0.26, 0.25, 0.96], l_knee: [0.16, -0.18, 0.44], r_knee: [-0.14, 0.18, 0.46] };
-  if (pose === "point" || pose === "hands") return { r_elbow: [-0.22, -0.28, 1.32], r_hand: [-0.14, -0.56, 1.38] };
-  if (pose === "crouch") return { hips: [0, 0.08, 0.62], chest: [0, -0.12, 0.98], neck: [0, -0.18, 1.14], head: [0, -0.22, 1.30], l_shoulder: [0.20, -0.12, 1.06], r_shoulder: [-0.20, -0.12, 1.06] };
-  return {};
-}
-
-const overlapArea = (a, b) => {
-  const x0 = Math.max(a.x, b.x), y0 = Math.max(a.y, b.y);
-  const x1 = Math.min(a.x + a.w, b.x + b.w), y1 = Math.min(a.y + a.h, b.y + b.h);
-  return x1 > x0 && y1 > y0 ? (x1 - x0) * (y1 - y0) : 0;
-};
-
-export function projectStageKeypoints2d(stage3d, panelIndex = 1, width = SVG_VIEWBOX_W, height = SVG_VIEWBOX_H) {
-  const w = Math.max(64, Math.min(2048, Math.round(Number(width) || SVG_VIEWBOX_W)));
-  const h = Math.max(64, Math.min(2048, Math.round(Number(height) || SVG_VIEWBOX_H)));
-  const panels = Array.isArray(stage3d?.panels) ? stage3d.panels : [];
-  const p = panels.find((x) => Number(x.panelIndex) === Number(panelIndex)) || panels[0];
-  if (!p) return { width: w, height: h, actors: [], safeBubbleBands: [{ x: 10, y: 10, w: Math.round(w * 0.6), h: 48, score: 9600 }] };
-
-  const camPos = p.camera?.pos || [0, -4.3, 1.42];
-  const target = p.camera?.target || [0, 0, 1.2];
-  const fovRad = (clampNum(p.camera?.fovDeg, 12, 110, 44) * Math.PI) / 180;
-  const rollRad = (clampNum(p.camera?.rollDeg, -45, 45, 0) * Math.PI) / 180;
-  const fwd = vNorm(vSub(target, camPos));
-  const bRight = vNorm(vCross(fwd, Math.abs(fwd[2]) > 0.98 ? [0, 1, 0] : [0, 0, 1]));
-  const bUp = vCross(bRight, fwd);
-  const cr = Math.cos(rollRad), sr = Math.sin(rollRad);
-  const right = [bRight[0] * cr + bUp[0] * sr, bRight[1] * cr + bUp[1] * sr, bRight[2] * cr + bUp[2] * sr];
-  const up = [bUp[0] * cr - bRight[0] * sr, bUp[1] * cr - bRight[1] * sr, bUp[2] * cr - bRight[2] * sr];
-  const fy = (h / 2) / Math.tan(fovRad / 2);
-
-  const projPt = (pt) => {
-    const d = vSub(pt, camPos);
-    const zCam = Math.max(0.1, vDot(d, fwd));
-    return [Math.round(w / 2 + (vDot(d, right) / zCam) * fy), Math.round(h / 2 - (vDot(d, up) / zCam) * fy), r3(zCam)];
-  };
-
-  const actors = (p.actors || []).map((a) => {
-    const yaw = (Number(a.yawDeg || 0) * Math.PI) / 180, cy = Math.cos(yaw), sy = Math.sin(yaw);
-    const sc = clampNum(a.scale, 0.4, 2.5, 1), ap = a.pos || [0, 0, 0], over = posedJointOffsets(a.pose);
-    const bones = {};
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-    for (const [bName, basePt] of Object.entries(BASE_RIG_LOCAL)) {
-      const lp = over[bName] || basePt;
-      const pt = projPt([(lp[0] * cy - lp[1] * sy) * sc + ap[0], (lp[0] * sy + lp[1] * cy) * sc + ap[1], lp[2] * sc + ap[2]]);
-      bones[bName] = pt;
-      minX = Math.min(minX, pt[0]); maxX = Math.max(maxX, pt[0]); minY = Math.min(minY, pt[1]); maxY = Math.max(maxY, pt[1]);
-    }
-    const hh = Math.max(12, Math.round((0.17 * sc / bones.head[2]) * fy));
-    const hx = Math.max(0, Math.min(w - hh * 2, bones.head[0] - hh));
-    const hy = Math.max(0, Math.min(h - hh * 2, bones.head[1] - hh));
-    const bx = Math.max(0, minX - 10), by = Math.max(0, Math.min(minY, hy));
-    return {
-      characterId: a.characterId, name: a.name, primaryHex: safeHex(a.primaryHex, "#0f766e"),
-      headBbox: { x: Math.round(hx), y: Math.round(hy), w: Math.round(hh * 2), h: Math.round(hh * 2) },
-      bodyBbox: { x: Math.round(bx), y: Math.round(by), w: Math.round(Math.max(12, Math.min(w - bx, maxX - minX + 20))), h: Math.round(Math.max(16, Math.min(h - by, maxY - by + 10))) },
-      bones, edges: RIG_EDGES.map(([u, v]) => [u, v])
-    };
-  });
-
-  const sfxScaled = { x: Math.round((SFX_SAFE.x / SVG_VIEWBOX_W) * w), y: Math.round((SFX_SAFE.y / SVG_VIEWBOX_H) * h), w: Math.round((SFX_SAFE.w / SVG_VIEWBOX_W) * w), h: Math.round((SFX_SAFE.h / SVG_VIEWBOX_H) * h) };
-  const slots = [
-    { x: 10, y: 8, w: Math.round(w * 0.46), h: Math.round(h * 0.22), bias: 9600 },
-    { x: Math.round(w * 0.52), y: 8, w: Math.round(w * 0.45), h: Math.round(h * 0.22), bias: 9400 },
-    { x: 10, y: 8, w: Math.round(w * 0.68), h: Math.round(h * 0.20), bias: 9100 },
-    { x: 10, y: Math.round(h * 0.34), w: Math.round(w * 0.36), h: Math.round(h * 0.22), bias: 8500 },
-    { x: Math.round(w * 0.61), y: Math.round(h * 0.34), w: Math.round(w * 0.36), h: Math.round(h * 0.22), bias: 8400 },
-    { x: 10, y: Math.round(h * 0.72), w: Math.round(w * 0.54), h: Math.round(h * 0.22), bias: 8200 }
-  ];
-  const safeBubbleBands = slots.map((s) => {
-    const area = Math.max(1, s.w * s.h);
-    let headP = 0, bodyP = 0;
-    for (const act of actors) { headP += overlapArea(s, act.headBbox) / area; bodyP += overlapArea(s, act.bodyBbox) / area; }
-    const sfxP = overlapArea(s, sfxScaled) / area;
-    return { x: s.x, y: s.y, w: s.w, h: s.h, score: Math.max(0, Math.min(10000, Math.round(s.bias - headP * 9000 - bodyP * 2200 - sfxP * 5000))) };
-  }).sort((a, b) => b.score - a.score);
-  return { width: w, height: h, actors, safeBubbleBands };
-}
-
-function pipePoseFor(pose) {
-  if (pose === "action") return `hips=(0, 0, 22), spine=(10, 0, 0), arm_l=(0, -40, 0), forearm_l=(20, -48, 0), arm_r=(0, 28, 0), forearm_r=(18, 22, 0)`;
-  if (pose === "point" || pose === "hands") return `hips=(0, 0, 10), spine=(4, 0, 0), arm_r=(65, 0, 0), forearm_r=(20, 0, 0), arm_l=(0, -18, 0)`;
-  if (pose === "crouch") return `hips=(14, 0, 12), spine=(16, 0, 0), arm_l=(0, -28, 0), arm_r=(0, 28, 0), thigh_l=(-38, 0, 0), thigh_r=(-38, 0, 0), shin_l=(46, 0, 0), shin_r=(46, 0, 0)`;
-  return `hips=(0, 0, 14), spine=(4, 0, 0), arm_l=(0, -22, 0), forearm_l=(20, -30, 0), arm_r=(0, 18, 0), forearm_r=(10, 12, 0)`;
-}
-
 export function compileBobPipeScript(episode, stage3d, panelIndex = 1) {
   const panels = Array.isArray(stage3d?.panels) ? stage3d.panels : [];
   const p = panels.find((x) => Number(x.panelIndex) === Number(panelIndex)) || panels[0];
@@ -406,6 +281,7 @@ export function buildEnhancePlan(episode, stage3d, panelIndex = 1, adminConfig =
 }
 
 export async function captureKeyframeToPanel(r2Bucket, epId, body, _wasmExports) {
+  const { getStudioEpisode, putStudioEpisodeLww } = await loadStudioStore();
   const safeId = assertSafeId(epId, "episodeId");
   const episode = await getStudioEpisode(r2Bucket, safeId);
   if (!episode) return null;
@@ -468,6 +344,7 @@ export async function handleStage3dRoute(request, url, env, helpers) {
   }
   const s3dMatch = url.pathname.match(/^\/v1\/studio\/episodes\/([^/]+)\/stage3d$/);
   if (s3dMatch) {
+    const { getStudioEpisode } = await loadStudioStore();
     const epId = assertSafeId(s3dMatch[1], "episodeId"), ep = await getStudioEpisode(env.ALIENDB_R2, epId);
     if (!ep) return jsonResponse({ traceId, error: "NotFound" }, 404, h, isHead);
     if (isGet) return jsonResponse({ traceId, ...(await getStage3d(env.ALIENDB_R2, epId, ep)) }, 200, h, isHead);
@@ -477,11 +354,13 @@ export async function handleStage3dRoute(request, url, env, helpers) {
   const compileMatch = url.pathname.match(/^\/v1\/studio\/episodes\/([^/]+)\/stage3d\/compile$/);
   if (compileMatch) {
     if (method !== "POST") return methodNotAllowed("POST, OPTIONS", traceId);
+    const { getStudioEpisode } = await loadStudioStore();
     const epId = assertSafeId(compileMatch[1], "episodeId"), ep = await getStudioEpisode(env.ALIENDB_R2, epId);
     if (!ep) return jsonResponse({ traceId, error: "NotFound" }, 404, h);
     const body = await readJsonBounded(request);
     const stage3d = body?.stage3d ? normalizeStage3d({ ...body.stage3d, episodeId: epId }, ep) : (await getStage3d(env.ALIENDB_R2, epId, ep)).stage3d;
     const panelIndex = Math.max(1, Math.min(24, Math.trunc(Number(body?.panelIndex) || 1)));
+    const { getAdminConfig } = await loadAdminConfig();
     const { config: adminConfig } = await getAdminConfig(env.ALIENDB_R2);
     const bobPipeScript = compileBobPipeScript(ep, stage3d, panelIndex);
     const keypoints2d = projectStageKeypoints2d(stage3d, panelIndex, body?.width || SVG_VIEWBOX_W, body?.height || SVG_VIEWBOX_H);

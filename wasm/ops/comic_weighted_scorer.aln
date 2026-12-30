@@ -1,0 +1,304 @@
+;;; wasm/ops/comic_weighted_scorer.aln -- [LEAF] Pure-Alien (--caps none --strict-types) Multi-Level Weighted Scorer.
+;;; Zero internal world.* or sibling imports.
+;;; Supports up to 30 axes (0..100 integer pts each) across up to 6 levels, weights in integer bps summing to 10000.
+;;; Exact integer rollup:
+;;;   weighted_sum     = sum(score_i * weight_bps_i)                (0..1000000)
+;;;   total_x100       = floor(weighted_sum / 100)                  (0..10000, e.g. 8425 = 84.25/100)
+;;;   level_score_x100 = floor(level_weighted_sum * 100 / level_w)  (0..10000)
+;;; Binary packet layout (little-endian, 4 + 4*axis_count bytes, max 124 B):
+;;;   header[0]    = axis_count  (u8, 1..30)
+;;;   header[1]    = level_count (u8, 1..6)
+;;;   header[2..3] = reserved    (u16le, must be 0)
+;;;   entry i @ 4+4*i:
+;;;     +0         = score       (u8, 0..100)
+;;;     +1         = level_idx   (u8, 0..level_count-1)
+;;;     +2..+3     = weight_bps  (u16le, 0..10000; sum across all axes == 10000)
+;;; Error codes:
+;;;   -1 bad length/reserved   -2 bad axis_count/level_count
+;;;   -3 score out of 0..100   -4 level_idx out of range
+;;;   -5 weight out of range or sum != 10000   -7 empty level (0 weight)
+
+(module ops.comic_weighted_scorer
+  (export validate-weights-bps
+          score-weighted-vectors-x100
+          score-level-vectors-x100
+          score-packet-validate
+          score-packet-total-x100
+          score-packet-level-x100
+          score-packet-json
+          score-packet-compare-json)
+
+  ;; Decodes unsigned 16-bit little-endian integer at byte offset off.
+  (def- dec-u16-le ((s str) (off i64)) -> i64
+    (fx+ (byte s off) (fxshl (byte s (fx+ off 1)) 8)))
+
+  ;; Validates weight vector entries in [0..10000] summing strictly to 10000 bps.
+  (def- check-weights-loop ((weights (pvec i64)) (i i64) (n i64) (acc i64)) -> bool
+    (if (fx>= i n)
+      (fx= acc 10000)
+      (let ((w (pvec-ref weights i)))
+        (if (or (fx< w 0) (fx> w 10000))
+          nil
+          (check-weights-loop weights (fx+ i 1) n (fx+ acc w))))))
+
+  ;; Public validator for weight bps vector (1..30 axes, each 0..10000, sum == 10000).
+  (def validate-weights-bps ((weights (pvec i64))) -> bool
+    (let ((n (pvec-len weights)))
+      (and (fx>= n 1) (fx<= n 30) (check-weights-loop weights 0 n 0))))
+
+  ;; Sums score_i * weight_bps_i while validating every axis score in [0..100].
+  (def- sum-weighted-vec ((scores (pvec i64)) (weights (pvec i64)) (i i64) (n i64) (acc i64)) -> i64
+    (if (fx>= i n)
+      acc
+      (let ((sc (pvec-ref scores i))
+            (w (pvec-ref weights i)))
+        (cond
+          ((or (fx< sc 0) (fx> sc 100)) -3)
+          ((or (fx< w 0) (fx> w 10000)) -5)
+          (t (sum-weighted-vec scores weights (fx+ i 1) n (fx+ acc (fx* sc w))))))))
+
+  ;; Public pure vector scorer returning total_x100 (0..10000) or negative error code.
+  (def score-weighted-vectors-x100 ((scores (pvec i64)) (weights (pvec i64))) -> i64
+    (let ((n (pvec-len scores)))
+      (cond
+        ((or (fx< n 1) (fx> n 30) (not (fx= n (pvec-len weights)))) -2)
+        ((not (validate-weights-bps weights)) -5)
+        (t
+         (let ((ws (sum-weighted-vec scores weights 0 n 0)))
+           (if (fx< ws 0) ws (fx/ ws 100)))))))
+
+  (def- level-sums-vec ((scores (pvec i64)) (weights (pvec i64)) (levels (pvec i64))
+                        (target i64) (i i64) (n i64) (w-acc i64) (sw-acc i64)) -> i64
+    (if (fx>= i n)
+      (if (fx<= w-acc 0) -7 (fx/ (fx* sw-acc 100) w-acc))
+      (let ((sc (pvec-ref scores i))
+            (w (pvec-ref weights i))
+            (lv (pvec-ref levels i)))
+        (cond
+          ((or (fx< sc 0) (fx> sc 100)) -3)
+          ((or (fx< lv 0) (fx> lv 5)) -4)
+          ((or (fx< w 0) (fx> w 10000)) -5)
+          ((fx= lv target)
+           (level-sums-vec scores weights levels target (fx+ i 1) n
+                           (fx+ w-acc w) (fx+ sw-acc (fx* sc w))))
+          (t (level-sums-vec scores weights levels target (fx+ i 1) n w-acc sw-acc))))))
+
+  ;; Public pure vector level scorer returning level_score_x100 (0..10000) or negative error code.
+  (def score-level-vectors-x100 ((scores (pvec i64)) (weights (pvec i64)) (levels (pvec i64))
+                                 (target-level i64)) -> i64
+    (let ((n (pvec-len scores)))
+      (cond
+        ((or (fx< n 1) (fx> n 30)
+             (not (fx= n (pvec-len weights)))
+             (not (fx= n (pvec-len levels)))) -2)
+        ((or (fx< target-level 0) (fx> target-level 5)) -4)
+        ((not (validate-weights-bps weights)) -5)
+        (t (level-sums-vec scores weights levels target-level 0 n 0 0)))))
+
+  ;; Validates packet header and every axis entry; returns 0 when valid or negative error code.
+  (def- validate-pkt-entries ((pkt str) (i i64) (n i64) (level-count i64) (w-sum i64)) -> i64
+    (if (fx>= i n)
+      (if (fx= w-sum 10000) 0 -5)
+      (let* ((off (fx+ 4 (fx* i 4)))
+             (sc (byte pkt off))
+             (lv (byte pkt (fx+ off 1)))
+             (w (dec-u16-le pkt (fx+ off 2))))
+        (cond
+          ((fx> sc 100) -3)
+          ((fx>= lv level-count) -4)
+          ((fx> w 10000) -5)
+          (t (validate-pkt-entries pkt (fx+ i 1) n level-count (fx+ w-sum w)))))))
+
+  ;; Public packet validator returning 0 if valid or negative error code (-1..-5).
+  (def score-packet-validate ((pkt str)) -> i64
+    (let ((plen (len pkt)))
+      (if (fx< plen 4)
+        -1
+        (let ((ac (byte pkt 0))
+              (lc (byte pkt 1))
+              (rsv (dec-u16-le pkt 2)))
+          (cond
+            ((not (fx= rsv 0)) -1)
+            ((or (fx< ac 1) (fx> ac 30) (fx< lc 1) (fx> lc 6)) -2)
+            ((not (fx= plen (fx+ 4 (fx* ac 4)))) -1)
+            (t (validate-pkt-entries pkt 0 ac lc 0)))))))
+
+  (def- sum-pkt-weighted ((pkt str) (i i64) (n i64) (acc i64)) -> i64
+    (if (fx>= i n)
+      acc
+      (let* ((off (fx+ 4 (fx* i 4)))
+             (sc (byte pkt off))
+             (w (dec-u16-le pkt (fx+ off 2))))
+        (sum-pkt-weighted pkt (fx+ i 1) n (fx+ acc (fx* sc w))))))
+
+  ;; Computes exact integer total_x100 = floor(sum(score_i * weight_bps_i) / 100) or negative error code.
+  (def score-packet-total-x100 ((pkt str)) -> i64
+    (let ((err (score-packet-validate pkt)))
+      (if (fx< err 0)
+        err
+        (fx/ (sum-pkt-weighted pkt 0 (byte pkt 0) 0) 100))))
+
+  (def- sum-pkt-level ((pkt str) (target i64) (i i64) (n i64) (w-acc i64) (sw-acc i64)) -> (pair i64 i64)
+    (if (fx>= i n)
+      (cons w-acc sw-acc)
+      (let* ((off (fx+ 4 (fx* i 4)))
+             (sc (byte pkt off))
+             (lv (byte pkt (fx+ off 1)))
+             (w (dec-u16-le pkt (fx+ off 2))))
+        (if (fx= lv target)
+          (sum-pkt-level pkt target (fx+ i 1) n (fx+ w-acc w) (fx+ sw-acc (fx* sc w)))
+          (sum-pkt-level pkt target (fx+ i 1) n w-acc sw-acc)))))
+
+  ;; Computes exact integer level_score_x100 = floor(level_sum * 100 / level_weight_bps) or negative error code.
+  (def score-packet-level-x100 ((pkt str) (level-idx i64)) -> i64
+    (let ((err (score-packet-validate pkt)))
+      (cond
+        ((fx< err 0) err)
+        ((or (fx< level-idx 0) (fx>= level-idx (byte pkt 1))) -4)
+        (t
+         (let* ((ws (sum-pkt-level pkt level-idx 0 (byte pkt 0) 0 0))
+                (lw (car ws))
+                (lsw (cdr ws)))
+           (if (fx<= lw 0) -7 (fx/ (fx* lsw 100) lw)))))))
+
+  (def- levels-json-loop ((pkt str) (lv i64) (lc i64) (ac i64) (acc str)) -> str
+    (if (fx>= lv lc)
+      (cat acc "]")
+      (let* ((ws (sum-pkt-level pkt lv 0 ac 0 0))
+             (lw (car ws))
+             (lsw (cdr ws))
+             (s100 (if (fx<= lw 0) 0 (fx/ (fx* lsw 100) lw)))
+             (sep (if (fx= lv 0) "" ","))
+             (item (cat sep "{\"level\":" (number-to-string lv)
+                        ",\"weight_bps\":" (number-to-string lw)
+                        ",\"weighted_sum\":" (number-to-string lsw)
+                        ",\"score_x100\":" (number-to-string s100) "}")))
+        (levels-json-loop pkt (fx+ lv 1) lc ac (cat acc item)))))
+
+  (def- used-p ((xs (pvec i64)) (target i64) (i i64) (n i64)) -> bool
+    (cond
+      ((fx>= i n) nil)
+      ((fx= (pvec-ref xs i) target) t)
+      (t (used-p xs target (fx+ i 1) n))))
+
+  ;; Picks the unvisited axis index with highest weighted gap ((100 - score) * weight_bps).
+  (def- pick-max-gap-idx ((pkt str) (used (pvec i64)) (i i64) (ac i64)
+                          (best-i i64) (best-g i64)) -> i64
+    (if (fx>= i ac)
+      best-i
+      (let* ((off (fx+ 4 (fx* i 4)))
+             (sc (byte pkt off))
+             (w (dec-u16-le pkt (fx+ off 2)))
+             (g (fx* (fx- 100 sc) w)))
+        (if (and (not (used-p used i 0 (pvec-len used)))
+                 (or (fx< best-i 0) (fx> g best-g)))
+          (pick-max-gap-idx pkt used (fx+ i 1) ac i g)
+          (pick-max-gap-idx pkt used (fx+ i 1) ac best-i best-g)))))
+
+  (def- top-gaps-json-loop ((pkt str) (ac i64) (k i64) (limit i64)
+                            (used (pvec i64)) (acc str)) -> str
+    (if (fx>= k limit)
+      (cat acc "]")
+      (let ((idx (pick-max-gap-idx pkt used 0 ac -1 -1)))
+        (if (fx< idx 0)
+          (cat acc "]")
+          (let* ((off (fx+ 4 (fx* idx 4)))
+                 (sc (byte pkt off))
+                 (lv (byte pkt (fx+ off 1)))
+                 (w (dec-u16-le pkt (fx+ off 2)))
+                 (gap (fx* (fx- 100 sc) w))
+                 (sep (if (fx= k 0) "" ","))
+                 (item (cat sep "{\"axis\":" (number-to-string idx)
+                            ",\"level\":" (number-to-string lv)
+                            ",\"score\":" (number-to-string sc)
+                            ",\"weight_bps\":" (number-to-string w)
+                            ",\"gap_bps_x100\":" (number-to-string gap) "}")))
+            (top-gaps-json-loop pkt ac (fx+ k 1) limit (pvec-push used idx) (cat acc item)))))))
+
+  ;; Public full scorecard JSON emitter with per-level totals and top-5 weighted gaps.
+  (def score-packet-json ((pkt str)) -> str
+    (let ((err (score-packet-validate pkt)))
+      (if (fx< err 0)
+        (cat "{\"valid\":false,\"error_code\":" (number-to-string err) "}")
+        (let* ((ac (byte pkt 0))
+               (lc (byte pkt 1))
+               (ws (sum-pkt-weighted pkt 0 ac 0))
+               (t100 (fx/ ws 100))
+               (lim (if (fx< ac 5) ac 5)))
+          (cat "{\"valid\":true,\"axis_count\":" (number-to-string ac)
+               ",\"level_count\":" (number-to-string lc)
+               ",\"weighted_sum\":" (number-to-string ws)
+               ",\"total_x100\":" (number-to-string t100)
+               ",\"levels\":" (levels-json-loop pkt 0 lc ac "[")
+               ",\"top_gaps\":" (top-gaps-json-loop pkt ac 0 lim (pvec-empty) "[")
+               ",\"engine\":\"alien-comic-weighted-scorer\"}")))))
+
+  ;; Verifies both packets share matching axis_count, level_idx, and weight_bps layout.
+  (def- check-matching-layout ((base str) (cand str) (i i64) (ac i64)) -> bool
+    (if (fx>= i ac)
+      t
+      (let ((off (fx+ 4 (fx* i 4))))
+        (if (and (fx= (byte base (fx+ off 1)) (byte cand (fx+ off 1)))
+                 (fx= (dec-u16-le base (fx+ off 2)) (dec-u16-le cand (fx+ off 2))))
+          (check-matching-layout base cand (fx+ i 1) ac)
+          nil))))
+
+  ;; Picks unvisited axis index with largest positive (want-deficit: base-cand, else cand-base) weighted delta.
+  (def- pick-max-delta-idx ((base str) (cand str) (want-deficit bool) (used (pvec i64))
+                            (i i64) (ac i64) (best-i i64) (best-d i64)) -> i64
+    (if (fx>= i ac)
+      best-i
+      (let* ((off (fx+ 4 (fx* i 4)))
+             (bs (byte base off))
+             (cs (byte cand off))
+             (w (dec-u16-le base (fx+ off 2)))
+             (d (if want-deficit (fx* (fx- bs cs) w) (fx* (fx- cs bs) w))))
+        (if (and (fx> d 0)
+                 (not (used-p used i 0 (pvec-len used)))
+                 (or (fx< best-i 0) (fx> d best-d)))
+          (pick-max-delta-idx base cand want-deficit used (fx+ i 1) ac i d)
+          (pick-max-delta-idx base cand want-deficit used (fx+ i 1) ac best-i best-d)))))
+
+  (def- delta-json-loop ((base str) (cand str) (want-deficit bool) (ac i64)
+                         (k i64) (limit i64) (used (pvec i64)) (acc str)) -> str
+    (if (fx>= k limit)
+      (cat acc "]")
+      (let ((idx (pick-max-delta-idx base cand want-deficit used 0 ac -1 0)))
+        (if (fx< idx 0)
+          (cat acc "]")
+          (let* ((off (fx+ 4 (fx* idx 4)))
+                 (bs (byte base off))
+                 (cs (byte cand off))
+                 (w (dec-u16-le base (fx+ off 2)))
+                 (delta (fx* (fx- cs bs) w))
+                 (sep (if (fx= k 0) "" ","))
+                 (item (cat sep "{\"axis\":" (number-to-string idx)
+                            ",\"base\":" (number-to-string bs)
+                            ",\"cand\":" (number-to-string cs)
+                            ",\"weight_bps\":" (number-to-string w)
+                            ",\"delta_weighted\":" (number-to-string delta) "}")))
+            (delta-json-loop base cand want-deficit ac (fx+ k 1) limit
+                             (pvec-push used idx) (cat acc item)))))))
+
+  ;; Public comparator ranking candidate's top-5 weighted deficits and wins vs baseline packet.
+  (def score-packet-compare-json ((base str) (cand str)) -> str
+    (let ((e1 (score-packet-validate base))
+          (e2 (score-packet-validate cand)))
+      (cond
+        ((fx< e1 0) (cat "{\"valid\":false,\"error_code\":" (number-to-string e1) "}"))
+        ((fx< e2 0) (cat "{\"valid\":false,\"error_code\":" (number-to-string e2) "}"))
+        ((or (not (fx= (byte base 0) (byte cand 0)))
+             (not (fx= (byte base 1) (byte cand 1)))
+             (not (check-matching-layout base cand 0 (byte base 0))))
+         "{\"valid\":false,\"error_code\":-8}")
+        (t
+         (let* ((ac (byte base 0))
+                (b100 (fx/ (sum-pkt-weighted base 0 ac 0) 100))
+                (c100 (fx/ (sum-pkt-weighted cand 0 ac 0) 100))
+                (lim (if (fx< ac 5) ac 5)))
+           (cat "{\"valid\":true,\"base_total_x100\":" (number-to-string b100)
+                ",\"cand_total_x100\":" (number-to-string c100)
+                ",\"delta_total_x100\":" (number-to-string (fx- c100 b100))
+                ",\"top_gaps\":" (delta-json-loop base cand t ac 0 lim (pvec-empty) "[")
+                ",\"top_wins\":" (delta-json-loop base cand nil ac 0 lim (pvec-empty) "[")
+                ",\"engine\":\"alien-comic-weighted-scorer\"}")))))))

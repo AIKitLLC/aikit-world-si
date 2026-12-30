@@ -1,0 +1,1904 @@
+{
+  "meta": {
+    "gitSha": "bc1e5ca",
+    "generatedAt": "2026-12-30T01:25:21.978Z",
+    "nodeVersion": "v24.19.0",
+    "platform": "darwin",
+    "arch": "arm64",
+    "strict": true,
+    "budgetsFile": "benchmarks/perf_budgets.json",
+    "churnIterations": 1000
+  },
+  "native": {
+    "skipped": false,
+    "alienAvailable": true,
+    "binaries": {
+      "world_test": {
+        "present": true,
+        "src": "tests/world_test.aln",
+        "bin": "build/aikit-world-si-test",
+        "sizes": {
+          "rawBytes": 615096,
+          "gzip9Bytes": 233111,
+          "brotli11Bytes": 173974
+        },
+        "compile": {
+          "measured": false
+        },
+        "runtime": {
+          "profiler": "/usr/bin/time -l",
+          "warmup": 2,
+          "sampleCount": 7,
+          "wallMs": {
+            "count": 7,
+            "min": 32.8,
+            "p50": 44.77,
+            "p95": 103.01,
+            "p99": 103.01,
+            "max": 103.01,
+            "mean": 60.89
+          },
+          "userMs": {
+            "count": 7,
+            "min": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "max": 0,
+            "mean": 0
+          },
+          "sysMs": {
+            "count": 7,
+            "min": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "max": 0,
+            "mean": 0
+          },
+          "maxRssBytes": {
+            "count": 7,
+            "min": 7389184,
+            "p50": 7389184,
+            "p95": 7405568,
+            "p99": 7405568,
+            "max": 7405568,
+            "mean": 7391525
+          },
+          "maxRssMiB": {
+            "count": 7,
+            "min": 7.05,
+            "p50": 7.05,
+            "p95": 7.06,
+            "p99": 7.06,
+            "max": 7.06,
+            "mean": 7.05
+          },
+          "peakFootprintBytes": {
+            "count": 7,
+            "min": 6324608,
+            "p50": 6324608,
+            "p95": 6340992,
+            "p99": 6340992,
+            "max": 6340992,
+            "mean": 6326949
+          },
+          "peakFootprintMiB": {
+            "count": 7,
+            "min": 6.03,
+            "p50": 6.03,
+            "p95": 6.05,
+            "p99": 6.05,
+            "max": 6.05,
+            "mean": 6.03
+          },
+          "instructionsRetired": {
+            "count": 7,
+            "min": 64950094,
+            "p50": 66168691,
+            "p95": 67509785,
+            "p99": 67509785,
+            "max": 67509785,
+            "mean": 66175829
+          },
+          "cyclesElapsed": {
+            "count": 7,
+            "min": 22735445,
+            "p50": 24449488,
+            "p95": 26855229,
+            "p99": 26855229,
+            "max": 26855229,
+            "mean": 24792117
+          },
+          "swapsMax": 0,
+          "summary": "[ALIEN-TEST] AIKit-WORLD SI 11-module Pure-Alien + 3-Tier LWW AlienDB suite: 57 passed, 0 failed"
+        }
+      },
+      "ops_leaf_test": {
+        "present": true,
+        "src": "tests/ops_leaf_test.aln",
+        "bin": "build/ops-leaf-test",
+        "sizes": {
+          "rawBytes": 1013512,
+          "gzip9Bytes": 472465,
+          "brotli11Bytes": 336503
+        },
+        "compile": {
+          "measured": false
+        },
+        "runtime": {
+          "profiler": "/usr/bin/time -l",
+          "warmup": 2,
+          "sampleCount": 7,
+          "wallMs": {
+            "count": 7,
+            "min": 9.25,
+            "p50": 15.01,
+            "p95": 19.11,
+            "p99": 19.11,
+            "max": 19.11,
+            "mean": 14.67
+          },
+          "userMs": {
+            "count": 7,
+            "min": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "max": 0,
+            "mean": 0
+          },
+          "sysMs": {
+            "count": 7,
+            "min": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "max": 0,
+            "mean": 0
+          },
+          "maxRssBytes": {
+            "count": 7,
+            "min": 3686400,
+            "p50": 3686400,
+            "p95": 3686400,
+            "p99": 3686400,
+            "max": 3686400,
+            "mean": 3686400
+          },
+          "maxRssMiB": {
+            "count": 7,
+            "min": 3.52,
+            "p50": 3.52,
+            "p95": 3.52,
+            "p99": 3.52,
+            "max": 3.52,
+            "mean": 3.52
+          },
+          "peakFootprintBytes": {
+            "count": 7,
+            "min": 2228608,
+            "p50": 2228608,
+            "p95": 2228608,
+            "p99": 2228608,
+            "max": 2228608,
+            "mean": 2228608
+          },
+          "peakFootprintMiB": {
+            "count": 7,
+            "min": 2.13,
+            "p50": 2.13,
+            "p95": 2.13,
+            "p99": 2.13,
+            "max": 2.13,
+            "mean": 2.13
+          },
+          "instructionsRetired": {
+            "count": 7,
+            "min": 16191017,
+            "p50": 16753954,
+            "p95": 17383108,
+            "p99": 17383108,
+            "max": 17383108,
+            "mean": 16693678
+          },
+          "cyclesElapsed": {
+            "count": 7,
+            "min": 8147221,
+            "p50": 10590885,
+            "p95": 11505128,
+            "p99": 11505128,
+            "max": 11505128,
+            "mean": 10281980
+          },
+          "swapsMax": 0,
+          "summary": "[OPS-LEAF-TEST] 6 Pure-Alien leaf libraries: 10 passed, 0 failed"
+        }
+      }
+    }
+  },
+  "wasm": {
+    "aikit-world-si": {
+      "id": "aikit-world-si",
+      "path": "site/aikit-world-si.wasm",
+      "rawBytes": 206378,
+      "gzip9Bytes": 83938,
+      "brotli11Bytes": 71069,
+      "gzip9Ratio": 0.4067,
+      "brotli11Ratio": 0.3444,
+      "imports": 0,
+      "exportCount": 30,
+      "abiVersion": 3,
+      "coldSubprocess": {
+        "coldCompileMs": 369.233,
+        "coldInstantiateMs": 0.355,
+        "coldInitRc": 0,
+        "initialMemoryBytes": 589824,
+        "processMaxRssBytes": 48496640,
+        "processMaxRssMiB": 46.25,
+        "swaps": 0
+      },
+      "warmCompileMs": {
+        "count": 10,
+        "min": 0.04370799999742303,
+        "p50": 0.0467,
+        "p95": 2.3992,
+        "p99": 2.3992,
+        "max": 2.3992,
+        "mean": 0.2867
+      },
+      "warmInstantiateMs": {
+        "count": 25,
+        "min": 0.08575000000564614,
+        "p50": 0.1226,
+        "p95": 25.5161,
+        "p99": 38.8025,
+        "max": 38.8025,
+        "mean": 3.7655
+      },
+      "initialMemoryBytes": 589824,
+      "initialMemoryPages": 9,
+      "peakMemoryBytes": 3538944,
+      "peakMemoryPages": 54,
+      "churn": {
+        "iterations": 1000,
+        "probe": "weighted_ooda_bps+stale_mask+release_eligible+select_compute_tier",
+        "memoryBeforeBytes": 3538944,
+        "memoryAfterBytes": 3538944,
+        "memoryGrowthBytes": 0,
+        "heavyProbe": "world_wasm_run_case_study_json",
+        "heavyIterations": 20,
+        "heavyMemoryGrowthBytes": 0
+      },
+      "kernels": {
+        "weighted_ooda_bps": {
+          "count": 500,
+          "min": 0.00016599999798927456,
+          "p50": 0.0002,
+          "p95": 0.0002,
+          "p99": 0.0003,
+          "max": 0.0313,
+          "mean": 0.0003,
+          "totalMs": 0.262,
+          "opsPerSec": 1908695.6
+        },
+        "downstream_stale_mask": {
+          "count": 500,
+          "min": 0.00008299999899463728,
+          "p50": 0.0002,
+          "p95": 0.0002,
+          "p99": 0.0003,
+          "max": 0.0156,
+          "mean": 0.0002,
+          "totalMs": 0.182,
+          "opsPerSec": 2754820.9
+        },
+        "release_eligible": {
+          "count": 500,
+          "min": 0.00016599999798927456,
+          "p50": 0.0002,
+          "p95": 0.0003,
+          "p99": 0.0018,
+          "max": 0.0447,
+          "mean": 0.0005,
+          "totalMs": 3.587,
+          "opsPerSec": 139382.5
+        },
+        "select_compute_tier": {
+          "count": 500,
+          "min": 0.00016599999798927456,
+          "p50": 0.0002,
+          "p95": 0.0002,
+          "p99": 0.0005,
+          "max": 0.0123,
+          "mean": 0.0002,
+          "totalMs": 0.249,
+          "opsPerSec": 2010050.3
+        },
+        "run_case_study_json": {
+          "count": 20,
+          "min": 2.9733330000017304,
+          "p50": 9.883,
+          "p95": 133.6503,
+          "p99": 145.914,
+          "max": 145.914,
+          "mean": 34.1105,
+          "totalMs": 682.304,
+          "opsPerSec": 29.3
+        },
+        "verify_r2_adbw": {
+          "count": 20,
+          "min": 0.3545830000002752,
+          "p50": 0.454,
+          "p95": 4.2062,
+          "p99": 5.2325,
+          "max": 5.2325,
+          "mean": 1.1349,
+          "totalMs": 22.734,
+          "opsPerSec": 879.7
+        },
+        "search_in_memory": {
+          "count": 20,
+          "min": 0.3672920000026352,
+          "p50": 0.5687,
+          "p95": 3.4818,
+          "p99": 3.5992,
+          "max": 3.5992,
+          "mean": 1.1423,
+          "totalMs": 22.897,
+          "opsPerSec": 873.5
+        }
+      }
+    },
+    "comic-studio-ops": {
+      "id": "comic-studio-ops",
+      "path": "site/runtimes/studio-ops/comic-studio-ops.wasm",
+      "rawBytes": 270866,
+      "gzip9Bytes": 108551,
+      "brotli11Bytes": 88380,
+      "gzip9Ratio": 0.4008,
+      "brotli11Ratio": 0.3263,
+      "imports": 0,
+      "exportCount": 26,
+      "abiVersion": 2,
+      "coldSubprocess": {
+        "coldCompileMs": 3.649,
+        "coldInstantiateMs": 0.552,
+        "coldInitRc": 0,
+        "initialMemoryBytes": 655360,
+        "processMaxRssBytes": 48889856,
+        "processMaxRssMiB": 46.63,
+        "swaps": 0
+      },
+      "warmCompileMs": {
+        "count": 10,
+        "min": 0.056416999999783,
+        "p50": 0.0576,
+        "p95": 3.1156,
+        "p99": 3.1156,
+        "max": 3.1156,
+        "mean": 0.3698
+      },
+      "warmInstantiateMs": {
+        "count": 25,
+        "min": 0.07079100000555627,
+        "p50": 0.1823,
+        "p95": 2.9016,
+        "p99": 3.2005,
+        "max": 3.2005,
+        "mean": 0.4831
+      },
+      "initialMemoryBytes": 655360,
+      "initialMemoryPages": 10,
+      "peakMemoryBytes": 1703936,
+      "peakMemoryPages": 26,
+      "churn": {
+        "iterations": 1000,
+        "probe": "reading_pacing_json+project_camera_rig",
+        "memoryBeforeBytes": 1703936,
+        "memoryAfterBytes": 1703936,
+        "memoryGrowthBytes": 0
+      },
+      "kernels": {
+        "six_gram_overlap": {
+          "count": 100,
+          "min": 0.04987500000424916,
+          "p50": 0.097,
+          "p95": 0.6131,
+          "p99": 2.08,
+          "max": 3.6019,
+          "mean": 0.2339,
+          "totalMs": 23.486,
+          "opsPerSec": 4257.8
+        },
+        "reading_pacing_json": {
+          "count": 100,
+          "min": 0.0072499999951105565,
+          "p50": 0.0075,
+          "p95": 0.026,
+          "p99": 0.2048,
+          "max": 1.1669,
+          "mean": 0.0241,
+          "totalMs": 2.719,
+          "opsPerSec": 36773.2
+        },
+        "wrap_bubble_json": {
+          "count": 100,
+          "min": 0.018334000000322703,
+          "p50": 0.0437,
+          "p95": 0.8024,
+          "p99": 39.7982,
+          "max": 72.5547,
+          "mean": 1.2613,
+          "totalMs": 126.216,
+          "opsPerSec": 792.3
+        },
+        "render_script_pdf": {
+          "count": 50,
+          "min": 0.43337500000052387,
+          "p50": 0.9161,
+          "p95": 6.5802,
+          "p99": 12.846,
+          "max": 12.846,
+          "mean": 1.7673,
+          "totalMs": 88.512,
+          "opsPerSec": 564.9
+        },
+        "synth_chime_wav": {
+          "count": 50,
+          "min": 0.08941600000252947,
+          "p50": 0.093,
+          "p95": 0.6215,
+          "p99": 1.329,
+          "max": 1.329,
+          "mean": 0.1645,
+          "totalMs": 8.251,
+          "opsPerSec": 6060.1
+        },
+        "validate_cbz_zip": {
+          "count": 100,
+          "min": 0.001374999999825377,
+          "p50": 0.0015,
+          "p95": 0.0018,
+          "p99": 0.005,
+          "max": 0.0065,
+          "mean": 0.0016,
+          "totalMs": 0.172,
+          "opsPerSec": 580268.5
+        },
+        "project_camera_rig": {
+          "count": 100,
+          "min": 0.00408400000014808,
+          "p50": 0.0042,
+          "p95": 0.0564,
+          "p99": 0.1815,
+          "max": 0.1971,
+          "mean": 0.0125,
+          "totalMs": 1.27,
+          "opsPerSec": 78729.9
+        }
+      }
+    },
+    "comic-raster": {
+      "id": "comic-raster",
+      "path": "site/runtimes/raster/comic-raster.wasm",
+      "rawBytes": 397563,
+      "gzip9Bytes": 156957,
+      "brotli11Bytes": 128380,
+      "gzip9Ratio": 0.3948,
+      "brotli11Ratio": 0.3229,
+      "imports": 0,
+      "exportCount": 19,
+      "abiVersion": 1,
+      "coldSubprocess": {
+        "coldCompileMs": 11.692,
+        "coldInstantiateMs": 0.24,
+        "coldInitRc": 0,
+        "initialMemoryBytes": 1048576,
+        "processMaxRssBytes": 48840704,
+        "processMaxRssMiB": 46.58,
+        "swaps": 0
+      },
+      "warmCompileMs": {
+        "count": 10,
+        "min": 0.0964590000003227,
+        "p50": 0.1716,
+        "p95": 12.4678,
+        "p99": 12.4678,
+        "max": 12.4678,
+        "mean": 2.8933
+      },
+      "warmInstantiateMs": {
+        "count": 25,
+        "min": 0.07600000000093132,
+        "p50": 0.121,
+        "p95": 6.9792,
+        "p99": 32.9883,
+        "max": 32.9883,
+        "mean": 2.1136
+      },
+      "initialMemoryBytes": 1048576,
+      "initialMemoryPages": 16,
+      "peakMemoryBytes": 6225920,
+      "peakMemoryPages": 95,
+      "churn": {
+        "iterations": 1000,
+        "probe": "raster_abi_version+alloc_free(svg16)",
+        "memoryBeforeBytes": 6225920,
+        "memoryAfterBytes": 6225920,
+        "memoryGrowthBytes": 0,
+        "heavyProbe": "raster_svg_to_png(16x16)",
+        "heavyIterations": 20,
+        "heavyMemoryGrowthBytes": 0
+      },
+      "kernels": {
+        "raster_svg_to_png_64x64": {
+          "count": 10,
+          "min": 0.8830830000006245,
+          "p50": 1.4705,
+          "p95": 306.5032,
+          "p99": 306.5032,
+          "max": 306.5032,
+          "mean": 53.5318,
+          "totalMs": 535.331,
+          "opsPerSec": 18.7
+        },
+        "raster_svg_to_png_360x220": {
+          "count": 5,
+          "min": 5.668916999995417,
+          "p50": 8.8985,
+          "p95": 315.7825,
+          "p99": 315.7825,
+          "max": 315.7825,
+          "mean": 70.4652,
+          "totalMs": 352.335,
+          "opsPerSec": 14.2
+        }
+      }
+    },
+    "dllm-alien": {
+      "id": "dllm-alien",
+      "path": "site/runtimes/dllm/dllm-alien.wasm",
+      "rawBytes": 62528,
+      "gzip9Bytes": 28176,
+      "brotli11Bytes": 24083,
+      "gzip9Ratio": 0.4506,
+      "brotli11Ratio": 0.3852,
+      "imports": 0,
+      "exportCount": 21,
+      "abiVersion": 1,
+      "coldSubprocess": {
+        "coldCompileMs": 79.357,
+        "coldInstantiateMs": 51.586,
+        "coldInitRc": 0,
+        "initialMemoryBytes": 8388608,
+        "processMaxRssBytes": 47759360,
+        "processMaxRssMiB": 45.55,
+        "swaps": 0
+      },
+      "warmCompileMs": {
+        "count": 10,
+        "min": 0.023291999998036772,
+        "p50": 0.0276,
+        "p95": 3.7214,
+        "p99": 3.7214,
+        "max": 3.7214,
+        "mean": 0.4403
+      },
+      "warmInstantiateMs": {
+        "count": 25,
+        "min": 0.06320899999991525,
+        "p50": 0.3217,
+        "p95": 5.3325,
+        "p99": 7.4417,
+        "max": 7.4417,
+        "mean": 1.1724
+      },
+      "initialMemoryBytes": 8388608,
+      "initialMemoryPages": 128,
+      "peakMemoryBytes": 8388608,
+      "peakMemoryPages": 128,
+      "churn": {
+        "iterations": 1000,
+        "probe": "dllm_wasm_abi_version+alloc_free(4096)",
+        "memoryBeforeBytes": 8388608,
+        "memoryAfterBytes": 8388608,
+        "memoryGrowthBytes": 0,
+        "heavyProbe": "dllm_wasm_verify_invariants",
+        "heavyIterations": 10,
+        "heavyMemoryGrowthBytes": 0
+      },
+      "kernels": {
+        "verify_invariants": {
+          "count": 8,
+          "min": 11.094417000000249,
+          "p50": 145.0432,
+          "p95": 386.8277,
+          "p99": 386.8277,
+          "max": 386.8277,
+          "mean": 178.0251,
+          "totalMs": 1424.222,
+          "opsPerSec": 5.6
+        },
+        "q8_q4_demo": {
+          "count": 10,
+          "min": 0.3884579999939888,
+          "p50": 0.6252,
+          "p95": 127.7022,
+          "p99": 127.7022,
+          "max": 127.7022,
+          "mean": 18.7744,
+          "totalMs": 187.753,
+          "opsPerSec": 53.3
+        },
+        "run_block_demo": {
+          "count": 4,
+          "min": 113.03075000000536,
+          "p50": 530.4882,
+          "p95": 807.0705,
+          "p99": 807.0705,
+          "max": 807.0705,
+          "mean": 499.1745,
+          "totalMs": 1996.711,
+          "opsPerSec": 2
+        }
+      }
+    },
+    "liteca-alien": {
+      "id": "liteca-alien",
+      "path": "site/runtimes/liteca/liteca-alien.wasm",
+      "rawBytes": 332447,
+      "gzip9Bytes": 135943,
+      "brotli11Bytes": 109907,
+      "gzip9Ratio": 0.4089,
+      "brotli11Ratio": 0.3306,
+      "imports": 0,
+      "exportCount": 22,
+      "abiVersion": 1,
+      "coldSubprocess": {
+        "coldCompileMs": 5.217,
+        "coldInstantiateMs": 0.189,
+        "coldInitRc": 0,
+        "initialMemoryBytes": 8388608,
+        "processMaxRssBytes": 48775168,
+        "processMaxRssMiB": 46.52,
+        "swaps": 0
+      },
+      "warmCompileMs": {
+        "count": 10,
+        "min": 0.08608300000196323,
+        "p50": 1.4235,
+        "p95": 79.2977,
+        "p99": 79.2977,
+        "max": 79.2977,
+        "mean": 12.588
+      },
+      "warmInstantiateMs": {
+        "count": 25,
+        "min": 0.0832500000105938,
+        "p50": 1.2495,
+        "p95": 75.6961,
+        "p99": 130.6446,
+        "max": 130.6446,
+        "mean": 13.6984
+      },
+      "initialMemoryBytes": 8388608,
+      "initialMemoryPages": 128,
+      "peakMemoryBytes": 13107200,
+      "peakMemoryPages": 200,
+      "churn": {
+        "iterations": 1000,
+        "probe": "liteca_wasm_abi_version+alloc_free(4096)",
+        "memoryBeforeBytes": 13107200,
+        "memoryAfterBytes": 13107200,
+        "memoryGrowthBytes": 0,
+        "heavyProbe": "liteca_wasm_q8_demo(16x32)",
+        "heavyIterations": 20,
+        "heavyMemoryGrowthBytes": 0
+      },
+      "kernels": {
+        "q8_demo": {
+          "count": 10,
+          "min": 0.2812919999996666,
+          "p50": 1.0072,
+          "p95": 264.0582,
+          "p99": 264.0582,
+          "max": 264.0582,
+          "mean": 30.269,
+          "totalMs": 302.701,
+          "opsPerSec": 33
+        },
+        "run_demo_128x128_4step": {
+          "count": 1,
+          "min": 16372.204333000001,
+          "p50": 16372.2043,
+          "p95": 16372.2043,
+          "p99": 16372.2043,
+          "max": 16372.2043,
+          "mean": 16372.2043,
+          "totalMs": 16372.218,
+          "opsPerSec": 0.1
+        },
+        "run_scene_192x192_6step": {
+          "count": 1,
+          "min": 22686.99208299999,
+          "p50": 22686.9921,
+          "p95": 22686.9921,
+          "p99": 22686.9921,
+          "max": 22686.9921,
+          "mean": 22686.9921,
+          "totalMs": 22686.998,
+          "opsPerSec": 0
+        }
+      }
+    },
+    "alien-candle": {
+      "id": "alien-candle",
+      "path": "site/runtimes/candle/alien_candle.wasm",
+      "rawBytes": 948171,
+      "gzip9Bytes": 345832,
+      "brotli11Bytes": 235760,
+      "gzip9Ratio": 0.3647,
+      "brotli11Ratio": 0.2486,
+      "imports": 0,
+      "exportCount": 38,
+      "abiVersion": 1,
+      "coldSubprocess": {
+        "coldCompileMs": 17.888,
+        "coldInstantiateMs": 162.413,
+        "coldInitRc": 0,
+        "initialMemoryBytes": 10747904,
+        "processMaxRssBytes": 51970048,
+        "processMaxRssMiB": 49.56,
+        "swaps": 0
+      },
+      "warmCompileMs": {
+        "count": 10,
+        "min": 0.15850000001955777,
+        "p50": 0.474,
+        "p95": 22.1234,
+        "p99": 22.1234,
+        "max": 22.1234,
+        "mean": 2.7412
+      },
+      "warmInstantiateMs": {
+        "count": 25,
+        "min": 0.3609160000050906,
+        "p50": 6.7588,
+        "p95": 76.1424,
+        "p99": 157.3843,
+        "max": 157.3843,
+        "mean": 19.9199
+      },
+      "initialMemoryBytes": 10747904,
+      "initialMemoryPages": 164,
+      "peakMemoryBytes": 61079552,
+      "peakMemoryPages": 932,
+      "churn": {
+        "iterations": 1000,
+        "probe": "ac_wasm_model_info",
+        "memoryBeforeBytes": 61079552,
+        "memoryAfterBytes": 61079552,
+        "memoryGrowthBytes": 0,
+        "heavyProbe": "ac_wasm_step(with reset_kv every 10)",
+        "heavyIterations": 20,
+        "heavyMemoryGrowthBytes": 0
+      },
+      "kernels": {
+        "load_gguf_mini": {
+          "count": 10,
+          "min": 0.5050000000046566,
+          "p50": 0.9772,
+          "p95": 176.798,
+          "p99": 176.798,
+          "max": 176.798,
+          "mean": 27.5305,
+          "totalMs": 275.314,
+          "opsPerSec": 36.3
+        },
+        "model_info": {
+          "count": 100,
+          "min": 0.0030830000177957118,
+          "p50": 0.0032,
+          "p95": 0.0035,
+          "p99": 0.0061,
+          "max": 0.1618,
+          "mean": 0.0049,
+          "totalMs": 0.502,
+          "opsPerSec": 199368.4
+        },
+        "run_kernel_bench_k8": {
+          "count": 5,
+          "min": 151.7265410000109,
+          "p50": 592.9191,
+          "p95": 3162.2755,
+          "p99": 3162.2755,
+          "max": 3162.2755,
+          "mean": 1258.9884,
+          "totalMs": 6294.979,
+          "opsPerSec": 0.8
+        },
+        "prefill_4tok": {
+          "count": 8,
+          "min": 0.7678749999904539,
+          "p50": 0.975,
+          "p95": 3.7732,
+          "p99": 3.7732,
+          "max": 3.7732,
+          "mean": 1.7687,
+          "totalMs": 14.159,
+          "opsPerSec": 565
+        },
+        "decode_step_1tok": {
+          "count": 16,
+          "min": 0.19983399999910034,
+          "p50": 0.215,
+          "p95": 114.3706,
+          "p99": 114.3706,
+          "max": 114.3706,
+          "mean": 7.4666,
+          "totalMs": 119.472,
+          "opsPerSec": 133.9
+        }
+      }
+    },
+    "alien-candle-fsm": {
+      "id": "alien-candle-fsm",
+      "path": "site/runtimes/candle/alien_candle_fsm.wasm",
+      "rawBytes": 633623,
+      "gzip9Bytes": 230963,
+      "brotli11Bytes": 159972,
+      "gzip9Ratio": 0.3645,
+      "brotli11Ratio": 0.2525,
+      "imports": 0,
+      "exportCount": 30,
+      "abiVersion": 1,
+      "coldSubprocess": {
+        "coldCompileMs": 180.837,
+        "coldInstantiateMs": 0.141,
+        "coldInitRc": 0,
+        "initialMemoryBytes": 10747904,
+        "processMaxRssBytes": 47185920,
+        "processMaxRssMiB": 45,
+        "swaps": 0
+      },
+      "warmCompileMs": {
+        "count": 10,
+        "min": 0.09245799999916926,
+        "p50": 0.1955,
+        "p95": 44.7068,
+        "p99": 44.7068,
+        "max": 44.7068,
+        "mean": 5.2167
+      },
+      "warmInstantiateMs": {
+        "count": 25,
+        "min": 0.0956669999868609,
+        "p50": 0.6635,
+        "p95": 119.6036,
+        "p99": 160.4282,
+        "max": 160.4282,
+        "mean": 21.0595
+      },
+      "initialMemoryBytes": 10747904,
+      "initialMemoryPages": 164,
+      "peakMemoryBytes": 48496640,
+      "peakMemoryPages": 740,
+      "churn": {
+        "iterations": 1000,
+        "probe": "ac_fsm_reset+ac_fsm_mask(steady-state iters 1001..2000)",
+        "coldBalloonGrowthBytes": 25165824,
+        "coldBeforeBytes": 23330816,
+        "coldAfterBytes": 48496640,
+        "memoryBeforeBytes": 48496640,
+        "memoryAfterBytes": 48496640,
+        "memoryGrowthBytes": 0
+      },
+      "kernels": {
+        "compile_json_schema": {
+          "count": 50,
+          "min": 0.08366600002045743,
+          "p50": 0.1358,
+          "p95": 30.9032,
+          "p99": 127.3304,
+          "max": 127.3304,
+          "mean": 5.4959,
+          "totalMs": 274.829,
+          "opsPerSec": 181.9
+        },
+        "mask": {
+          "count": 100,
+          "min": 0.002207999990787357,
+          "p50": 0.0023,
+          "p95": 0.0285,
+          "p99": 0.5689,
+          "max": 3.2401,
+          "mean": 0.0454,
+          "totalMs": 4.547,
+          "opsPerSec": 21992.7
+        },
+        "stats": {
+          "count": 100,
+          "min": 0.0030829999886918813,
+          "p50": 0.0032,
+          "p95": 0.0788,
+          "p99": 0.6543,
+          "max": 28.6924,
+          "mean": 0.3043,
+          "totalMs": 30.452,
+          "opsPerSec": 3283.9
+        }
+      }
+    }
+  },
+  "cloud": {
+    "coldImports": {
+      "studio_store": {
+        "coldImportMs": 111.415,
+        "heapUsedDeltaBytes": 376832,
+        "heapUsedDeltaKiB": 368,
+        "heapUsedPeakDeltaBytes": 531160,
+        "rssDeltaBytes": 3653632,
+        "rssDeltaKiB": 3568,
+        "exportCount": 11,
+        "processMaxRssBytes": 50577408,
+        "processMaxRssMiB": 48.23
+      },
+      "studio_mcp_server": {
+        "coldImportMs": 13.058,
+        "heapUsedDeltaBytes": 199896,
+        "heapUsedDeltaKiB": 195.2,
+        "heapUsedPeakDeltaBytes": 516968,
+        "rssDeltaBytes": 4440064,
+        "rssDeltaKiB": 4336,
+        "exportCount": 6,
+        "processMaxRssBytes": 51412992,
+        "processMaxRssMiB": 49.03
+      },
+      "studio_multilevel_scorer": {
+        "coldImportMs": 32.35,
+        "heapUsedDeltaBytes": 380256,
+        "heapUsedDeltaKiB": 371.3,
+        "heapUsedPeakDeltaBytes": 1044808,
+        "rssDeltaBytes": 3850240,
+        "rssDeltaKiB": 3760,
+        "exportCount": 3,
+        "processMaxRssBytes": 51167232,
+        "processMaxRssMiB": 48.8
+      },
+      "studio_skills": {
+        "coldImportMs": 2.565,
+        "heapUsedDeltaBytes": 158416,
+        "heapUsedDeltaKiB": 154.7,
+        "heapUsedPeakDeltaBytes": 723904,
+        "rssDeltaBytes": 3276800,
+        "rssDeltaKiB": 3200,
+        "exportCount": 7,
+        "processMaxRssBytes": 48889856,
+        "processMaxRssMiB": 46.63
+      },
+      "studio_stage3d": {
+        "coldImportMs": 114.117,
+        "heapUsedDeltaBytes": 510912,
+        "heapUsedDeltaKiB": 498.9,
+        "heapUsedPeakDeltaBytes": 1174888,
+        "rssDeltaBytes": 2310144,
+        "rssDeltaKiB": 2256,
+        "exportCount": 10,
+        "processMaxRssBytes": 49102848,
+        "processMaxRssMiB": 46.83
+      },
+      "studio_admin_config": {
+        "coldImportMs": 11.004,
+        "heapUsedDeltaBytes": 120728,
+        "heapUsedDeltaKiB": 117.9,
+        "heapUsedPeakDeltaBytes": 197472,
+        "rssDeltaBytes": 3211264,
+        "rssDeltaKiB": 3136,
+        "exportCount": 5,
+        "processMaxRssBytes": 50151424,
+        "processMaxRssMiB": 47.83
+      },
+      "studio_i18n": {
+        "coldImportMs": 17.836,
+        "heapUsedDeltaBytes": 333504,
+        "heapUsedDeltaKiB": 325.7,
+        "heapUsedPeakDeltaBytes": 405928,
+        "rssDeltaBytes": 770048,
+        "rssDeltaKiB": 752,
+        "exportCount": 9,
+        "processMaxRssBytes": 50413568,
+        "processMaxRssMiB": 48.08
+      }
+    },
+    "moduleBench": {
+      "studio_store": {
+        "summarizeEpisode": {
+          "count": 200,
+          "min": 0.00020799998310394585,
+          "p50": 0.0003,
+          "p95": 0.0003,
+          "p99": 0.0029,
+          "max": 0.4872,
+          "mean": 0.0027,
+          "totalMs": 0.558,
+          "opsPerSec": 358288.7
+        },
+        "createStudioEpisode": {
+          "count": 25,
+          "min": 0.16995799998403527,
+          "p50": 0.5662,
+          "p95": 281.4869,
+          "p99": 287.3413,
+          "max": 287.3413,
+          "mean": 27.7493,
+          "totalMs": 693.761,
+          "opsPerSec": 36
+        },
+        "getStudioEpisode": {
+          "count": 40,
+          "min": 0.10050000000046566,
+          "p50": 0.2097,
+          "p95": 18.9737,
+          "p99": 192.8019,
+          "max": 192.8019,
+          "mean": 7.8039,
+          "totalMs": 312.221,
+          "opsPerSec": 128.1
+        },
+        "putStudioEpisodeLww": {
+          "count": 25,
+          "min": 0.1966250000114087,
+          "p50": 0.4132,
+          "p95": 9.3163,
+          "p99": 319.9157,
+          "max": 319.9157,
+          "mean": 14.1496,
+          "totalMs": 353.774,
+          "opsPerSec": 70.7
+        }
+      },
+      "studio_mcp_server": {
+        "buildServerCard": {
+          "count": 200,
+          "min": 0.0002080000122077763,
+          "p50": 0.0003,
+          "p95": 0.0003,
+          "p99": 0.0004,
+          "max": 0.0054,
+          "mean": 0.0003,
+          "totalMs": 0.068,
+          "opsPerSec": 2944770.8
+        }
+      },
+      "studio_multilevel_scorer": {
+        "evaluateMultiLevelScorecard": {
+          "count": 80,
+          "min": 0.3090830000001006,
+          "p50": 0.9911,
+          "p95": 21.8131,
+          "p99": 402.5797,
+          "max": 402.5797,
+          "mean": 12.1899,
+          "totalMs": 975.262,
+          "opsPerSec": 82
+        },
+        "applySafeAutoRefinement": {
+          "count": 30,
+          "min": 0.8328749999927823,
+          "p50": 5.3493,
+          "p95": 305.6718,
+          "p99": 464.8216,
+          "max": 464.8216,
+          "mean": 34.2444,
+          "totalMs": 1027.35,
+          "opsPerSec": 29.2
+        }
+      },
+      "studio_skills": {
+        "createDefaultSkills": {
+          "count": 100,
+          "min": 0.00033299997448921204,
+          "p50": 0.0004,
+          "p95": 0.0023,
+          "p99": 0.0104,
+          "max": 0.0122,
+          "mean": 0.0008,
+          "totalMs": 0.085,
+          "opsPerSec": 1176470.6
+        },
+        "normalizeSkillsList": {
+          "count": 100,
+          "min": 0.050208000000566244,
+          "p50": 0.0635,
+          "p95": 12.1891,
+          "p99": 34.1798,
+          "max": 73.1012,
+          "mean": 2.4529,
+          "totalMs": 245.318,
+          "opsPerSec": 407.6
+        },
+        "compileStepSkillsPrompt": {
+          "count": 200,
+          "min": 0.0015839999832678586,
+          "p50": 0.004,
+          "p95": 0.0124,
+          "p99": 0.1473,
+          "max": 1.7843,
+          "mean": 0.0161,
+          "totalMs": 3.253,
+          "opsPerSec": 61483.3
+        }
+      },
+      "studio_stage3d": {
+        "createDefaultStage3d": {
+          "count": 100,
+          "min": 0.007374999986495823,
+          "p50": 0.0122,
+          "p95": 0.2232,
+          "p99": 2.067,
+          "max": 3.561,
+          "mean": 0.119,
+          "totalMs": 11.913,
+          "opsPerSec": 8393.9
+        },
+        "normalizeStage3d": {
+          "count": 100,
+          "min": 0.06383299999288283,
+          "p50": 0.0832,
+          "p95": 1.5171,
+          "p99": 8.4147,
+          "max": 87.0736,
+          "mean": 1.1732,
+          "totalMs": 117.339,
+          "opsPerSec": 852.2
+        },
+        "projectStageKeypoints2d": {
+          "count": 200,
+          "min": 0.007332999986829236,
+          "p50": 0.0179,
+          "p95": 0.1481,
+          "p99": 1.1012,
+          "max": 1.5001,
+          "mean": 0.0564,
+          "totalMs": 11.295,
+          "opsPerSec": 17706.8
+        },
+        "compileBobPipeScript": {
+          "count": 100,
+          "min": 0.008415999996941537,
+          "p50": 0.0089,
+          "p95": 0.0247,
+          "p99": 0.0757,
+          "max": 0.1428,
+          "mean": 0.0132,
+          "totalMs": 1.321,
+          "opsPerSec": 75678.7
+        },
+        "buildEnhancePlan": {
+          "count": 100,
+          "min": 0.009166999981971458,
+          "p50": 0.0107,
+          "p95": 0.0523,
+          "p99": 0.163,
+          "max": 0.526,
+          "mean": 0.0227,
+          "totalMs": 2.278,
+          "opsPerSec": 43906.2
+        }
+      },
+      "studio_admin_config": {
+        "createDefaultAdminConfig": {
+          "count": 100,
+          "min": 0.0013749999925494194,
+          "p50": 0.0031,
+          "p95": 0.0192,
+          "p99": 0.037,
+          "max": 0.2323,
+          "mean": 0.0063,
+          "totalMs": 0.634,
+          "opsPerSec": 157697.6
+        },
+        "normalizeAdminConfig": {
+          "count": 100,
+          "min": 0.12995800000499003,
+          "p50": 0.2447,
+          "p95": 5.6064,
+          "p99": 34.2269,
+          "max": 128.8681,
+          "mean": 2.4138,
+          "totalMs": 241.642,
+          "opsPerSec": 413.8
+        }
+      },
+      "studio_i18n": {
+        "translateText_hit": {
+          "count": 500,
+          "min": 0.0006249999860301614,
+          "p50": 0.0007,
+          "p95": 0.0008,
+          "p99": 0.0009,
+          "max": 0.4675,
+          "mean": 0.0016,
+          "totalMs": 0.877,
+          "opsPerSec": 570450.7
+        },
+        "translateText_miss": {
+          "count": 500,
+          "min": 0.001416999992216006,
+          "p50": 0.0039,
+          "p95": 0.0235,
+          "p99": 0.1016,
+          "max": 0.9665,
+          "mean": 0.0096,
+          "totalMs": 4.865,
+          "opsPerSec": 102770.5
+        },
+        "roundTrip_toggle": {
+          "count": 200,
+          "min": 0.002709000022150576,
+          "p50": 0.0029,
+          "p95": 0.0179,
+          "p99": 0.0817,
+          "max": 0.3436,
+          "mean": 0.0073,
+          "totalMs": 1.483,
+          "opsPerSec": 134869.3
+        }
+      }
+    },
+    "mcpMetrics": {
+      "server/discover": {
+        "count": 40,
+        "min": 0.1310830000147689,
+        "p50": 0.197,
+        "p95": 0.737,
+        "p99": 2.011,
+        "max": 2.011,
+        "mean": 0.314,
+        "opsPerSec": 2636.9,
+        "wireBytes": 13451,
+        "maxWireBytes": 13451
+      },
+      "tools/list": {
+        "count": 40,
+        "min": 0.18724999998812564,
+        "p50": 0.277,
+        "p95": 2.878,
+        "p99": 145.533,
+        "max": 145.533,
+        "mean": 5.713,
+        "opsPerSec": 138.2,
+        "wireBytes": 23694,
+        "maxWireBytes": 23694
+      },
+      "studio.episode.create": {
+        "count": 40,
+        "min": 0.4358749999955762,
+        "p50": 1.476,
+        "p95": 63.031,
+        "p99": 161.912,
+        "max": 161.912,
+        "mean": 12.813,
+        "opsPerSec": 76.7,
+        "wireBytes": 16071,
+        "maxWireBytes": 16071
+      },
+      "studio.panel.upsert": {
+        "count": 40,
+        "min": 0.6379169999854639,
+        "p50": 8.088,
+        "p95": 156.651,
+        "p99": 434.999,
+        "max": 434.999,
+        "mean": 38.865,
+        "opsPerSec": 25.6,
+        "wireBytes": 557,
+        "maxWireBytes": 557
+      },
+      "studio.qc.evaluate": {
+        "count": 40,
+        "min": 0.47358299998450093,
+        "p50": 5.581,
+        "p95": 43.146,
+        "p99": 518.057,
+        "max": 518.057,
+        "mean": 29.19,
+        "opsPerSec": 34.2,
+        "wireBytes": 829,
+        "maxWireBytes": 829
+      },
+      "studio.episode.export:webtoon_html": {
+        "count": 40,
+        "min": 0.7047090000123717,
+        "p50": 1.807,
+        "p95": 27.64,
+        "p99": 266.159,
+        "max": 266.159,
+        "mean": 16.454,
+        "opsPerSec": 51.2,
+        "wireBytes": 50237,
+        "maxWireBytes": 50237
+      },
+      "studio.episode.export:layered_svg_json": {
+        "count": 40,
+        "min": 1.1700000000128057,
+        "p50": 3.057,
+        "p95": 124.243,
+        "p99": 252.559,
+        "max": 252.559,
+        "mean": 19.32,
+        "opsPerSec": 43.3,
+        "wireBytes": 74943,
+        "maxWireBytes": 74943
+      },
+      "comic.search": {
+        "count": 40,
+        "min": 0.16500000000814907,
+        "p50": 0.357,
+        "p95": 7.538,
+        "p99": 131.041,
+        "max": 131.041,
+        "mean": 4.265,
+        "opsPerSec": 233.3,
+        "wireBytes": 1605,
+        "maxWireBytes": 1605
+      }
+    },
+    "heapChurn": {
+      "iterations": 1000,
+      "heapBeforeBytes": 5042664,
+      "heapAfterBytes": 5290656,
+      "heapDeltaBytes": 247992,
+      "rssBeforeBytes": 62570496,
+      "rssAfterBytes": 64192512,
+      "rssDeltaBytes": 1622016
+    }
+  },
+  "webBoot": {
+    "pages": {
+      "site/index.html": {
+        "html": {
+          "rawBytes": 23008,
+          "gzip9Bytes": 5785,
+          "brotli11Bytes": 4783
+        },
+        "stylesheetCount": 1,
+        "scriptCount": 11,
+        "stylesheets": [
+          {
+            "rel": "site/studio.css",
+            "rawBytes": 24118,
+            "gzip9Bytes": 5315,
+            "brotli11Bytes": 4564,
+            "gzip9Ratio": 0.2204,
+            "brotli11Ratio": 0.1892
+          }
+        ],
+        "scripts": [
+          {
+            "rel": "site/runtimes/studio-ops/comic-studio-ops-sdk.js",
+            "rawBytes": 6345,
+            "gzip9Bytes": 2041,
+            "brotli11Bytes": 1847,
+            "gzip9Ratio": 0.3217,
+            "brotli11Ratio": 0.2911
+          },
+          {
+            "rel": "site/runtimes/raster/comic-raster-sdk.js",
+            "rawBytes": 2023,
+            "gzip9Bytes": 900,
+            "brotli11Bytes": 806,
+            "gzip9Ratio": 0.4449,
+            "brotli11Ratio": 0.3984
+          },
+          {
+            "rel": "site/pro_panel_renderer.js",
+            "rawBytes": 36738,
+            "gzip9Bytes": 10599,
+            "brotli11Bytes": 9231,
+            "gzip9Ratio": 0.2885,
+            "brotli11Ratio": 0.2513
+          },
+          {
+            "rel": "site/studio_skills_scorer.js",
+            "rawBytes": 50674,
+            "gzip9Bytes": 14602,
+            "brotli11Bytes": 12668,
+            "gzip9Ratio": 0.2882,
+            "brotli11Ratio": 0.25
+          },
+          {
+            "rel": "site/alien_runtimes.js",
+            "rawBytes": 45939,
+            "gzip9Bytes": 11159,
+            "brotli11Bytes": 9899,
+            "gzip9Ratio": 0.2429,
+            "brotli11Ratio": 0.2155
+          },
+          {
+            "rel": "site/studio_exports.js",
+            "rawBytes": 11718,
+            "gzip9Bytes": 4207,
+            "brotli11Bytes": 3696,
+            "gzip9Ratio": 0.359,
+            "brotli11Ratio": 0.3154
+          },
+          {
+            "rel": "site/studio_client_lib.js",
+            "rawBytes": 46132,
+            "gzip9Bytes": 15342,
+            "brotli11Bytes": 12972,
+            "gzip9Ratio": 0.3326,
+            "brotli11Ratio": 0.2812
+          },
+          {
+            "rel": "site/app.js",
+            "rawBytes": 86712,
+            "gzip9Bytes": 21717,
+            "brotli11Bytes": 18641,
+            "gzip9Ratio": 0.2504,
+            "brotli11Ratio": 0.215
+          },
+          {
+            "rel": "site/studio_stage3d.js",
+            "rawBytes": 86989,
+            "gzip9Bytes": 22732,
+            "brotli11Bytes": 19598,
+            "gzip9Ratio": 0.2613,
+            "brotli11Ratio": 0.2253
+          },
+          {
+            "rel": "site/studio_pro_addons.js",
+            "rawBytes": 58680,
+            "gzip9Bytes": 15257,
+            "brotli11Bytes": 13266,
+            "gzip9Ratio": 0.26,
+            "brotli11Ratio": 0.2261
+          },
+          {
+            "rel": "site/studio_i18n.js",
+            "rawBytes": 67771,
+            "gzip9Bytes": 22088,
+            "brotli11Bytes": 19344,
+            "gzip9Ratio": 0.3259,
+            "brotli11Ratio": 0.2854
+          }
+        ],
+        "eagerBootWasm": [
+          {
+            "rel": "site/aikit-world-si.wasm",
+            "rawBytes": 206378,
+            "gzip9Bytes": 83938,
+            "brotli11Bytes": 71069,
+            "gzip9Ratio": 0.4067,
+            "brotli11Ratio": 0.3444
+          }
+        ],
+        "totals": {
+          "css": {
+            "rawBytes": 24118,
+            "gzip9Bytes": 5315,
+            "brotli11Bytes": 4564
+          },
+          "js": {
+            "rawBytes": 499721,
+            "gzip9Bytes": 140644,
+            "brotli11Bytes": 121968
+          },
+          "eagerWasm": {
+            "rawBytes": 206378,
+            "gzip9Bytes": 83938,
+            "brotli11Bytes": 71069
+          },
+          "eagerDocumentAssets": {
+            "rawBytes": 546847,
+            "gzip9Bytes": 151744,
+            "brotli11Bytes": 131315
+          },
+          "eagerIncludingBootWasm": {
+            "rawBytes": 753225,
+            "gzip9Bytes": 235682,
+            "brotli11Bytes": 202384
+          }
+        }
+      },
+      "site/admin.html": {
+        "html": {
+          "rawBytes": 47452,
+          "gzip9Bytes": 9387,
+          "brotli11Bytes": 7833
+        },
+        "stylesheetCount": 1,
+        "scriptCount": 4,
+        "stylesheets": [
+          {
+            "rel": "site/studio.css",
+            "rawBytes": 24118,
+            "gzip9Bytes": 5315,
+            "brotli11Bytes": 4564,
+            "gzip9Ratio": 0.2204,
+            "brotli11Ratio": 0.1892
+          }
+        ],
+        "scripts": [
+          {
+            "rel": "site/studio_skills_scorer.js",
+            "rawBytes": 50674,
+            "gzip9Bytes": 14602,
+            "brotli11Bytes": 12668,
+            "gzip9Ratio": 0.2882,
+            "brotli11Ratio": 0.25
+          },
+          {
+            "rel": "site/alien_runtimes.js",
+            "rawBytes": 45939,
+            "gzip9Bytes": 11159,
+            "brotli11Bytes": 9899,
+            "gzip9Ratio": 0.2429,
+            "brotli11Ratio": 0.2155
+          },
+          {
+            "rel": "site/admin.js",
+            "rawBytes": 65997,
+            "gzip9Bytes": 15289,
+            "brotli11Bytes": 13033,
+            "gzip9Ratio": 0.2317,
+            "brotli11Ratio": 0.1975
+          },
+          {
+            "rel": "site/studio_i18n.js",
+            "rawBytes": 67771,
+            "gzip9Bytes": 22088,
+            "brotli11Bytes": 19344,
+            "gzip9Ratio": 0.3259,
+            "brotli11Ratio": 0.2854
+          }
+        ],
+        "eagerBootWasm": [],
+        "totals": {
+          "css": {
+            "rawBytes": 24118,
+            "gzip9Bytes": 5315,
+            "brotli11Bytes": 4564
+          },
+          "js": {
+            "rawBytes": 230381,
+            "gzip9Bytes": 63138,
+            "brotli11Bytes": 54944
+          },
+          "eagerWasm": {
+            "rawBytes": 0,
+            "gzip9Bytes": 0,
+            "brotli11Bytes": 0
+          },
+          "eagerDocumentAssets": {
+            "rawBytes": 301951,
+            "gzip9Bytes": 77840,
+            "brotli11Bytes": 67341
+          },
+          "eagerIncludingBootWasm": {
+            "rawBytes": 301951,
+            "gzip9Bytes": 77840,
+            "brotli11Bytes": 67341
+          }
+        }
+      },
+      "site/architecture.html": {
+        "html": {
+          "rawBytes": 33201,
+          "gzip9Bytes": 8608,
+          "brotli11Bytes": 7322
+        },
+        "stylesheetCount": 1,
+        "scriptCount": 2,
+        "stylesheets": [
+          {
+            "rel": "site/styles.css",
+            "rawBytes": 12671,
+            "gzip9Bytes": 2921,
+            "brotli11Bytes": 2493,
+            "gzip9Ratio": 0.2305,
+            "brotli11Ratio": 0.1967
+          }
+        ],
+        "scripts": [
+          {
+            "rel": "site/architecture.js",
+            "rawBytes": 67634,
+            "gzip9Bytes": 20176,
+            "brotli11Bytes": 17105,
+            "gzip9Ratio": 0.2983,
+            "brotli11Ratio": 0.2529
+          },
+          {
+            "rel": "site/studio_i18n.js",
+            "rawBytes": 67771,
+            "gzip9Bytes": 22088,
+            "brotli11Bytes": 19344,
+            "gzip9Ratio": 0.3259,
+            "brotli11Ratio": 0.2854
+          }
+        ],
+        "eagerBootWasm": [
+          {
+            "rel": "site/aikit-world-si.wasm",
+            "rawBytes": 206378,
+            "gzip9Bytes": 83938,
+            "brotli11Bytes": 71069,
+            "gzip9Ratio": 0.4067,
+            "brotli11Ratio": 0.3444
+          }
+        ],
+        "totals": {
+          "css": {
+            "rawBytes": 12671,
+            "gzip9Bytes": 2921,
+            "brotli11Bytes": 2493
+          },
+          "js": {
+            "rawBytes": 135405,
+            "gzip9Bytes": 42264,
+            "brotli11Bytes": 36449
+          },
+          "eagerWasm": {
+            "rawBytes": 206378,
+            "gzip9Bytes": 83938,
+            "brotli11Bytes": 71069
+          },
+          "eagerDocumentAssets": {
+            "rawBytes": 181277,
+            "gzip9Bytes": 53793,
+            "brotli11Bytes": 46264
+          },
+          "eagerIncludingBootWasm": {
+            "rawBytes": 387655,
+            "gzip9Bytes": 137731,
+            "brotli11Bytes": 117333
+          }
+        }
+      },
+      "site/mcp.html": {
+        "html": {
+          "rawBytes": 13529,
+          "gzip9Bytes": 4714,
+          "brotli11Bytes": 3922
+        },
+        "stylesheetCount": 1,
+        "scriptCount": 2,
+        "stylesheets": [
+          {
+            "rel": "site/studio.css",
+            "rawBytes": 24118,
+            "gzip9Bytes": 5315,
+            "brotli11Bytes": 4564,
+            "gzip9Ratio": 0.2204,
+            "brotli11Ratio": 0.1892
+          }
+        ],
+        "scripts": [
+          {
+            "rel": "site/mcp.js",
+            "rawBytes": 3462,
+            "gzip9Bytes": 1373,
+            "brotli11Bytes": 1145,
+            "gzip9Ratio": 0.3966,
+            "brotli11Ratio": 0.3307
+          },
+          {
+            "rel": "site/studio_i18n.js",
+            "rawBytes": 67771,
+            "gzip9Bytes": 22088,
+            "brotli11Bytes": 19344,
+            "gzip9Ratio": 0.3259,
+            "brotli11Ratio": 0.2854
+          }
+        ],
+        "eagerBootWasm": [],
+        "totals": {
+          "css": {
+            "rawBytes": 24118,
+            "gzip9Bytes": 5315,
+            "brotli11Bytes": 4564
+          },
+          "js": {
+            "rawBytes": 71233,
+            "gzip9Bytes": 23461,
+            "brotli11Bytes": 20489
+          },
+          "eagerWasm": {
+            "rawBytes": 0,
+            "gzip9Bytes": 0,
+            "brotli11Bytes": 0
+          },
+          "eagerDocumentAssets": {
+            "rawBytes": 108880,
+            "gzip9Bytes": 33490,
+            "brotli11Bytes": 28975
+          },
+          "eagerIncludingBootWasm": {
+            "rawBytes": 108880,
+            "gzip9Bytes": 33490,
+            "brotli11Bytes": 28975
+          }
+        }
+      }
+    },
+    "lazyRuntimesTotal": {
+      "rawBytes": 3052069,
+      "gzip9Bytes": 1151182,
+      "brotli11Bytes": 868805
+    },
+    "lazyRuntimesCount": 20,
+    "lazyRuntimes": [
+      {
+        "rel": "site/runtimes/candle/alien_candle.wasm",
+        "rawBytes": 948171,
+        "gzip9Bytes": 345832,
+        "brotli11Bytes": 235760,
+        "gzip9Ratio": 0.3647,
+        "brotli11Ratio": 0.2486
+      },
+      {
+        "rel": "site/runtimes/candle/alien_candle_fsm.wasm",
+        "rawBytes": 633623,
+        "gzip9Bytes": 230963,
+        "brotli11Bytes": 159972,
+        "gzip9Ratio": 0.3645,
+        "brotli11Ratio": 0.2525
+      },
+      {
+        "rel": "site/runtimes/candle/codegraph_bridge.js",
+        "rawBytes": 8084,
+        "gzip9Bytes": 2921,
+        "brotli11Bytes": 2596,
+        "gzip9Ratio": 0.3613,
+        "brotli11Ratio": 0.3211
+      },
+      {
+        "rel": "site/runtimes/candle/gguf_tokenizer.js",
+        "rawBytes": 24586,
+        "gzip9Bytes": 6864,
+        "brotli11Bytes": 6117,
+        "gzip9Ratio": 0.2792,
+        "brotli11Ratio": 0.2488
+      },
+      {
+        "rel": "site/runtimes/candle/opfs_cache.js",
+        "rawBytes": 5052,
+        "gzip9Bytes": 1645,
+        "brotli11Bytes": 1438,
+        "gzip9Ratio": 0.3256,
+        "brotli11Ratio": 0.2846
+      },
+      {
+        "rel": "site/runtimes/candle/prefix_cache.js",
+        "rawBytes": 5529,
+        "gzip9Bytes": 1821,
+        "brotli11Bytes": 1612,
+        "gzip9Ratio": 0.3294,
+        "brotli11Ratio": 0.2916
+      },
+      {
+        "rel": "site/runtimes/candle/radix_kv_router.js",
+        "rawBytes": 11171,
+        "gzip9Bytes": 3117,
+        "brotli11Bytes": 2762,
+        "gzip9Ratio": 0.279,
+        "brotli11Ratio": 0.2472
+      },
+      {
+        "rel": "site/runtimes/candle/samples/mini_llama_q8.gguf",
+        "rawBytes": 98752,
+        "gzip9Bytes": 68522,
+        "brotli11Bytes": 55038,
+        "gzip9Ratio": 0.6939,
+        "brotli11Ratio": 0.5573
+      },
+      {
+        "rel": "site/runtimes/candle/sdk/alien_candle_sdk.js",
+        "rawBytes": 42820,
+        "gzip9Bytes": 10586,
+        "brotli11Bytes": 9361,
+        "gzip9Ratio": 0.2472,
+        "brotli11Ratio": 0.2186
+      },
+      {
+        "rel": "site/runtimes/candle/webgpu_engine.js",
+        "rawBytes": 81640,
+        "gzip9Bytes": 18192,
+        "brotli11Bytes": 15919,
+        "gzip9Ratio": 0.2228,
+        "brotli11Ratio": 0.195
+      },
+      {
+        "rel": "site/runtimes/dllm/dllm-alien.wasm",
+        "rawBytes": 62528,
+        "gzip9Bytes": 28176,
+        "brotli11Bytes": 24083,
+        "gzip9Ratio": 0.4506,
+        "brotli11Ratio": 0.3852
+      },
+      {
+        "rel": "site/runtimes/dllm/dllm-sdk.mjs",
+        "rawBytes": 7828,
+        "gzip9Bytes": 2604,
+        "brotli11Bytes": 2313,
+        "gzip9Ratio": 0.3327,
+        "brotli11Ratio": 0.2955
+      },
+      {
+        "rel": "site/runtimes/dllm/webgpu.mjs",
+        "rawBytes": 55279,
+        "gzip9Bytes": 12024,
+        "brotli11Bytes": 10626,
+        "gzip9Ratio": 0.2175,
+        "brotli11Ratio": 0.1922
+      },
+      {
+        "rel": "site/runtimes/dllm/worker.mjs",
+        "rawBytes": 11816,
+        "gzip9Bytes": 3266,
+        "brotli11Bytes": 2877,
+        "gzip9Ratio": 0.2764,
+        "brotli11Ratio": 0.2435
+      },
+      {
+        "rel": "site/runtimes/liteca/liteca-alien.wasm",
+        "rawBytes": 332447,
+        "gzip9Bytes": 135943,
+        "brotli11Bytes": 109907,
+        "gzip9Ratio": 0.4089,
+        "brotli11Ratio": 0.3306
+      },
+      {
+        "rel": "site/runtimes/liteca/liteca-sdk.mjs",
+        "rawBytes": 15131,
+        "gzip9Bytes": 3748,
+        "brotli11Bytes": 3322,
+        "gzip9Ratio": 0.2477,
+        "brotli11Ratio": 0.2195
+      },
+      {
+        "rel": "site/runtimes/liteca/webgpu.mjs",
+        "rawBytes": 28880,
+        "gzip9Bytes": 6721,
+        "brotli11Bytes": 5926,
+        "gzip9Ratio": 0.2327,
+        "brotli11Ratio": 0.2052
+      },
+      {
+        "rel": "site/runtimes/liteca/worker.mjs",
+        "rawBytes": 10303,
+        "gzip9Bytes": 2729,
+        "brotli11Bytes": 2416,
+        "gzip9Ratio": 0.2649,
+        "brotli11Ratio": 0.2345
+      },
+      {
+        "rel": "site/runtimes/raster/comic-raster.wasm",
+        "rawBytes": 397563,
+        "gzip9Bytes": 156957,
+        "brotli11Bytes": 128380,
+        "gzip9Ratio": 0.3948,
+        "brotli11Ratio": 0.3229
+      },
+      {
+        "rel": "site/runtimes/studio-ops/comic-studio-ops.wasm",
+        "rawBytes": 270866,
+        "gzip9Bytes": 108551,
+        "brotli11Bytes": 88380,
+        "gzip9Ratio": 0.4008,
+        "brotli11Ratio": 0.3263
+      }
+    ]
+  },
+  "failures": [
+    "wasm.aikit-world-si.coldCompileMs: 369.233 > budget 150",
+    "wasm.liteca-alien.warmInstP95Ms: 75.6961 > budget 50",
+    "wasm.liteca-alien.kernels.q8_demo.p95Ms: 264.0582 > budget 200",
+    "wasm.alien-candle-fsm.warmInstP95Ms: 119.6036 > budget 80",
+    "wasm.alien-candle-fsm.coldCompileMs: 180.837 > budget 150",
+    "wasm.alien-candle-fsm.kernels.compile_json_schema.p95Ms: 30.9032 > budget 5"
+  ]
+}
