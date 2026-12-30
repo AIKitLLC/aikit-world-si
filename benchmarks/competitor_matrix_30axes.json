@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "title": "AIKit-WORLD SI vs 10 Competitors — 30 Multi-Level Weighted Axes Benchmark",
-  "repoCommit": "a363b5b",
+  "repoCommit": "b0ec4a2",
   "verifiedDate": "2026-12-29",
   "axisScoreRange": [
     0,
@@ -10,7 +10,7 @@
   "totalWeightBps": 10000,
   "roundingRule": "floor(sum(score_i * weight_bps_i) / 100)",
   "levelScoreRule": "floor((sum_level(score_i * weight_bps_i) * 100) / level_weight_bps)",
-  "methodologyNote": "Honest evidence-backed audit anchored on AIKit-WORLD SI commit a363b5b (post Rounds 1-4 leaf decomposition, perf optimization & alien-pit v2.0.0; baseline bc1e5ca) and verified 2025/2026 public competitor docs. Dashtoon Studio is retained per scope with its August 15, 2026 shutdown & pivot to Frameo explicitly documented. Incumbent strengths in brush physics, photorealistic rendering, 3D VRM rigs, native iPad apps, marketplaces, and C2PA/SOC 2 are scored without inflation.",
+  "methodologyNote": "Honest evidence-backed audit anchored on AIKit-WORLD SI commit b0ec4a2 (post Wave 3 smooth creation flow, 14 Pure-Alien leaves, ABI v4 & 25/25 alien-pit v2.0.0; baseline bc1e5ca) and verified 2025/2026 public competitor docs. Dashtoon Studio is retained per scope with its August 15, 2026 shutdown & pivot to Frameo explicitly documented. Incumbent strengths in brush physics, photorealistic rendering, 3D VRM rigs, native iPad apps, marketplaces, and C2PA/SOC 2 are scored without inflation.",
   "levels": [
     {
       "id": "L0",
@@ -334,7 +334,7 @@
       "vendor": "AI Kit LLC",
       "category": "Pure-Alien WASM Comic Studio",
       "status": "active",
-      "version": "v1.0.0 (a363b5b)",
+      "version": "v1.0.0 (b0ec4a2)",
       "license": "Apache-2.0",
       "pricingSummary": "$0 open-source / BYO Cloudflare R2 & local Metal",
       "isSelf": true,
@@ -372,8 +372,8 @@
           "url": "https://github.com/AIKitLLC/aikit-world-si"
         },
         "L1-1": {
-          "score": 96,
-          "rationale": "11 Pure-Alien modules (20 entities each = 220, 0 cycles, 0 smells, ARCADE 0.8966), 10 zero-cross-import wasm/ops/*.aln leaves, plus 0-import cloud/studio_stage3d_math.mjs and lazy imports.",
+          "score": 97,
+          "rationale": "11 Pure-Alien modules (20 entities each = 220, 0 cycles, 0 smells, ARCADE 0.8966), 14 zero-cross-import wasm/ops/*.aln leaves (13 in studio-ops + 1 in raster), plus two 0-import cloud leaves (studio_stage3d_math.mjs, studio_creation_flow.mjs).",
           "url": "https://aikitllc.github.io/aikit-world-si/arcade/arcade-report.html"
         },
         "L1-2": {
@@ -387,28 +387,28 @@
           "url": "https://github.com/AIKitLLC/aikit-world-si"
         },
         "L1-4": {
-          "score": 90,
-          "rationale": "world_test.aln (57 groups / 98 checks), ops_leaf_test.aln (46 assertions), pit_world_extra_test (34/34), pit_ops_extra_test (17/17), R2 worker, i18n, uncensored policy, red-team & strict perf_vitals_bench.",
+          "score": 92,
+          "rationale": "world_test.aln (57 groups / 98 checks), ops_leaf_test.aln (60/60), pit_world_extra_test (34/34), pit_ops_extra_test (21/21), i18n (275/275 = 100%), R2 worker, uncensored policy, red-team & perf_budgets 1.2.0-wave3 strict.",
           "url": "https://github.com/AIKitLLC/aikit-world-si"
         },
         "L1-5": {
-          "score": 84,
-          "rationale": "alien-pit v2.0.0 executed on all 21/21 Pure-Alien modules (1,107 fast mutants, 0 unviable): 55.01% -> 84.01% raw (88.83% eff; src/world 95.33% / 99.34% eff, 14/21 at 100% eff); 117 wasm/ops gaps & formal proofs remain.",
+          "score": 88,
+          "rationale": "alien-pit v2.0.0 executed on all 25/25 Pure-Alien modules (8,014 15-family scan sites, 1,336 fast mutants, 0 unviable): 56.14% -> 84.73% raw (90.63% eff; 18/25 at 100% eff; all 4 Wave 3 creative leaves 100% eff); 117 prior R4 gaps & formal proofs remain.",
           "url": "https://github.com/AIKitLLC/aikit-world-si"
         },
         "L2-1": {
           "score": 94,
-          "rationale": "Rebuilt core WASM 203,683 B (84,376 B gz9), studio-ops 266,633 B (ABI v3, 9 leaves), raster 386,187 B; site/runtimes/**/*.wasm = 2,629,589 B (2,833,272 B combined); index.html blocking+WASM -53.3% (753,225 -> 351,551 B), mcp.html -62.2%.",
+          "rationale": "Core WASM 203,683 B, studio-ops 286,729 B (ABI v4, 60 exports, 13 linked leaves, +0/+0 pg), raster 386,187 B; site/runtimes/**/*.wasm = 2,649,685 B (2,853,368 B combined); studio_quick_create.{js,css} strictly lazy (0 B first paint), index.html shell +333 B.",
           "url": "https://aikitllc.github.io/aikit-world-si/aikit-world-si.wasm"
         },
         "L2-2": {
           "score": 92,
-          "rationale": "Uncontended Round 2 wins: world_test p50 -72.6%, run_case_study_json p50 -76.2% (2.35 ms), wrap_bubble_json p95 -98.4% (0.013 ms), studio_stage3d import -97.2% (3.20 ms), MCP panel.upsert p50 -92.9%, deferred idle WASM on Library view.",
+          "rationale": "Uncontended Round 2 + Wave 3: world_test p95 -22.1%, MCP tools/list p95 -66.5% (0.419 ms), stage3d import 3.20 ms (-97.2%), run_case_study_json p50 2.35 ms, deferred idle WASM + lazy quick-create drawer on Library view.",
           "url": "https://aikit-world-si.tony-6ab.workers.dev/"
         },
         "L2-3": {
           "score": 90,
-          "rationale": "comic-studio-ops 9->24 pg, comic-raster peak 85 pg (-10 pg), 0 B churn across all 7 WASMs, cloud cold-import heap -26%..-58%, 7.06/3.64 MiB native RSS; optional Candle WASMs peak 58.25+46.25 MiB & local LLMs need 8-48 GB RAM.",
+          "rationale": "comic-studio-ops flat 9->24 pg across ABI v3->v4, comic-raster peak 85 pg, cloud.heapChurn -2.3% (386,408 B), 0 B churn across all 7 WASMs, 7.05/3.89 MiB native RSS; optional Candle WASMs peak 58.25+46.25 MiB & local LLMs need 8-48 GB RAM.",
           "url": "https://aikitllc.github.io/aikit-world-si/llms.txt"
         },
         "L2-4": {
@@ -422,8 +422,8 @@
           "url": "https://aikit-world-si.tony-6ab.workers.dev/"
         },
         "L3-1": {
-          "score": 93,
-          "rationale": "O(1) db.branch/branch-fork and branch-diff with 3 selectable option_candidates across stages and MVCC rows.",
+          "score": 95,
+          "rationale": "O(1) db.branch/branch-fork & branch-diff, 2x2 U1-U4/V1-V4 deterministic option grid, comic_recipe_graph.aln canonical JSON + 10-field remix diff + FNV-1a fingerprint, clone/remix & A-vs-B compare split-slider.",
           "url": "https://aikitllc.github.io/aikit-world-si/llms.txt"
         },
         "L3-2": {
@@ -442,13 +442,13 @@
           "url": "https://aikit-world-si.tony-6ab.workers.dev/.well-known/mcp/server-card.json"
         },
         "L3-5": {
-          "score": 90,
-          "rationale": "OpenAPI 3.1 control plane, ADX schema discovery, Stage-3D REST routes, local bob-alien bridge API, compact JSON outputs.",
+          "score": 91,
+          "rationale": "OpenAPI 3.1 control plane, ADX discovery, Stage-3D routes, plus 4 lazy bounded Wave 3 REST routes (/templates, /script-split, /recipe/remix, /quick-create w/ 400/405/413/415 guards) & local bob-alien bridge.",
           "url": "https://aikitllc.github.io/aikit-world-si/llms.txt"
         },
         "L4-1": {
-          "score": 90,
-          "rationale": "Complete 7-step comic pipeline (Bible->Arc->Script->Layout->4-Layer Art->Bubbles->QC/Publish) with automated continuityBps/OODA gates; art polish depends on Stage-5 backend.",
+          "score": 93,
+          "rationale": "7-step comic pipeline w/ continuityBps/OODA gates, 1-click Quick Create drawer (zero blank screen, 6 starter genre/format templates), O(N) story-to-panel splitter, --cref/--sref/--seed/--chaos anchors & auto-reflow.",
           "url": "https://aikitllc.github.io/aikit-world-si/llms.txt"
         },
         "L4-2": {
@@ -457,8 +457,8 @@
           "url": "https://github.com/AIKitLLC/aikit-world-si"
         },
         "L4-3": {
-          "score": 28,
-          "rationale": "No mature pressure-sensitive raster brush engine, blend modes, liquefy, or manual painterly mask tools; relies on 4-layer SVG composition.",
+          "score": 46,
+          "rationale": "Added lightweight Canvas/SVG PointerEvent pressure/tilt pad, comic_brush_stroke.aln stabilizer+taper, eraser/mask/[ ]/undo-redo, and 6-layer non-destructive comic_layer_stack.aln w/ blend & alpha-lock; still far below CSP EX/Krita/Photoshop GPU brush engines.",
           "url": "https://github.com/AIKitLLC/aikit-world-si"
         },
         "L4-4": {
@@ -467,23 +467,23 @@
           "url": "https://aikitllc.github.io/aikit-world-si/llms.txt"
         },
         "L4-5": {
-          "score": 70,
-          "rationale": "Editable SVG speech bubbles, safe-zone guards, CJK/word wrap, manga/webtoon/diagonal grids; lacks halftone libraries & tategaki.",
+          "score": 75,
+          "rationale": "Editable SVG speech bubbles, safe-zone guards, CJK/word wrap, comic_panel_templates.aln (6 layouts incl. 4-Koma/diagonal/splash + RTL Manga flip), speedlines/screentone toggle, snap-to-grid & Webtoon beat-pacing; lacks deep halftone brush library & tategaki.",
           "url": "https://aikitllc.github.io/aikit-world-si/llms.txt"
         },
         "L5-1": {
-          "score": 72,
-          "rationale": "Exports SVG, Webtoon HTML, PNG-in-CBZ, print PDF, SRT, WAV chime & WebM teaser; lacks native layered PSD/PSB, EPUB & CMYK PDF/X-4.",
+          "score": 74,
+          "rationale": "Exports SVG, Webtoon HTML, PNG-in-CBZ, print PDF, SRT, WAV, WebM, 1-click portable full backup JSON, & PSD-ready layer manifest flags; lacks native binary PSD/PSB, EPUB & CMYK PDF/X-4.",
           "url": "https://github.com/AIKitLLC/aikit-world-si"
         },
         "L5-2": {
           "score": 84,
-          "rationale": "100% VI/EN studio UI (verified by i18n_bilingual_test.mjs) plus 4-locale bubbles (vi-VN, en-US, ja-JP, ko-KR); missing ZH/FR/ES/tategaki.",
+          "rationale": "100% VI/EN studio UI (verified by i18n_bilingual_test.mjs: 275/275) plus 4-locale bubbles (vi-VN, en-US, ja-JP, ko-KR); missing ZH/FR/ES/tategaki.",
           "url": "https://github.com/AIKitLLC/aikit-world-si"
         },
         "L5-3": {
-          "score": 52,
-          "rationale": "Responsive desktop/mobile web UI works across browsers, but lacks native iPadOS/Android apps and Apple Pencil tilt/pressure.",
+          "score": 60,
+          "rationale": "Responsive web UI w/ Cmd/Ctrl+K Command Palette, ? cheat sheet, PointerEvent pressure/tilt pad, 0-click resume draft & WCAG AA benchmarks (6.51-8.31:1); lacks native iPadOS/Android apps & Apple Pencil palm rejection.",
           "url": "https://aikit-world-si.tony-6ab.workers.dev/"
         },
         "L5-4": {
