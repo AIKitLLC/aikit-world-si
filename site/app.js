@@ -10,6 +10,7 @@
   const STORAGE_EPS_KEY = "aikit_comic_studio_episodes_v2";
   const STORAGE_WORKER_KEY = "aikit_comic_studio_worker_url";
   const STORAGE_THEME_KEY = "aikit_comic_studio_theme";
+  const STORAGE_LAST_DRAFT_KEY = "aikit_comic_studio_last_draft_v1";
 
   const FALLBACK_MCP_TOOLS = [
     { name: "studio.projects.list", readOnly: true, description: "List all comic series and episodes persisted on R2.", sample: {} },
@@ -147,15 +148,131 @@
     }
   }
 
+  const lazyCssPromises = new Map();
+  function loadCssOnce(href) {
+    const clean = String(href || "").trim();
+    if (!clean || clean.includes("..") || !/^\.\/[a-zA-Z0-9._/-]+\.css$/.test(clean)) {
+      return Promise.reject(new Error(`Disallowed lazy stylesheet path: ${clean}`));
+    }
+    if (lazyCssPromises.has(clean)) return lazyCssPromises.get(clean);
+    const p = new Promise((resolve, reject) => {
+      const existing = document.querySelector(`link[rel="stylesheet"][href="${clean}"]`);
+      if (existing) return resolve();
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = clean;
+      link.onload = () => resolve();
+      link.onerror = () => {
+        lazyCssPromises.delete(clean);
+        link.remove();
+        reject(new Error(`Failed to load ${clean}`));
+      };
+      document.head.appendChild(link);
+    });
+    lazyCssPromises.set(clean, p);
+    return p;
+  }
+
   window.StudioLoader = Object.freeze({
     loadScript: loadScriptOnce,
+    loadCss: loadCssOnce,
     ensureStage3D: () => (window.StudioStage3D
       ? Promise.resolve(window.StudioStage3D)
       : loadScriptOnce("./studio_stage3d.js").then(() => window.StudioStage3D)),
     ensureSkillsScorer: () => (window.StudioSkills && window.StudioRefinementLoop
       ? Promise.resolve({ StudioSkills: window.StudioSkills, StudioRefinementLoop: window.StudioRefinementLoop })
       : loadScriptOnce("./studio_skills_scorer.js").then(() => ({ StudioSkills: window.StudioSkills, StudioRefinementLoop: window.StudioRefinementLoop }))),
+    ensureQuickCreate: () => (window.StudioQuickCreate
+      ? Promise.resolve(window.StudioQuickCreate)
+      : Promise.all([loadCssOnce("./studio_quick_create.css"), loadScriptOnce("./studio_quick_create.js")]).then(() => window.StudioQuickCreate)),
     ensureWasm
+  });
+
+  function saveLastDraft(ep) {
+    if (!ep?.episodeId) return;
+    try {
+      localStorage.setItem(STORAGE_LAST_DRAFT_KEY, JSON.stringify({
+        episodeId: ep.episodeId,
+        title: ep.title || ep.episodeId,
+        step: state.activeStep || 1,
+        panelIdx: state.activePanelIdx || 1,
+        savedAt: Date.now()
+      }));
+    } catch { /* ignore */ }
+  }
+
+  function loadLastDraft() {
+    try {
+      const d = JSON.parse(localStorage.getItem(STORAGE_LAST_DRAFT_KEY) || "null");
+      if (!d?.episodeId || !state.episodes.has(d.episodeId)) return null;
+      return d;
+    } catch {
+      return null;
+    }
+  }
+
+  function exportAllBackupJson() {
+    const eps = Array.from(state.episodes.values());
+    const payload = {
+      schema: "aikit-comic-studio-backup.v2",
+      exportedAt: new Date().toISOString(),
+      episodeCount: eps.length,
+      episodes: eps
+    };
+    const stamp = new Date().toISOString().slice(0, 10);
+    L.downloadBlob(`aikit-studio-backup-${stamp}.json`, new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
+    showToast(`Exported portable backup (${eps.length} episode${eps.length === 1 ? "" : "s"}).`);
+  }
+
+  function openEpisodeAt(id, step = 1, panelIdx = 1) {
+    if (!state.episodes.has(id)) return false;
+    state.activeEpisodeId = id;
+    state.activeStep = Math.max(1, Math.min(7, Math.trunc(Number(step) || 1)));
+    state.activePanelIdx = Math.max(1, Math.trunc(Number(panelIdx) || 1));
+    saveLastDraft(state.episodes.get(id));
+    switchView("wizard");
+    return true;
+  }
+
+  window.StudioHost = Object.freeze({
+    getEpisodes: () => Array.from(state.episodes.values()),
+    getActiveEpisode: () => getActiveEpisode(),
+    getActiveStep: () => state.activeStep,
+    getActivePanelIdx: () => state.activePanelIdx,
+    setActivePanelIdx: (n) => { state.activePanelIdx = Math.max(1, Math.trunc(Number(n) || 1)); },
+    getView: () => state.view,
+    getWorkerUrl: () => state.workerUrl,
+    setView: (v) => switchView(v),
+    openEpisode: openEpisodeAt,
+    createAndOpenEpisode: async (ep) => {
+      if (!ep?.episodeId) return null;
+      ep.lww = L.advanceLww(ep.lww || null, 2, Date.now());
+      state.episodes.set(ep.episodeId, ep);
+      state.activeEpisodeId = ep.episodeId;
+      state.activeStep = 1;
+      state.activePanelIdx = 1;
+      persistLocalStorageTier();
+      saveLastDraft(ep);
+      updateSyncPill();
+      if (state.workerUrl) void pushEpisodeToR2(ep, true);
+      showToast(`Created "${ep.title}"`);
+      switchView("wizard");
+      return ep;
+    },
+    saveEpisode: (ep, immediateRemote = false, rerender = false) => {
+      if (!ep?.episodeId) return;
+      markDirtyAndSave(ep, immediateRemote);
+      if (rerender && state.view === "wizard" && state.activeEpisodeId === ep.episodeId) renderWizard();
+      if (rerender && state.view === "library") renderLibrary();
+    },
+    selectBranch: (ep, step, optId) => selectOptionBranch(ep, step, optId),
+    exportAllBackup: exportAllBackupJson,
+    toggleTheme: () => {
+      const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      document.documentElement.dataset.theme = next;
+      try { localStorage.setItem(STORAGE_THEME_KEY, next); } catch { /* ignore */ }
+    },
+    showToast
   });
 
   // ---- 3-Tier LWW Persistence (In-Memory + LocalStorage + Cloudflare R2) ----
@@ -214,6 +331,7 @@
     ep.lww = L.advanceLww(ep.lww, 2, Date.now());
     state.episodes.set(ep.episodeId, ep);
     persistLocalStorageTier();
+    saveLastDraft(ep);
     const ind = $("wiz-save-indicator");
     if (ind) ind.textContent = "Saving...";
     clearTimeout(state.saveTimer);
@@ -350,10 +468,49 @@
     return state.episodes.get(state.activeEpisodeId) || null;
   }
 
+  function renderResumeBanner() {
+    const slot = $("resume-draft-slot");
+    if (!slot) return;
+    while (slot.firstChild) slot.removeChild(slot.firstChild);
+    const draft = loadLastDraft();
+    if (!draft) return;
+    const bar = document.createElement("div");
+    bar.className = "card-subtle row-between";
+    bar.style.borderColor = "var(--accent)";
+    bar.style.background = "var(--accent-soft)";
+    bar.style.padding = "0.55rem 0.8rem";
+    const info = document.createElement("div");
+    info.style.fontSize = "0.82rem";
+    const strong = document.createElement("strong");
+    strong.textContent = "Resume Last Draft: ";
+    const meta = document.createElement("span");
+    meta.textContent = `${draft.title} · Step ${draft.step} · P${draft.panelIdx}`;
+    info.appendChild(strong);
+    info.appendChild(meta);
+    const actions = document.createElement("div");
+    actions.className = "row";
+    const btnOpen = document.createElement("button");
+    btnOpen.type = "button";
+    btnOpen.className = "btn btn-sm btn-primary";
+    btnOpen.textContent = "Resume";
+    btnOpen.addEventListener("click", () => openEpisodeAt(draft.episodeId, draft.step, draft.panelIdx));
+    const btnBk = document.createElement("button");
+    btnBk.type = "button";
+    btnBk.className = "btn btn-sm";
+    btnBk.textContent = "Backup JSON";
+    btnBk.addEventListener("click", exportAllBackupJson);
+    actions.appendChild(btnOpen);
+    actions.appendChild(btnBk);
+    bar.appendChild(info);
+    bar.appendChild(actions);
+    slot.appendChild(bar);
+  }
+
   // ---- VIEW 1: LIBRARY ----
   function renderLibrary() {
     const grid = $("lib-grid");
     if (!grid) return;
+    renderResumeBanner();
     const q = ($("lib-search")?.value || "").trim().toLowerCase();
     const statusFilter = $("lib-filter-status")?.value || "all";
 
@@ -1527,6 +1684,16 @@
       try { localStorage.setItem(STORAGE_THEME_KEY, next); } catch { /* ignore */ }
     });
     $("sync-status-pill")?.addEventListener("click", renderSyncModal);
+    $("btn-quick-create")?.addEventListener("click", () => {
+      void window.StudioLoader.ensureQuickCreate()
+        .then((Q) => Q?.open("create"))
+        .catch((err) => showToast(`Quick Create load failed: ${err.message}`, true));
+    });
+    $("btn-cmd-palette")?.addEventListener("click", () => {
+      void window.StudioLoader.ensureQuickCreate()
+        .then((Q) => Q?.openPalette())
+        .catch((err) => showToast(`Command Palette load failed: ${err.message}`, true));
+    });
     $("btn-new-comic")?.addEventListener("click", () => openModal("modal-new-comic"));
     $("btn-sync-now")?.addEventListener("click", () => void syncAllThreeTiers(false));
     $("lib-search")?.addEventListener("input", renderLibrary);
@@ -1605,7 +1772,31 @@
       if (e.target === bd) bd.classList.remove("open");
     }));
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") document.querySelectorAll(".modal-backdrop.open").forEach((bd) => bd.classList.remove("open"));
+      if (e.key === "Escape") {
+        document.querySelectorAll(".modal-backdrop.open").forEach((bd) => bd.classList.remove("open"));
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        void window.StudioLoader.ensureQuickCreate()
+          .then((Q) => Q?.togglePalette())
+          .catch((err) => showToast(`Command Palette load failed: ${err.message}`, true));
+        return;
+      }
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key.toLowerCase() === "n" && !document.querySelector(".qc-backdrop:not([hidden])")) {
+        e.preventDefault();
+        void window.StudioLoader.ensureQuickCreate()
+          .then((Q) => Q?.open("create"))
+          .catch((err) => showToast(`Quick Create load failed: ${err.message}`, true));
+      } else if (e.key === "?") {
+        e.preventDefault();
+        void window.StudioLoader.ensureQuickCreate()
+          .then((Q) => Q?.openHelp())
+          .catch((err) => showToast(`Help load failed: ${err.message}`, true));
+      }
     });
     document.querySelectorAll("[data-copy-target]").forEach((b) => b.addEventListener("click", async () => {
       const txt = $(b.dataset.copyTarget)?.textContent || "";
