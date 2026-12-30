@@ -1,7 +1,7 @@
 {
-  "version": "1.1.0-round2",
+  "version": "1.2.0-wave3",
   "baselineCommit": "bc1e5ca",
-  "notes": "Tightened Round 2 fail-closed budgets locking in leaf-ops (ABI v3, 266633B, 9->24pg), opt-web-boot (index.html doc 546847->420029B incl defer i18n; render-blocking incl idle WASM 753225->351551B, mcp blocking 108880->41198B, architecture blocking 181277->113595B), and opt-cloud-leaf (-26%..-58% cold-import heap). Note: perf_vitals_bench static regex still counts defer studio_i18n.js in eagerDocumentAssets and fetch('./aikit-world-si.wasm') in eagerIncludingBootWasm for apples-to-apples continuity with bc1e5ca.",
+  "notes": "Wave 3 fail-closed budgets locking in 13 studio-ops leaves (14 total in wasm/ops/, comic-studio-ops ABI v4, 286729B, 9->19/24pg, 0B churn, ops_leaf_test 60/60), lazy studio_quick_create.{js,css} (index.html eager < 445KB), and Round 2 web/cloud optimizations.",
   "native": {
     "world_test": {
       "rawMaxBytes": 655360,
@@ -12,7 +12,7 @@
       "swapsMustBeZero": true
     },
     "ops_leaf_test": {
-      "rawMaxBytes": 1146880,
+      "rawMaxBytes": 1179648,
       "wallP95MaxMs": 50,
       "maxRssMaxMiB": 8,
       "peakFootprintMaxMiB": 6,
@@ -53,11 +53,11 @@
       }
     },
     "comic-studio-ops": {
-      "rawMaxBytes": 272384,
-      "gzip9MaxBytes": 118784,
-      "brotli11MaxBytes": 98304,
+      "rawMaxBytes": 301056,
+      "gzip9MaxBytes": 128000,
+      "brotli11MaxBytes": 105472,
       "importsExact": 0,
-      "abiVersionExact": 3,
+      "abiVersionExact": 4,
       "coldCompileMaxMs": 50,
       "warmInstP95MaxMs": 20,
       "initialMemMaxBytes": 589824,

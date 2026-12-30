@@ -92,6 +92,8 @@ check-docs: sync-site check-i18n
 	test -s site/runtimes/studio-ops/comic-studio-ops.wasm
 	test -s site/benchmarks.html
 	test -s site/benchmarks.js
+	test -s site/studio_quick_create.js
+	test -s site/studio_quick_create.css
 	test -s site/.well-known/mcp/server-card.json
 	test -s docs/CHANGELOG.md
 	cmp -s contracts/openapi.yaml site/contracts/openapi.yaml
@@ -99,7 +101,8 @@ check-docs: sync-site check-i18n
 	node --check site/app.js
 	node --check site/studio_client_lib.js
 	node --check site/benchmarks.js
-	@echo "[DOCS] PASS | llms.txt, onboard.md, aikit-world-si.wasm, comic-studio-ops.wasm, benchmarks.{html,js}, server-card.json, CHANGELOG.md, and site/contracts synced"
+	node --check site/studio_quick_create.js
+	@echo "[DOCS] PASS | llms.txt, onboard.md, aikit-world-si.wasm, comic-studio-ops.wasm, benchmarks.{html,js}, studio_quick_create.{js,css}, server-card.json, CHANGELOG.md, and site/contracts synced"
 
 pit-scan:
 	bash tools/run_alien_pit.sh ci-fast --kinds all
