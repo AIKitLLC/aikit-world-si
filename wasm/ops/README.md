@@ -12,7 +12,7 @@ Every file in this directory is a **focused, zero-cross-import leaf library** (`
 | `comic_weighted_scorer.aln` | *(pure core)* | Multi-level weighted scorer (up to 30 axes × 0..100 pts, 6 levels, weights in bps summing to `10000`), exact integer rollup, gap ranking & baseline comparator | `comic-studio-ops.wasm` (ABI v3) |
 | `comic_color_contrast.aln` | *(pure core, 256-entry hex LUT)* | Strict `#RGB`/`#RRGGBB` parser, WCAG 2.1 linearized luminance (integer micro-lum, zero float libm), contrast ratio ×100, AA/AAA & bubble legibility gate | `comic-studio-ops.wasm` (ABI v3) |
 | `comic_panel_qc.aln` | *(pure core)* | Comic geometry QC: panel bounds/bleed, safe-margin inset, aspect-ratio guard, overlap area, LTR/RTL/Webtoon vertical reading-order monotonicity, bubble containment | `comic-studio-ops.wasm` (ABI v3) |
-| `comic_prompt_budget.aln` | *(pure core)* | FNV-1a 32-bit dedupe fingerprint, UTF-8 rune/word/token estimator, span-based whitespace compaction, rune-safe byte/token truncation | `comic-studio-ops.wasm` (ABI v3) |
+| `comic_prompt_budget.aln` | *(pure core)* | FNV-1a 32-bit dedupe fingerprint (C-ABI returns signed two's-complement `i32`; JS callers recover unsigned u32 with `>>> 0`), UTF-8 rune/word/token estimator, span-based whitespace compaction, rune-safe byte/token truncation | `comic-studio-ops.wasm` (ABI v3) |
 | `comic_raster_png.aln` | `svg`, `raster`, `png_enc` | Anti-aliased SVG XML → RGBA → `89 50 4E 47` PNG rasterizer (`14 ms` small frame, capped at `1600px`) | `comic-raster.wasm` (ABI v1) |
 
 ## Architectural Split (`6-Worker Split` Rule)

@@ -163,9 +163,15 @@
     (if (null pkt) -1 (write-fit out-ptr out-cap (pqc/panel-qc-packet-json pkt)))))
 
 ;; --- ops.comic_prompt_budget ---
+;; Converts unsigned 32-bit FNV-1a hash [0..4294967295] into signed two's-complement i32
+;; so --strict-c-abi never traps when bit 31 is set; JS callers recover u32 with `(res >>> 0)`.
+;; Returns 0 on invalid pointer/length bounds.
 (def studio-ops-prompt-fnv1a32 ((ptr int) (n i64)) -> i64 !ffi
   (let ((s (read-bounded ptr n 131072)))
-    (if (null s) 0 (pbud/fnv1a-32 s))))
+    (if (null s)
+      0
+      (let ((h (pbud/fnv1a-32 s)))
+        (if (fx> h 2147483647) (fx- h 4294967296) h)))))
 
 (def studio-ops-prompt-estimate-tokens ((ptr int) (n i64)) -> i64 !ffi
   (let ((s (read-bounded ptr n 131072)))
