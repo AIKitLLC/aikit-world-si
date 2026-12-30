@@ -9,18 +9,23 @@
 (function () {
   "use strict";
 
-  const DEFAULT_BUNDLE_URL = "https://aikitllc.github.io/aikit-comic-pages/stories/tay-du-ky-ch1-7.rulb";
-  const PUBLIC_PAGES_URL = "https://aikitllc.github.io/aikit-comic-pages/?story=tay-du-ky-ch1-7";
+  const CATALOG_URL = "https://aikitllc.github.io/aikit-comic-pages/stories/catalog.json";
+  const PAGES_BASE = "https://aikitllc.github.io/aikit-comic-pages/";
+  const FALLBACK_STORY_ID = "tay-du-ky-ch1-11";
+  const FALLBACK_BUNDLE_URL = `${PAGES_BASE}stories/${FALLBACK_STORY_ID}.rulb`;
   const STUDIO_STATUS_URL = "http://127.0.0.1:8422/v1/sync/status";
   const MAGIC = new Uint8Array([0x52, 0x55, 0x4c, 0x42, 0x31, 0x00, 0x00, 0x00]); // "RULB1\0\0\0"
   const TRAILER_LEN = 48;
 
   const state = {
+    storyId: FALLBACK_STORY_ID,
+    bundleUrl: FALLBACK_BUNDLE_URL,
+    publicPagesUrl: `${PAGES_BASE}?story=${FALLBACK_STORY_ID}`,
     manifest: null,
     index: null,
     totalBytes: 0,
     indexShaHex: "",
-    activeChapter: 7,
+    activeChapter: 11,
     blobUrls: new Map(),
     studioOnline: false,
     rangeReqs: 0,
@@ -113,7 +118,7 @@
   async function getCoverUrl(entryName) {
     if (!entryName) return "";
     if (state.blobUrls.has(entryName)) return state.blobUrls.get(entryName);
-    const bytes = await fetchVerifiedEntry(DEFAULT_BUNDLE_URL, entryName);
+    const bytes = await fetchVerifiedEntry(state.bundleUrl, entryName);
     if (!bytes) return "";
     const url = URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
     state.blobUrls.set(entryName, url);
@@ -212,7 +217,7 @@
         status: "ready",
         selectedOptionId: `s${step}-opt-a`,
         upstreamSnapshot: "",
-        options: [{ optionId: `s${step}-opt-a`, label: "RULB1 Verified Import", summary: `Imported from tay-du-ky-ch1-7.rulb (${ch.avg_score_after_bps} bps)` }]
+        options: [{ optionId: `s${step}-opt-a`, label: "RULB1 Verified Import", summary: `Imported from ${state.storyId}.rulb (${ch.avg_score_after_bps} bps)` }]
       })),
       panels,
       lww: { writeMs: now, hlcCounter: 0, writerTier: 2, updatedAt: new Date(now).toISOString() }
@@ -235,7 +240,7 @@
 
     const m = state.manifest;
     if (!m) {
-      card.appendChild(makeEl("div", "tiny muted", "Loading verified RULB1 showcase (tay-du-ky-ch1-7.rulb)…"));
+      card.appendChild(makeEl("div", "tiny muted", "Loading latest verified RULB1 showcase…"));
       host.appendChild(card);
       return;
     }
@@ -260,7 +265,7 @@
     topPills.appendChild(makeEl("span", state.studioOnline ? "pill pill-ok mono" : "pill mono", state.studioOnline ? "Studio :8422 Online" : "Public Mode (Offline Studio)"));
     body.appendChild(topPills);
 
-    const h2 = makeEl("h2", "", m.title_vi || "Tây Du Ký — Chương 1–7");
+    const h2 = makeEl("h2", "", m.title_vi || "Tây Du Ký");
     h2.style.margin = "0.45rem 0 0.15rem";
     h2.style.fontSize = "1.22rem";
     body.appendChild(h2);
@@ -269,12 +274,25 @@
     sub.style.margin = "0 0 0.55rem";
     body.appendChild(sub);
 
-    // Empirical metrics strip
+    // Empirical metrics strip (computed dynamically from manifest)
+    const chapters = m.chapters || [];
+    const totalCh = chapters.length;
+    const totalScenes = chapters.reduce((s, c) => s + (c.scenes?.length || 0), 0);
+    let streakScenes = 0;
+    let firstZeroCh = totalCh;
+    for (let i = chapters.length - 1; i >= 0; i--) {
+      if ((chapters[i].bob3d_retries ?? 0) === 0) {
+        streakScenes += (chapters[i].scenes?.length || 0);
+        firstZeroCh = chapters[i].number;
+      } else {
+        break;
+      }
+    }
     const metrics = makeEl("div", "rulb-showcase-metrics");
-    const rlCount = m.pipeline?.scorer?.rl_trajectories_count ?? 42;
+    const rlCount = m.pipeline?.scorer?.rl_trajectories_count ?? (m.rl_trajectories?.length || 0);
     [
-      ["44 / 7 ch", "Bilingual Scenes"],
-      ["30 / 30", "0-Retry 3D (Ch.3→7)"],
+      [`${totalScenes} / ${totalCh} ch`, "Bilingual Scenes"],
+      [`${streakScenes} / ${streakScenes}`, `0-Retry 3D (Ch.${firstZeroCh}→${totalCh})`],
       [`${ch.avg_score_after_bps} bps`, `Ch.${ch.number} 36-Axis`],
       [`${rlCount} traj`, "Active RL · 0 Leaks"]
     ].forEach(([val, lbl]) => {
@@ -318,7 +336,7 @@
     });
 
     const linkReader = makeEl("a", "btn btn-sm", "Mở Reader & WASM 3D Editor ↗");
-    linkReader.href = PUBLIC_PAGES_URL;
+    linkReader.href = state.publicPagesUrl;
     linkReader.target = "_blank";
     linkReader.rel = "noopener";
 
@@ -343,6 +361,22 @@
     }
   }
 
+  async function resolveLatestStory() {
+    try {
+      const r = await fetch(CATALOG_URL, { cache: "no-store" });
+      if (!r.ok) return;
+      const cat = await r.json();
+      const first = cat?.stories?.[0];
+      if (first && first.file && first.id) {
+        state.storyId = first.id;
+        state.bundleUrl = PAGES_BASE + first.file;
+        state.publicPagesUrl = `${PAGES_BASE}?story=${encodeURIComponent(first.id)}`;
+      }
+    } catch {
+      // Keep fallback URL if catalog fetch fails
+    }
+  }
+
   async function boot() {
     const host = document.getElementById("rulb-live-showcase");
     if (!host) return;
@@ -350,8 +384,9 @@
     try {
       await Promise.allSettled([
         (async () => {
-          await openRemoteRulb(DEFAULT_BUNDLE_URL);
-          const mBytes = await fetchVerifiedEntry(DEFAULT_BUNDLE_URL, "manifest.json");
+          await resolveLatestStory();
+          await openRemoteRulb(state.bundleUrl);
+          const mBytes = await fetchVerifiedEntry(state.bundleUrl, "manifest.json");
           if (mBytes) {
             state.manifest = JSON.parse(new TextDecoder().decode(mBytes));
             state.activeChapter = state.manifest.chapters?.[state.manifest.chapters.length - 1]?.number || 1;
@@ -364,7 +399,7 @@
       host.textContent = "";
       const warn = makeEl("div", "card tiny muted", `RULB1 showcase offline (${err.message}). `);
       const a = makeEl("a", "", "Open aikit-comic-pages ↗");
-      a.href = PUBLIC_PAGES_URL;
+      a.href = state.publicPagesUrl;
       a.target = "_blank";
       a.rel = "noopener";
       warn.appendChild(a);
