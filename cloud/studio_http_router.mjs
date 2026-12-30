@@ -26,7 +26,17 @@ const loadSkills = lazyMod(() => import("./studio_skills.mjs"));
 const loadScorer = lazyMod(() => import("./studio_multilevel_scorer.mjs"));
 const loadMcpServer = lazyMod(() => import("./studio_mcp_server.mjs"));
 const loadStage3d = lazyMod(() => import("./studio_stage3d.mjs"));
+const loadCreationFlow = lazyMod(() => import("./studio_creation_flow.mjs"));
 const TD_UTF8 = new TextDecoder("utf-8", { fatal: false });
+const FLOW_ROUTE_LIMITS = Object.freeze({ split: 64 * 1024, remix: 32 * 1024, quickCreate: 128 * 1024 });
+
+async function readFlowJson(request, maxBytes) {
+  const ct = String(request.headers.get("content-type") || "").trim();
+  if (ct && !/^application\/json(?:\s*;|$)/i.test(ct)) throw httpError(`Unsupported content-type '${ct.slice(0, 48)}'; expected application/json`, 415);
+  const parsed = safeJsonParse(TD_UTF8.decode(await readBytesBounded(request, maxBytes, "Payload")), maxBytes);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw httpError("Request body must be a JSON object", 400);
+  return parsed;
+}
 
 export const CORS_HEADERS = Object.freeze({
   "access-control-allow-origin": "*",
@@ -222,6 +232,34 @@ export async function routeWorldRequest(request, env, ctx, wasmSource, helpers) 
         jsonResponse, readJsonBounded, methodNotAllowed, traceId, isGet, isHead, wasmSource, instantiateAlienDbKernel
       });
       if (stage3dRes) return stage3dRes;
+    }
+
+    // 2c. Wave 3 Creation Flow (templates, script split, recipe remix, quick-create)
+    if (url.pathname === "/v1/studio/templates") {
+      if (!isGet) return methodNotAllowed("GET, HEAD, OPTIONS", traceId);
+      return jsonResponse({ traceId, ...(await loadCreationFlow()).getTemplatesPayload() }, 200, h, isHead);
+    }
+    if (url.pathname === "/v1/studio/script-split") {
+      if (method !== "POST") return methodNotAllowed("POST, OPTIONS", traceId);
+      const body = await readFlowJson(request, FLOW_ROUTE_LIMITS.split);
+      return jsonResponse({ traceId, ...(await loadCreationFlow()).splitStoryToPanels(body.text ?? body.script, body) }, 200, h);
+    }
+    if (url.pathname === "/v1/studio/recipe/remix") {
+      if (method !== "POST") return methodNotAllowed("POST, OPTIONS", traceId);
+      const body = await readFlowJson(request, FLOW_ROUTE_LIMITS.remix);
+      const patch = body.patch && typeof body.patch === "object" && !Array.isArray(body.patch) ? body.patch : {};
+      const res = body.base !== undefined ? (await loadCreationFlow()).remixRecipe(body.base, patch) : (await loadCreationFlow()).remixRecipe(body, body.patch ? patch : body);
+      return jsonResponse({ traceId, ...res }, 200, h);
+    }
+    if (url.pathname === "/v1/studio/quick-create") {
+      if (method !== "POST") return methodNotAllowed("POST, OPTIONS", traceId);
+      const body = await readFlowJson(request, FLOW_ROUTE_LIMITS.quickCreate);
+      const episode = (await loadCreationFlow()).buildQuickCreateEpisode(body);
+      if (body.persist === true) {
+        const saved = await putStudioEpisodeLww(env.ALIENDB_R2, episode, { writerTier: 3 });
+        return jsonResponse({ traceId, persisted: saved.action !== "server_r2_kept_newer", action: saved.action, episode: saved.episode }, 201, h);
+      }
+      return jsonResponse({ traceId, persisted: false, episode }, 200, h);
     }
 
     if (url.pathname === "/v1/studio/episodes") {
