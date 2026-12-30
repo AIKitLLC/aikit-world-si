@@ -1,7 +1,7 @@
 {
   "schema": "aikit-world-si.pit-summary/v2",
-  "label": "after-round4-21modules",
-  "commit_head": "9c2955c",
+  "label": "after-wave3-25modules",
+  "commit_head": "3923292",
   "commit_base": "bc1e5ca",
   "alien_pit_version": "2.0.0",
   "platform": "aarch64-apple-darwin",
@@ -11,7 +11,9 @@
     "build_user_s": 8,
     "build_sys_s": 1.32,
     "build_max_rss_bytes": 988037120,
-    "build_peak_footprint_bytes": 4522368
+    "build_peak_footprint_bytes": 4522368,
+    "wave3_rebuild_wall_ms": 12239.3,
+    "wave3_rebuild_binary_bytes": 1079144
   },
   "scan_summary": {
     "src_world": {
@@ -20,31 +22,36 @@
       "all_15_families": 3010
     },
     "wasm_ops": {
-      "files": 10,
-      "fast": 636,
-      "all_15_families": 3190
+      "files": 14,
+      "fast": 865,
+      "all_15_families": 5004
     },
-    "total_files": 21,
-    "total_all_15_families": 6200,
+    "wave3_new_leaves": {
+      "files": 4,
+      "fast": 229,
+      "all_15_families": 1814
+    },
+    "total_files": 25,
+    "total_all_15_families": 8014,
     "static_equivalents_detected": 0,
-    "schemata_emitted": "21/21 (rc=0)"
+    "schemata_emitted": "25/25 (rc=0)"
   },
-  "harness": "Combined baseline + extra suites: world_test.aln (57) + pit_world_extra_test.aln (34) = 91 assertions; ops_leaf_test.aln (46) + pit_ops_extra_test.aln (17 groups) across all 10 wasm/ops leaves",
+  "harness": "Combined baseline + extra suites: world_test.aln (57) + pit_world_extra_test.aln (34) = 91 assertions; ops_leaf_test.aln (60) + pit_ops_extra_test.aln (21 groups) across all 14 wasm/ops leaves",
   "totals": {
-    "modules": 21,
-    "total_mutants": 1107,
-    "killed": 927,
+    "modules": 25,
+    "total_mutants": 1336,
+    "killed": 1129,
     "timeout": 3,
-    "survived": 177,
+    "survived": 204,
     "unviable": 0,
     "equivalent_pruned_static": 0,
-    "equivalent_triaged_manual": 60,
+    "equivalent_triaged_manual": 87,
     "real_test_gaps": 117,
-    "score_bps": 8401,
-    "score_pct": 84.01,
-    "effective_score_pct": 88.83,
-    "elapsed_ms": 787545,
-    "mutants_per_sec": 1.406,
+    "score_bps": 8473,
+    "score_pct": 84.73,
+    "effective_score_pct": 90.63,
+    "elapsed_ms": 816977,
+    "mutants_per_sec": 1.635,
     "max_rss_bytes": 508297216,
     "peak_footprint_bytes": 6832512
   },
@@ -62,16 +69,28 @@
       "mutants_per_sec": 0.832
     },
     "wasm_ops": {
-      "modules": 10,
-      "total": 636,
-      "killed": 480,
+      "modules": 14,
+      "total": 865,
+      "killed": 682,
       "timeout": 1,
-      "survived": 155,
-      "equivalent_triaged_manual": 41,
-      "score_pct": 75.63,
-      "effective_score_pct": 80.84,
-      "elapsed_ms": 221248,
-      "mutants_per_sec": 2.875
+      "survived": 182,
+      "equivalent_triaged_manual": 68,
+      "score_pct": 78.96,
+      "effective_score_pct": 85.7,
+      "elapsed_ms": 250680,
+      "mutants_per_sec": 3.451
+    },
+    "wave3_new_leaves": {
+      "modules": 4,
+      "total": 229,
+      "killed": 202,
+      "timeout": 0,
+      "survived": 27,
+      "equivalent_triaged_manual": 27,
+      "score_pct": 88.21,
+      "effective_score_pct": 100,
+      "elapsed_ms": 29432,
+      "mutants_per_sec": 7.781
     }
   },
   "deep_all15_sample": {
@@ -154,7 +173,7 @@
           "classification": "equivalent"
         }
       ],
-      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c)"
+      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c); unchanged source verified in 3923292"
     },
     {
       "target": "src/world/attribution_evals.aln",
@@ -187,7 +206,7 @@
           "classification": "equivalent"
         }
       ],
-      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c)"
+      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c); unchanged source verified in 3923292"
     },
     {
       "target": "src/world/comic_case_study.aln",
@@ -209,7 +228,7 @@
       "peak_footprint_bytes": 6799744,
       "attestation_sha256": "d11c0d96e54d250be6d97a69d9bfffa697829334e49cf9db46647cd111e16691",
       "survived_mutants": [],
-      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c)"
+      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c); unchanged source verified in 3923292"
     },
     {
       "target": "src/world/comic_pipeline.aln",
@@ -231,7 +250,7 @@
       "peak_footprint_bytes": 5931392,
       "attestation_sha256": "0752b067fc2c04b796374f299d2bb537415582b21210acc0063543b1bc8cc1b8",
       "survived_mutants": [],
-      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c)"
+      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c); unchanged source verified in 3923292"
     },
     {
       "target": "src/world/dag_state_core.aln",
@@ -253,7 +272,7 @@
       "peak_footprint_bytes": 6095232,
       "attestation_sha256": "2c29b68783277e18d3cbe2ac26389a95016091611874eaf5119c7675608d6d45",
       "survived_mutants": [],
-      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c)"
+      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c); unchanged source verified in 3923292"
     },
     {
       "target": "src/world/governance_gates.aln",
@@ -286,7 +305,7 @@
           "classification": "equivalent"
         }
       ],
-      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c)"
+      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c); unchanged source verified in 3923292"
     },
     {
       "target": "src/world/hot_api_mcp_plane.aln",
@@ -308,12 +327,12 @@
       "peak_footprint_bytes": 5980544,
       "attestation_sha256": "a009d9115a2a0362113e1ef6cce4eb88abdf49bc8432aa0ea7f427c02fe48a94",
       "survived_mutants": [],
-      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c)"
+      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c); unchanged source verified in 3923292"
     },
     {
       "target": "src/world/lww_replica_sync.aln",
       "preset": "fast",
-      "source_commit": "9c2955c (Round 4 live execution)",
+      "source_commit": "9c2955c (Round 4 live execution); unchanged source verified in 3923292",
       "total": 69,
       "killed": 63,
       "timeout": 1,
@@ -414,7 +433,7 @@
           "classification": "equivalent"
         }
       ],
-      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c)"
+      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c); unchanged source verified in 3923292"
     },
     {
       "target": "src/world/typesetting_export_worker.aln",
@@ -527,12 +546,12 @@
           "classification": "equivalent"
         }
       ],
-      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c)"
+      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c); unchanged source verified in 3923292"
     },
     {
       "target": "src/world/ucg_ip_graph.aln",
       "preset": "fast",
-      "source_commit": "9c2955c (Round 4 live execution)",
+      "source_commit": "9c2955c (Round 4 live execution); unchanged source verified in 3923292",
       "total": 73,
       "killed": 70,
       "timeout": 0,
@@ -585,7 +604,7 @@
     {
       "target": "wasm/ops/comic_audio_wav.aln",
       "preset": "fast",
-      "source_commit": "9c2955c (Round 4 live execution)",
+      "source_commit": "9c2955c (Round 4 live execution); unchanged source verified in 3923292",
       "total": 8,
       "killed": 5,
       "timeout": 0,
@@ -634,6 +653,161 @@
           "classification": "equivalent"
         }
       ]
+    },
+    {
+      "target": "wasm/ops/comic_brush_stroke.aln",
+      "preset": "fast",
+      "total": 53,
+      "killed": 41,
+      "timeout": 0,
+      "survived": 12,
+      "unviable": 0,
+      "equivalent_pruned_static": 0,
+      "equivalent_triaged_manual": 12,
+      "real_test_gaps": 0,
+      "score_bps": 7735,
+      "score_pct": 77.36,
+      "effective_score_pct": 100,
+      "elapsed_ms": 7057,
+      "mutants_per_sec": 7.51,
+      "max_rss_bytes": 121765888,
+      "peak_footprint_bytes": 5964160,
+      "attestation_sha256": "3175f1f7c3877357906a67555c8a650ccc5765476d51a1cc13344f66ed94536e",
+      "survived_mutants": [
+        {
+          "id": 1,
+          "line": 23,
+          "col": 45,
+          "kind": "boundary",
+          "fn": "i-min",
+          "orig": "fx<=",
+          "repl": "fx<",
+          "classification": "equivalent",
+          "reason": "i-min: equal arms when a==b"
+        },
+        {
+          "id": 3,
+          "line": 24,
+          "col": 45,
+          "kind": "boundary",
+          "fn": "i-max",
+          "orig": "fx>=",
+          "repl": "fx>",
+          "classification": "equivalent",
+          "reason": "i-max: equal arms when a==b"
+        },
+        {
+          "id": 32,
+          "line": 74,
+          "col": 26,
+          "kind": "boundary",
+          "fn": "smooth-pt",
+          "orig": "fx>",
+          "repl": "fx>=",
+          "classification": "equivalent",
+          "reason": "smooth-pt: taper-n==0 implies (fx< dist 0) is always false (dist>=0)"
+        },
+        {
+          "id": 36,
+          "line": 81,
+          "col": 10,
+          "kind": "boundary",
+          "fn": "build-svg-loop",
+          "orig": "fx>=",
+          "repl": "fx>",
+          "classification": "equivalent",
+          "reason": "build-svg-loop: called only for n>=3 from i=2; line 87 returns at i==n-1"
+        },
+        {
+          "id": 40,
+          "line": 103,
+          "col": 28,
+          "kind": "cond_neg",
+          "fn": "brush-stroke-svg-path",
+          "orig": "and",
+          "repl": "or",
+          "classification": "equivalent",
+          "reason": "brush-stroke-svg-path: taper-n affects only pressure, unused by SVG path"
+        },
+        {
+          "id": 41,
+          "line": 103,
+          "col": 33,
+          "kind": "boundary",
+          "fn": "brush-stroke-svg-path",
+          "orig": "fx>",
+          "repl": "fx>=",
+          "classification": "equivalent",
+          "reason": "brush-stroke-svg-path: taper-n affects only pressure, unused by SVG path"
+        },
+        {
+          "id": 42,
+          "line": 103,
+          "col": 33,
+          "kind": "cond_neg",
+          "fn": "brush-stroke-svg-path",
+          "orig": "fx>",
+          "repl": "fx<=",
+          "classification": "equivalent",
+          "reason": "brush-stroke-svg-path: taper-n affects only pressure, unused by SVG path"
+        },
+        {
+          "id": 43,
+          "line": 103,
+          "col": 47,
+          "kind": "boundary",
+          "fn": "brush-stroke-svg-path",
+          "orig": "fx>=",
+          "repl": "fx>",
+          "classification": "equivalent",
+          "reason": "brush-stroke-svg-path: taper-n affects only pressure, unused by SVG path"
+        },
+        {
+          "id": 44,
+          "line": 103,
+          "col": 47,
+          "kind": "cond_neg",
+          "fn": "brush-stroke-svg-path",
+          "orig": "fx>=",
+          "repl": "fx<",
+          "classification": "equivalent",
+          "reason": "brush-stroke-svg-path: taper-n affects only pressure, unused by SVG path"
+        },
+        {
+          "id": 49,
+          "line": 151,
+          "col": 30,
+          "kind": "cond_neg",
+          "fn": "brush-stroke-json",
+          "orig": "and",
+          "repl": "or",
+          "classification": "equivalent",
+          "reason": "brush-stroke-json: taper==0 or n<3 (taper<=50) yields taper-n=1, identity sp*1/1"
+        },
+        {
+          "id": 50,
+          "line": 151,
+          "col": 35,
+          "kind": "boundary",
+          "fn": "brush-stroke-json",
+          "orig": "fx>",
+          "repl": "fx>=",
+          "classification": "equivalent",
+          "reason": "brush-stroke-json: taper==0 yields taper-n=1, identity sp*1/1"
+        },
+        {
+          "id": 52,
+          "line": 151,
+          "col": 49,
+          "kind": "boundary",
+          "fn": "brush-stroke-json",
+          "orig": "fx>=",
+          "repl": "fx>",
+          "classification": "equivalent",
+          "reason": "brush-stroke-json: n==3 with taper<=50 gives floor(3*taper/100)<=1, so taper-n=1"
+        }
+      ],
+      "source_commit": "3923292 (Wave 3 live execution)"
     },
     {
       "target": "wasm/ops/comic_camera_3d.aln",
@@ -716,12 +890,12 @@
           "classification": "equivalent"
         }
       ],
-      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c)"
+      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c); unchanged source verified in 3923292"
     },
     {
       "target": "wasm/ops/comic_color_contrast.aln",
       "preset": "fast",
-      "source_commit": "9c2955c (Round 4 live execution)",
+      "source_commit": "9c2955c (Round 4 live execution); unchanged source verified in 3923292",
       "total": 103,
       "killed": 81,
       "timeout": 0,
@@ -962,9 +1136,76 @@
       ]
     },
     {
+      "target": "wasm/ops/comic_layer_stack.aln",
+      "preset": "fast",
+      "total": 72,
+      "killed": 68,
+      "timeout": 0,
+      "survived": 4,
+      "unviable": 0,
+      "equivalent_pruned_static": 0,
+      "equivalent_triaged_manual": 4,
+      "real_test_gaps": 0,
+      "score_bps": 9444,
+      "score_pct": 94.44,
+      "effective_score_pct": 100,
+      "elapsed_ms": 9375,
+      "mutants_per_sec": 7.68,
+      "max_rss_bytes": 124518400,
+      "peak_footprint_bytes": 6144384,
+      "attestation_sha256": "d29728ed2cae59bb20c2b74566496a3116117621b579236314d1f474e9496ed8",
+      "survived_mutants": [
+        {
+          "id": 1,
+          "line": 26,
+          "col": 45,
+          "kind": "boundary",
+          "fn": "i-min",
+          "orig": "fx<=",
+          "repl": "fx<",
+          "classification": "equivalent",
+          "reason": "i-min: equal arms when a==b"
+        },
+        {
+          "id": 54,
+          "line": 146,
+          "col": 27,
+          "kind": "boundary",
+          "fn": "flatten-loop",
+          "orig": "fx>",
+          "repl": "fx>=",
+          "classification": "equivalent",
+          "reason": "flatten-loop: cx+w==cw gives cw-cx==w"
+        },
+        {
+          "id": 56,
+          "line": 147,
+          "col": 27,
+          "kind": "boundary",
+          "fn": "flatten-loop",
+          "orig": "fx>",
+          "repl": "fx>=",
+          "classification": "equivalent",
+          "reason": "flatten-loop: cy+h==ch gives ch-cy==h"
+        },
+        {
+          "id": 68,
+          "line": 183,
+          "col": 26,
+          "kind": "boundary",
+          "fn": "layer-stack-flatten-json",
+          "orig": "fx>=",
+          "repl": "fx>",
+          "classification": "equivalent",
+          "reason": "layer-stack-flatten-json: has-fx-blend is set only when emitted>=1, so tag!=100"
+        }
+      ],
+      "source_commit": "3923292 (Wave 3 live execution)"
+    },
+    {
       "target": "wasm/ops/comic_panel_qc.aln",
       "preset": "fast",
-      "source_commit": "9c2955c (Round 4 live execution)",
+      "source_commit": "9c2955c (Round 4 live execution); unchanged source verified in 3923292",
       "total": 173,
       "killed": 137,
       "timeout": 0,
@@ -1345,9 +1586,131 @@
       ]
     },
     {
+      "target": "wasm/ops/comic_panel_templates.aln",
+      "preset": "fast",
+      "total": 50,
+      "killed": 41,
+      "timeout": 0,
+      "survived": 9,
+      "unviable": 0,
+      "equivalent_pruned_static": 0,
+      "equivalent_triaged_manual": 9,
+      "real_test_gaps": 0,
+      "score_bps": 8200,
+      "score_pct": 82,
+      "effective_score_pct": 100,
+      "elapsed_ms": 6006,
+      "mutants_per_sec": 8.325,
+      "max_rss_bytes": 93077504,
+      "peak_footprint_bytes": 6144384,
+      "attestation_sha256": "47ba52f12a845b5cb1d710cfbf64280502ed84221475c7855edc6fd1d6866241",
+      "survived_mutants": [
+        {
+          "id": 1,
+          "line": 12,
+          "col": 45,
+          "kind": "boundary",
+          "fn": "i-min",
+          "orig": "fx<=",
+          "repl": "fx<",
+          "classification": "equivalent",
+          "reason": "i-min: equal arms when a==b"
+        },
+        {
+          "id": 3,
+          "line": 36,
+          "col": 21,
+          "kind": "boundary",
+          "fn": "panel-json",
+          "orig": "fx<=",
+          "repl": "fx<",
+          "classification": "equivalent",
+          "reason": "panel-json: caller validates panel h>=12>0; unreachable defensive guard"
+        },
+        {
+          "id": 4,
+          "line": 36,
+          "col": 21,
+          "kind": "cond_neg",
+          "fn": "panel-json",
+          "orig": "fx<=",
+          "repl": "fx>",
+          "classification": "equivalent",
+          "reason": "panel-json: caller validates panel h>=12>0; unreachable defensive guard"
+        },
+        {
+          "id": 9,
+          "line": 134,
+          "col": 11,
+          "kind": "boundary",
+          "fn": "template-layout-json",
+          "orig": "fx<",
+          "repl": "fx<=",
+          "classification": "equivalent",
+          "reason": "template-layout-json: template-panel-count returns {-1,3,4,6}, never 0"
+        },
+        {
+          "id": 27,
+          "line": 139,
+          "col": 15,
+          "kind": "boundary",
+          "fn": "template-layout-json",
+          "orig": "fx>=",
+          "repl": "fx>",
+          "classification": "equivalent",
+          "reason": "template-layout-json: 2m+3g==ch implies (ch-2m-3g)/4==0<12, subsumed by L141"
+        },
+        {
+          "id": 36,
+          "line": 160,
+          "col": 25,
+          "kind": "boundary",
+          "fn": "map-loop",
+          "orig": "fx<=",
+          "repl": "fx<",
+          "classification": "equivalent",
+          "reason": "map-loop: i==dst-n gives ((dst-n-1) mod dst-n)+1 == dst-n"
+        },
+        {
+          "id": 40,
+          "line": 172,
+          "col": 11,
+          "kind": "boundary",
+          "fn": "template-reflow-json",
+          "orig": "fx<",
+          "repl": "fx<=",
+          "classification": "equivalent",
+          "reason": "template-reflow-json: template-panel-count returns {-1,3,4,6}, never 0"
+        },
+        {
+          "id": 47,
+          "line": 175,
+          "col": 28,
+          "kind": "boundary",
+          "fn": "template-reflow-json",
+          "orig": "fx<",
+          "repl": "fx<=",
+          "classification": "equivalent",
+          "reason": "template-reflow-json: src-count==dst-n yields dst-n-src-count==0"
+        },
+        {
+          "id": 49,
+          "line": 176,
+          "col": 29,
+          "kind": "boundary",
+          "fn": "template-reflow-json",
+          "orig": "fx>",
+          "repl": "fx>=",
+          "classification": "equivalent",
+          "reason": "template-reflow-json: src-count==dst-n yields src-count-dst-n==0"
+        }
+      ],
+      "source_commit": "3923292 (Wave 3 live execution)"
+    },
+    {
       "target": "wasm/ops/comic_pdf_booklet.aln",
       "preset": "fast",
-      "source_commit": "9c2955c (Round 4 live execution)",
+      "source_commit": "9c2955c (Round 4 live execution); unchanged source verified in 3923292",
       "total": 23,
       "killed": 21,
       "timeout": 0,
@@ -1390,7 +1753,7 @@
     {
       "target": "wasm/ops/comic_prompt_budget.aln",
       "preset": "fast",
-      "source_commit": "9c2955c (Round 4 live execution)",
+      "source_commit": "9c2955c (Round 4 live execution); unchanged source verified in 3923292",
       "total": 59,
       "killed": 52,
       "timeout": 0,
@@ -1541,12 +1904,57 @@
           "classification": "equivalent"
         }
       ],
-      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c)"
+      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c); unchanged source verified in 3923292"
+    },
+    {
+      "target": "wasm/ops/comic_recipe_graph.aln",
+      "preset": "fast",
+      "total": 54,
+      "killed": 52,
+      "timeout": 0,
+      "survived": 2,
+      "unviable": 0,
+      "equivalent_pruned_static": 0,
+      "equivalent_triaged_manual": 2,
+      "real_test_gaps": 0,
+      "score_bps": 9629,
+      "score_pct": 96.3,
+      "effective_score_pct": 100,
+      "elapsed_ms": 6994,
+      "mutants_per_sec": 7.721,
+      "max_rss_bytes": 122224640,
+      "peak_footprint_bytes": 5915008,
+      "attestation_sha256": "e1d2e6a5a1671c5c2940e28e5468f37b99422b1dc9f9938048d652e182bfec3c",
+      "survived_mutants": [
+        {
+          "id": 43,
+          "line": 97,
+          "col": 11,
+          "kind": "boundary",
+          "fn": "json-esc-span",
+          "orig": "fx<",
+          "repl": "fx<=",
+          "classification": "equivalent",
+          "reason": "json-esc-span: span-start==n yields (sub s n n)==\"\", so (cat acc \"\")==acc"
+        },
+        {
+          "id": 45,
+          "line": 106,
+          "col": 23,
+          "kind": "boundary",
+          "fn": "json-esc-span",
+          "orig": "fx<",
+          "repl": "fx<=",
+          "classification": "equivalent",
+          "reason": "json-esc-span: b==32 (\" \") escaped to \" \" is identical to unescaped"
+        }
+      ],
+      "source_commit": "3923292 (Wave 3 live execution)"
     },
     {
       "target": "wasm/ops/comic_text_qc.aln",
       "preset": "fast",
-      "source_commit": "9c2955c (Round 4 live execution)",
+      "source_commit": "9c2955c (Round 4 live execution); unchanged source verified in 3923292",
       "total": 108,
       "killed": 69,
       "timeout": 1,
@@ -1949,7 +2357,7 @@
     {
       "target": "wasm/ops/comic_weighted_scorer.aln",
       "preset": "fast",
-      "source_commit": "9c2955c (Round 4 live execution)",
+      "source_commit": "9c2955c (Round 4 live execution); unchanged source verified in 3923292",
       "total": 140,
       "killed": 103,
       "timeout": 0,
@@ -2359,7 +2767,7 @@
       "peak_footprint_bytes": 2163072,
       "attestation_sha256": "1b18e7a9062241f40b8003d7d2976e0a2d4449abdeb3e3e2d62f25f571127349",
       "survived_mutants": [],
-      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c)"
+      "source_commit": "bc1e5ca (unchanged source verified in 9c2955c); unchanged source verified in 3923292"
     }
   ]
 }
