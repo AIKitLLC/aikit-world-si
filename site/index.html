@@ -32,6 +32,7 @@
         <button class="btn btn-sm mono" id="btn-runtimes" type="button" title="Alien Web WASM, alien-candle, dllm-alien, liteca-alien &amp; BYO LLM">Runtimes</button>
         <button class="pill pill-ok mono" id="sync-status-pill" type="button" style="cursor:pointer;" title="Open Sync & R2 Settings">LWW: Initializing...</button>
         <a class="btn btn-sm mono" href="./architecture.html">Architecture</a>
+        <a class="btn btn-sm mono" href="./benchmarks.html">Benchmarks (10x30)</a>
         <button class="btn btn-sm mono" id="lang-toggle" type="button" title="Switch language (Tiếng Việt / English)" aria-label="Switch language (Tiếng Việt / English)">VI / EN</button>
         <button class="btn btn-sm" id="theme-toggle" type="button" aria-label="Toggle theme">Theme</button>
       </div>
@@ -197,6 +198,7 @@
       <div class="mono">
         <a href="./admin.html">Admin &amp; Models</a> &middot;
         <a href="./architecture.html">Architecture &amp; ARCADE</a> &middot;
+        <a href="./benchmarks.html">Benchmarks (10x30)</a> &middot;
         <a href="./mcp.html">MCP Guide</a> &middot;
         <a href="./llms.txt">llms.txt</a> &middot;
         <a href="./onboard.md">onboard.md</a>
@@ -296,7 +298,7 @@
 
       <div class="card-subtle" style="margin-bottom:0.65rem;">
         <div class="row-between">
-          <div><strong>0. <code>comic-studio-ops.wasm</code></strong> <span class="tiny">— 5 leaf libs: <code>text_qc</code> + <code>pdf_booklet</code> (JPEG PDF) + <code>audio_wav</code> + <code>zip_guard</code> + <code>camera_3d</code> (260 KB, 0 imports)</span></div>
+          <div><strong>0. <code>comic-studio-ops.wasm</code></strong> <span class="tiny">— 9 leaf libs: <code>text_qc</code> + <code>pdf_booklet</code> (JPEG PDF) + <code>audio_wav</code> + <code>zip_guard</code> + <code>camera_3d</code> + <code>weighted_scorer</code> + <code>color_contrast</code> + <code>panel_qc</code> + <code>prompt_budget</code> (266 KB, ABI v3, 0 imports)</span></div>
           <span class="pill mono pill-ok" id="rt-ops-pill">bundled</span>
         </div>
         <div class="tiny mono" style="margin:0.3rem 0;">Pure-Alien leaf libraries under <code>wasm/ops/</code> — powers 6-Gram Gate, Pacing, Illustrated <code>%PDF-1.7</code>, <code>RIFF/WAVE</code>, anti-CVE <code>.CBZ</code> &amp; Step 4 3D Camera Rig!</div>
@@ -388,13 +390,11 @@
   <script src="./runtimes/studio-ops/comic-studio-ops-sdk.js"></script>
   <script src="./runtimes/raster/comic-raster-sdk.js"></script>
   <script src="./pro_panel_renderer.js"></script>
-  <script src="./studio_skills_scorer.js"></script>
   <script src="./alien_runtimes.js"></script>
   <script src="./studio_exports.js"></script>
   <script src="./studio_client_lib.js"></script>
   <script src="./app.js"></script>
-  <script src="./studio_stage3d.js"></script>
   <script src="./studio_pro_addons.js"></script>
-  <script src="./studio_i18n.js"></script>
+  <script src="./studio_i18n.js" defer></script>
 </body>
 </html>
