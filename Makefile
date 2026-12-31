@@ -67,6 +67,7 @@ test-fast: build-wasm
 	fi
 	node scripts/verify_contracts_and_redteam.mjs
 	node tests/cloudflare_r2_worker_test.mjs
+	node tests/floorplan_compiler_test.mjs
 
 check-arch:
 	$(PYTHON) tools/arcade_alien.py check --min-balanced 0.85

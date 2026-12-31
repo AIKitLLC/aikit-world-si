@@ -322,6 +322,7 @@ export function buildAdxManifest(origin = "") {
       { method: "GET|PUT", path: "/v1/studio/episodes/:id/stage3d", description: "Read or save Stage-3D Scene IR (stage3d.scene.v1)" },
       { method: "POST", path: "/v1/studio/episodes/:id/stage3d/compile", description: "Compile bob-alien .pipe script, 2D keypoints, and 2-pass enhance plan" },
       { method: "POST", path: "/v1/studio/episodes/:id/stage3d/capture-panel", description: "Capture Stage-3D keyframe, projected keypoints, and optional render onto panel" },
+      { method: "POST", path: "/v1/stage3d/floorplan-compile", description: "Compile FloorPlanGraphV1 (or osm_footprint_v1) into extruded bob-alien .pipe, collision-free walkthrough rail, 2D SVG preview & #41 detailInventory" },
       { method: "GET", path: "/v1/studio/episodes/:id/scorecard", description: "3-level 16-axis comic quality scorecard" },
       { method: "POST", path: "/v1/studio/episodes/:id/refine-step", description: "Strict monotone auto-refinement step" },
       { method: "GET", path: "/v1/studio/episodes/:id/qc", description: "WASM OODA continuity QC evaluation" },
