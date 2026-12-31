@@ -10,6 +10,7 @@ import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { createDefaultAdminConfig, normalizeAdminConfig } from "../cloud/studio_admin_config.mjs";
 import { createDefaultContentCatalog, normalizeContentCatalog } from "../cloud/studio_content_catalog.mjs";
+import { compileStepSkillsPrompt, createDefaultSkills, normalizeSkillsList } from "../cloud/studio_skills.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const WORKER_BIN = path.join(ROOT, "build", "alien_browser_worker");
@@ -51,6 +52,13 @@ try {
   const cat = createDefaultContentCatalog();
   assert.ok(cat.contentTypes.some((c) => c.id === "x-tech-news-card"), "x-tech-news-card must exist");
   assert.ok(cat.contentTypes.some((c) => c.id === "comic-webtoon"), "comic-webtoon must exist");
+  const film = cat.contentTypes.find((c) => c.id === "cinetic-motion-film");
+  assert.ok(film, "cinetic-motion-film must exist");
+  for (const id of film.defaultChannels) {
+    assert.ok(cat.channels.find((ch) => ch.id === id)?.contentTypeIds.includes(film.id), `${id} must accept ${film.id}`);
+  }
+  assert.deepEqual(normalizeSkillsList(createDefaultSkills()), createDefaultSkills(), "default skills must survive normalization unchanged");
+  assert.match(compileStepSkillsPrompt(createDefaultSkills(), 7), /cinetic-motion-director/);
   assert.ok(cat.providerTypes.some((p) => p.id === "alien-browser-session"), "alien-browser-session provider must exist");
   assert.ok(cat.channels.some((ch) => ch.id === "x-twitter"), "x-twitter channel must exist");
 

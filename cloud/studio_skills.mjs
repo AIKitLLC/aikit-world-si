@@ -275,6 +275,29 @@ export function createDefaultSkills() {
         "Every remediation suggestion must name its target step (1–7) and skill ID."
       ],
       outputFormat: "JSON object { eligible: boolean, grade, compositeBps, wasmOodaBps, blockers: string[], advisories: string[], nextActions: [] }",
+    },
+    {
+      id: "cinetic-motion-director",
+      name: "Cinetic Motion Director",
+      category: "cinematography",
+      version: "1.0.0",
+      steps: [7],
+      enabled: true,
+      priority: 84,
+      description: "Directs motion teasers and launch films where the movement carries the point. Method adapted from Cinetic Studio (MIT, github.com/Leonxlnx/cinetic).",
+      systemDirectives: "Decide what the viewer should understand and which visible change shows it. Open within two seconds on an action, its consequence, or a question the episode answers. Give words a job in the picture: change one word in place, open a gap that becomes the next image, or run a real figure. Cut as soon as a frame has proved its point, then hold a clean still ending.",
+      rubric: [
+        "The point is clear with the sound off and with the captions hidden.",
+        "Each on-screen line is one thought of at most 7 words and stays up long enough to read.",
+        "At least three different moves appear, and no move repeats only for decoration.",
+        "The final mark holds still for 1 to 1.5 seconds."
+      ],
+      constraints: [
+        "Never invent figures, quotes, or release claims; count only numbers supplied in the brief.",
+        "Derive every pose from the frame number so an export never drops or repeats a frame.",
+        "Use music and sound only with a recorded license and credit."
+      ],
+      outputFormat: "JSON object { aspectRatio, fps, shots: [{ move: 'stagger'|'rewrite'|'slot'|'count', text, from, to, seconds }] }"
     }
   ];
 }
