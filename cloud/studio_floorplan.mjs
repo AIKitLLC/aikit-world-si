@@ -417,8 +417,22 @@ export function buildWalkthroughCameraRail(graph, solidWallSegs, openingWorld, o
     }
   }
 
-  // Dense 0.05m collision verification against all full-height solid wall segments
-  const fullWalls = solidWallSegs.filter((s) => s.kind === "solid");
+  // Dense 0.05m collision verification against all full-height solid wall segments (AABB-accelerated)
+  const fullWalls = solidWallSegs
+    .filter((s) => s.kind === "solid")
+    .map((s) => ({
+      a: s.a, b: s.b,
+      minX: Math.min(s.a[0], s.b[0]), maxX: Math.max(s.a[0], s.b[0]),
+      minY: Math.min(s.a[1], s.b[1]), maxY: Math.max(s.a[1], s.b[1])
+    }));
+  const doorZones = doors.map((dr) => {
+    const r = dr.width_m * 0.55;
+    return {
+      a: dr.a, b: dr.b, r,
+      minX: Math.min(dr.a[0], dr.b[0]) - r, maxX: Math.max(dr.a[0], dr.b[0]) + r,
+      minY: Math.min(dr.a[1], dr.b[1]) - r, maxY: Math.max(dr.a[1], dr.b[1]) + r
+    };
+  });
   let minWallClearance = Infinity;
   let totalDist = 0;
   let sampleCount = 0;
@@ -428,14 +442,27 @@ export function buildWalkthroughCameraRail(graph, solidWallSegs, openingWorld, o
     const d = ptDist(a, b);
     totalDist += d;
     const steps = Math.max(1, Math.ceil(d / 0.05));
+    const invSteps = 1 / steps;
     for (let s = 0; s <= steps; s++) {
-      const t = s / steps;
-      const p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-      const inDoorClearanceZone = doors.some((dr) => pointToSegDist2D(p, dr.a, dr.b) <= dr.width_m * 0.55);
-      if (inDoorClearanceZone) continue;
+      const t = s * invSteps;
+      const px = a[0] + (b[0] - a[0]) * t;
+      const py = a[1] + (b[1] - a[1]) * t;
+      let inDoor = false;
+      for (let di = 0; di < doorZones.length; di++) {
+        const dz = doorZones[di];
+        if (px >= dz.minX && px <= dz.maxX && py >= dz.minY && py <= dz.maxY &&
+            pointToSegDist2D([px, py], dz.a, dz.b) <= dz.r) {
+          inDoor = true;
+          break;
+        }
+      }
+      if (inDoor) continue;
       sampleCount++;
-      for (const wl of fullWalls) {
-        const dist = pointToSegDist2D(p, wl.a, wl.b);
+      const bound = minWallClearance;
+      for (let wi = 0; wi < fullWalls.length; wi++) {
+        const wl = fullWalls[wi];
+        if (px + bound < wl.minX || px - bound > wl.maxX || py + bound < wl.minY || py - bound > wl.maxY) continue;
+        const dist = pointToSegDist2D([px, py], wl.a, wl.b);
         if (dist < minWallClearance) minWallClearance = dist;
       }
     }

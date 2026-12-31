@@ -139,6 +139,8 @@ function make20RoomGrid() {
 const grid20 = make20RoomGrid();
 assert.equal(grid20.rooms.length, 20);
 assert.equal(grid20.walls.length, 80);
+// Warmup V8 JIT before measuring steady-state edge Worker compile CPU
+for (let w = 0; w < 5; w++) compileFloorPlanToPipe(grid20);
 const times = [];
 let lastOut = null;
 for (let i = 0; i < 25; i++) {
