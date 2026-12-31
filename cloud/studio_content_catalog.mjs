@@ -6,6 +6,8 @@
 import { httpError, sanitizeObject, stripBidiAndControls } from "./studio_validators.mjs";
 
 const CONTENT_CATALOG_KEY = "studio/content-catalog.json";
+/** wired: Studio can call it. experimental: runs, but not for real output. not-wired: listed for planning only. */
+const PROVIDER_STAGES = new Set(["wired", "experimental", "not-wired"]);
 const SECRET_KEYS = new Set([
   "apikey", "api_key", "byokey", "byo_key", "secret", "token", "password",
   "authorization", "cookie", "cookies", "cookieheader", "storagestate", "sessiontoken"
@@ -173,7 +175,8 @@ export function createDefaultContentCatalog() {
         supportsStreaming: true,
         supportsVision: false,
         uncensoredReady: true,
-        description: "Runs latest uncensored Qwen3-8B-abliterated-v2 Q4_0 locally on Apple Silicon Metal 4."
+        description: "Runs latest uncensored Qwen3-8B-abliterated-v2 Q4_0 locally on Apple Silicon Metal 4.",
+        stage: "wired"
       },
       {
         id: "dllm-alien-http",
@@ -184,7 +187,8 @@ export function createDefaultContentCatalog() {
         supportsStreaming: false,
         supportsVision: false,
         uncensoredReady: false,
-        description: "Fast-dLLM-v2-7B surgical prefix/suffix infill on Apple M5 Pro."
+        description: "Fast-dLLM-v2-7B surgical prefix/suffix infill on Apple M5 Pro. Text only: block diffusion over tokens, it cannot draw pictures.",
+        stage: "wired"
       },
       {
         id: "alien-browser-session",
@@ -195,7 +199,8 @@ export function createDefaultContentCatalog() {
         supportsStreaming: false,
         supportsVision: true,
         uncensoredReady: false,
-        description: "Uses Pure-Alien AlienBrowser 1P CookieJar with sanctioned local Chrome-imported sessions for ChatGPT, Claude, Gemini, Midjourney, or X."
+        description: "Uses Pure-Alien AlienBrowser 1P CookieJar with sanctioned local Chrome-imported sessions for ChatGPT, Claude, Gemini, Midjourney, or X.",
+        stage: "wired"
       },
       {
         id: "byo-openai",
@@ -206,18 +211,56 @@ export function createDefaultContentCatalog() {
         supportsStreaming: true,
         supportsVision: true,
         uncensoredReady: false,
-        description: "Bring-your-own API endpoint with keys stored strictly in browser localStorage."
+        description: "Bring-your-own API endpoint with keys stored strictly in browser localStorage.",
+        stage: "wired"
       },
       {
         id: "liteca-alien-wasm",
-        label: "LiteCa-DiT / Diffusion Artwork",
+        label: "LiteCa-DiT (experimental demo)",
         category: "image-diffusion",
         authMode: "local-wasm",
         endpoint: "./runtimes/liteca/liteca-alien.wasm",
         supportsStreaming: false,
         supportsVision: false,
         uncensoredReady: true,
-        description: "Zero-import Pure-Alien DiT/MMDiT WASM renderer & local enhancer pipeline."
+        description: "Pure-Alien DiT/MMDiT WASM demo. The denoiser runs on synthetic weights and does not read prompts, so it cannot draw a described scene yet.",
+        stage: "experimental"
+      },
+      {
+        id: "flux-klein-local",
+        label: "FLUX.2 klein 4B on this Mac (mflux)",
+        category: "image-diffusion",
+        authMode: "local-cli",
+        endpoint: "",
+        supportsStreaming: false,
+        supportsVision: true,
+        uncensoredReady: false,
+        description: "Free local picture engine with reference images, run from the mflux command line on Apple Silicon. No HTTP endpoint, so Studio cannot start it yet.",
+        stage: "not-wired"
+      },
+      {
+        id: "gemini-image",
+        label: "Google Gemini Image (own key)",
+        category: "image-diffusion",
+        authMode: "user-api-key",
+        endpoint: "https://generativelanguage.googleapis.com",
+        supportsStreaming: false,
+        supportsVision: true,
+        uncensoredReady: false,
+        description: "Paid per picture with your own Google key. Studio does not call it yet; draw outside and import the file.",
+        stage: "not-wired"
+      },
+      {
+        id: "openai-image",
+        label: "OpenAI GPT Image (own key)",
+        category: "image-diffusion",
+        authMode: "user-api-key",
+        endpoint: "https://api.openai.com/v1",
+        supportsStreaming: false,
+        supportsVision: true,
+        uncensoredReady: false,
+        description: "Paid per picture with your own OpenAI key. Studio does not call it yet; draw outside and import the file.",
+        stage: "not-wired"
       },
       {
         id: "bob-alien-live",
@@ -228,7 +271,8 @@ export function createDefaultContentCatalog() {
         supportsStreaming: false,
         supportsVision: false,
         uncensoredReady: true,
-        description: "Headless 3D PNG + SVG lineart multi-pass bridge and WebGL2 showcase."
+        description: "Headless 3D PNG + SVG lineart multi-pass bridge and WebGL2 showcase.",
+        stage: "wired"
       },
       {
         id: "aikit-world-si-wasm",
@@ -239,7 +283,8 @@ export function createDefaultContentCatalog() {
         supportsStreaming: false,
         supportsVision: false,
         uncensoredReady: true,
-        description: "Zero-import AlienDB LWW, OODA QC scorecard, PDF/PNG/WAV/ZIP/3D leaf ops."
+        description: "Zero-import AlienDB LWW, OODA QC scorecard, PDF/PNG/WAV/ZIP/3D leaf ops.",
+        stage: "wired"
       }
     ],
     channels: [
@@ -376,8 +421,9 @@ export function normalizeContentCatalog(raw) {
     });
   };
 
+  const defaultStage = new Map(def.providerTypes.map((p) => [p.id, p.stage]));
   const normProviderTypes = (list) => {
-    if (!Array.isArray(list) || list.length === 0) return def.providerTypes;
+    if (!Array.isArray(list) || list.length === 0) list = def.providerTypes;
     if (list.length > 24) throw httpError("providerTypes exceeds maximum of 24 entries", 400);
     const seen = new Set();
     return list.map((item, idx) => {
@@ -394,7 +440,8 @@ export function normalizeContentCatalog(raw) {
         supportsStreaming: Boolean(item.supportsStreaming),
         supportsVision: Boolean(item.supportsVision),
         uncensoredReady: Boolean(item.uncensoredReady),
-        description: cleanStr(item.description, 320, "")
+        description: cleanStr(item.description, 320, ""),
+        stage: PROVIDER_STAGES.has(item.stage) ? item.stage : (defaultStage.get(id) || "wired")
       };
     });
   };

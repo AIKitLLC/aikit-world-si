@@ -60,6 +60,14 @@ try {
   assert.deepEqual(normalizeSkillsList(createDefaultSkills()), createDefaultSkills(), "default skills must survive normalization unchanged");
   assert.match(compileStepSkillsPrompt(createDefaultSkills(), 7), /cinetic-motion-director/);
   assert.ok(cat.providerTypes.some((p) => p.id === "alien-browser-session"), "alien-browser-session provider must exist");
+  const stageOf = (c, id) => c.providerTypes.find((p) => p.id === id)?.stage;
+  assert.equal(stageOf(cat, "alien-candle-http"), "wired");
+  assert.equal(stageOf(cat, "liteca-alien-wasm"), "experimental", "LiteCa runs synthetic weights and must not look production ready");
+  for (const id of ["flux-klein-local", "gemini-image", "openai-image"]) assert.equal(stageOf(cat, id), "not-wired", `${id} has no Studio call path yet`);
+  assert.deepEqual(normalizeContentCatalog({}).providerTypes, cat.providerTypes, "defaults must survive normalization");
+  const saved = normalizeContentCatalog({ providerTypes: [{ id: "liteca-alien-wasm", label: "Old" }, { id: "custom", label: "Mine", stage: "bogus" }] });
+  assert.equal(stageOf(saved, "liteca-alien-wasm"), "experimental", "catalogs saved before stages keep the honest stage");
+  assert.equal(stageOf(saved, "custom"), "wired");
   assert.ok(cat.channels.some((ch) => ch.id === "x-twitter"), "x-twitter channel must exist");
 
   const taintedCat = normalizeContentCatalog({
