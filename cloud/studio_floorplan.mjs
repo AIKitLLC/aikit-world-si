@@ -5,25 +5,33 @@
  * Zero external dependencies; designed for Cloudflare Workers & Node 24.
  */
 
-import { httpError, safeHex, stripBidiAndControls } from "./studio_validators.mjs";
+import { escapeXml, httpError, safeHex, stripBidiAndControls } from "./studio_validators.mjs";
 
 export const FLOORPLAN_SCHEMA = "floorplan.graph.v1";
 export const MAX_ROOMS = 64;
 export const MAX_WALLS = 256;
 export const MAX_OPENINGS = 128;
 export const MAX_PROPS = 64;
+export const MAX_POLYGON_VERTICES = 64;
 export const MIN_SEGMENT_M = 0.01;
 export const DEFAULT_EYE_HEIGHT_M = 1.6;
 export const DEFAULT_WALL_CLEARANCE_M = 0.35;
 
+const TE = new TextEncoder();
+const PIPE_RESERVED_IDS = new Set(["floor_slab", "units", "box", "world", "light", "camera", "render"]);
 const r3 = (n) => Math.round(n * 1000) / 1000;
-const clampNum = (raw, lo, hi, fb) => (Number.isFinite(Number(raw)) ? Math.max(lo, Math.min(hi, Number(raw))) : fb);
+const isFiniteNum = (v) =>
+  v !== null && v !== undefined && v !== "" && typeof v !== "boolean" && typeof v !== "object" && Number.isFinite(Number(v));
+const clampNum = (raw, lo, hi, fb) => {
+  const upper = Math.max(lo, hi);
+  const val = isFiniteNum(raw) ? Number(raw) : fb;
+  return Math.max(lo, Math.min(upper, val));
+};
 const cleanText = (raw, maxLen, fb = "") => (raw === undefined || raw === null ? fb : stripBidiAndControls(String(raw)).trim().slice(0, maxLen));
 const safeIdent = (raw, fb) => {
   const s = cleanText(raw, 40, "").toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 28);
   return !s || /^[0-9]/.test(s) ? fb : s;
 };
-const escXml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 function ptDist(a, b) {
   return Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -77,8 +85,7 @@ const SHA256_K = new Uint32Array([
   0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
 ]);
 
-function sha256HexSync(str) {
-  const bytes = new TextEncoder().encode(str);
+function sha256HexSyncBytes(bytes) {
   const bitLen = bytes.length * 8;
   const padLen = ((bytes.length + 9 + 63) & ~63);
   const buf = new Uint8Array(padLen);
@@ -126,13 +133,24 @@ export function fromOsmFootprint(rawFootprint, opts = {}) {
     throw httpError("osm_footprint_v1 requires a GeoJSON Polygon (or Feature<Polygon>) with >= 4 ring coordinates", 400);
   }
   const ring = geom.coordinates[0];
-  const pts = ring.slice(0, ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1] ? -1 : ring.length);
-  if (pts.length < 3 || pts.length > MAX_WALLS) {
-    throw httpError(`osm_footprint_v1 polygon must have 3..${MAX_WALLS} vertices`, 400);
+  for (let i = 0; i < ring.length; i++) {
+    const pt = ring[i];
+    if (!Array.isArray(pt) || pt.length < 2 || !isFiniteNum(pt[0]) || !isFiniteNum(pt[1])) {
+      throw httpError(`osm_footprint_v1 ring[${i}] must be [lon, lat] finite numbers`, 400);
+    }
+    const lon = Number(pt[0]), lat = Number(pt[1]);
+    if (lon < -180 || lon > 180 || lat < -90 || lat > 90) {
+      throw httpError(`osm_footprint_v1 ring[${i}] out of WGS84 bounds`, 400);
+    }
+  }
+  const first = ring[0], last = ring[ring.length - 1];
+  const isClosed = Number(first[0]) === Number(last[0]) && Number(first[1]) === Number(last[1]);
+  const pts = ring.slice(0, isClosed ? -1 : ring.length).map((pt) => [Number(pt[0]), Number(pt[1])]);
+  if (pts.length < 3 || pts.length > MAX_POLYGON_VERTICES) {
+    throw httpError(`osm_footprint_v1 polygon must have 3..${MAX_POLYGON_VERTICES} vertices`, 400);
   }
   let lon0 = 0, lat0 = 0;
   for (const [lon, lat] of pts) {
-    if (!Number.isFinite(lon) || !Number.isFinite(lat)) throw httpError("osm_footprint_v1 coordinates must be finite numbers", 400);
     lon0 += lon; lat0 += lat;
   }
   lon0 /= pts.length; lat0 /= pts.length;
@@ -150,7 +168,10 @@ export function fromOsmFootprint(rawFootprint, opts = {}) {
       walls.push({ wallId: `osm_w_${i + 1}`, a, b, thickness_m: thicknessM, height_m: heightM, color: "#cbd5e1" });
     }
   }
-  const firstWallLen = walls.length > 0 ? ptDist(walls[0].a, walls[0].b) : 0;
+  if (walls.length < 3) {
+    throw httpError("osm_footprint_v1 polygon must form at least 3 non-degenerate walls", 400);
+  }
+  const firstWallLen = ptDist(walls[0].a, walls[0].b);
   const openings = firstWallLen >= 1.4
     ? [{ openingId: "osm_entry_1", wallId: walls[0].wallId, kind: "door", offset_m: r3((firstWallLen - 1.0) / 2), width_m: 1.0, sill_m: 0, head_m: Math.min(2.1, heightM - 0.2) }]
     : [];
@@ -170,7 +191,7 @@ export function normalizeFloorPlanGraph(raw) {
     throw httpError("FloorPlanGraphV1 body must be a JSON object", 400);
   }
   const src = raw.osm_footprint_v1 ? fromOsmFootprint(raw.osm_footprint_v1, raw) : raw;
-  const units = String(src.units || "m").toLowerCase();
+  const units = src.units === undefined ? "m" : String(src.units).toLowerCase();
   if (units !== "m") throw httpError("FloorPlanGraphV1 units must be 'm' (meters)", 400);
 
   if (!Array.isArray(src.rooms) || src.rooms.length === 0 || src.rooms.length > MAX_ROOMS) {
@@ -186,19 +207,23 @@ export function normalizeFloorPlanGraph(raw) {
 
   const seenRooms = new Set();
   const rooms = src.rooms.map((rm, idx) => {
-    if (!rm || typeof rm !== "object") throw httpError(`rooms[${idx}] must be an object`, 400);
+    if (!rm || typeof rm !== "object" || Array.isArray(rm)) throw httpError(`rooms[${idx}] must be an object`, 400);
     const roomId = safeIdent(rm.roomId ?? rm.id, `room_${idx + 1}`);
     if (seenRooms.has(roomId)) throw httpError(`Duplicate roomId '${roomId}'`, 400);
     seenRooms.add(roomId);
-    if (!Array.isArray(rm.polygon) || rm.polygon.length < 3 || rm.polygon.length > 64) {
-      throw httpError(`rooms[${idx}].polygon must have 3..64 [x,y] points`, 400);
+    if (!Array.isArray(rm.polygon) || rm.polygon.length < 3 || rm.polygon.length > MAX_POLYGON_VERTICES) {
+      throw httpError(`rooms[${idx}].polygon must have 3..${MAX_POLYGON_VERTICES} [x,y] points`, 400);
     }
     const polygon = rm.polygon.map((pt, pi) => {
-      if (!Array.isArray(pt) || pt.length < 2 || !Number.isFinite(Number(pt[0])) || !Number.isFinite(Number(pt[1]))) {
+      if (!Array.isArray(pt) || pt.length < 2 || !isFiniteNum(pt[0]) || !isFiniteNum(pt[1])) {
         throw httpError(`rooms[${idx}].polygon[${pi}] must be [x, y] finite numbers`, 400);
       }
       return [r3(clampNum(pt[0], -200, 200, 0)), r3(clampNum(pt[1], -200, 200, 0))];
     });
+    if (polygon.length > 3) {
+      const p0 = polygon[0], pn = polygon[polygon.length - 1];
+      if (p0[0] === pn[0] && p0[1] === pn[1]) polygon.pop();
+    }
     return {
       roomId,
       label: cleanText(rm.label, 64, `Room ${idx + 1}`),
@@ -210,12 +235,15 @@ export function normalizeFloorPlanGraph(raw) {
 
   const seenWalls = new Set();
   const walls = src.walls.map((wl, idx) => {
-    if (!wl || typeof wl !== "object") throw httpError(`walls[${idx}] must be an object`, 400);
+    if (!wl || typeof wl !== "object" || Array.isArray(wl)) throw httpError(`walls[${idx}] must be an object`, 400);
     const wallId = safeIdent(wl.wallId ?? wl.id, `wall_${idx + 1}`);
     if (seenWalls.has(wallId)) throw httpError(`Duplicate wallId '${wallId}'`, 400);
     seenWalls.add(wallId);
-    if (!Array.isArray(wl.a) || !Array.isArray(wl.b) || wl.a.length < 2 || wl.b.length < 2) {
-      throw httpError(`walls[${idx}] requires endpoints a:[x,y] and b:[x,y]`, 400);
+    if (
+      !Array.isArray(wl.a) || !Array.isArray(wl.b) || wl.a.length < 2 || wl.b.length < 2 ||
+      !isFiniteNum(wl.a[0]) || !isFiniteNum(wl.a[1]) || !isFiniteNum(wl.b[0]) || !isFiniteNum(wl.b[1])
+    ) {
+      throw httpError(`walls[${idx}] requires finite endpoints a:[x,y] and b:[x,y]`, 400);
     }
     const a = [r3(clampNum(wl.a[0], -200, 200, 0)), r3(clampNum(wl.a[1], -200, 200, 0))];
     const b = [r3(clampNum(wl.b[0], -200, 200, 0)), r3(clampNum(wl.b[1], -200, 200, 0))];
@@ -243,24 +271,35 @@ export function normalizeFloorPlanGraph(raw) {
   }
 
   const wallById = new Map(walls.map((w) => [w.wallId, w]));
+  const seenOpenings = new Set();
   const openings = rawOpenings.map((op, idx) => {
-    if (!op || typeof op !== "object") throw httpError(`openings[${idx}] must be an object`, 400);
+    if (!op || typeof op !== "object" || Array.isArray(op)) throw httpError(`openings[${idx}] must be an object`, 400);
     const openingId = safeIdent(op.openingId ?? op.id, `op_${idx + 1}`);
+    if (seenOpenings.has(openingId)) throw httpError(`Duplicate openingId '${openingId}'`, 400);
+    seenOpenings.add(openingId);
     const wallId = safeIdent(op.wallId ?? op.wall_id, "");
     const wall = wallById.get(wallId);
     if (!wall) throw httpError(`openings[${idx}] references unknown wallId '${wallId}'`, 400);
     const kind = op.kind === "window" ? "window" : "door";
-    const offset_m = r3(clampNum(op.offset_m, 0, wall.length_m - MIN_SEGMENT_M, 0));
-    const width_m = r3(clampNum(op.width_m, 0.2, wall.length_m - offset_m, Math.min(0.9, wall.length_m - offset_m)));
-    const defaultSill = kind === "window" ? 0.9 : 0.0;
-    const defaultHead = kind === "window" ? Math.min(2.2, wall.height_m - 0.1) : Math.min(2.15, wall.height_m - 0.1);
-    const sill_m = r3(clampNum(op.sill_m, 0, wall.height_m - 0.1, defaultSill));
-    const head_m = r3(clampNum(op.head_m, sill_m + 0.1, wall.height_m, Math.max(sill_m + 0.2, defaultHead)));
+    const maxOffset = Math.max(0, wall.length_m - MIN_SEGMENT_M);
+    const offset_m = r3(clampNum(op.offset_m, 0, maxOffset, 0));
+    const avail = Math.max(0, wall.length_m - offset_m);
+    const minWidth = Math.min(0.2, avail);
+    const width_m = r3(clampNum(op.width_m, minWidth, avail, Math.min(0.9, avail)));
+    const defaultSill = kind === "window" ? Math.min(0.9, Math.max(0, wall.height_m - 0.2)) : 0.0;
+    const sill_m = r3(clampNum(op.sill_m, 0, Math.max(0, wall.height_m - 0.1), defaultSill));
+    const minHead = Math.min(wall.height_m, sill_m + 0.1);
+    const defaultHead = Math.min(wall.height_m, Math.max(minHead, kind === "window" ? 2.2 : 2.15));
+    const head_m = r3(clampNum(op.head_m, minHead, wall.height_m, defaultHead));
     return { openingId, wallId, kind, offset_m, width_m, sill_m, head_m };
   });
 
+  const seenProps = new Set();
   const props = rawProps.map((pr, idx) => {
-    const p = pr && typeof pr === "object" ? pr : {};
+    const p = pr && typeof pr === "object" && !Array.isArray(pr) ? pr : {};
+    const propId = safeIdent(p.propId ?? p.id, `prop_${idx + 1}`);
+    if (seenProps.has(propId)) throw httpError(`Duplicate propId '${propId}'`, 400);
+    seenProps.add(propId);
     const pos = Array.isArray(p.pos) && p.pos.length >= 2
       ? [r3(clampNum(p.pos[0], -200, 200, 0)), r3(clampNum(p.pos[1], -200, 200, 0)), r3(clampNum(p.pos[2] ?? 0, 0, 20, 0))]
       : [0, 0, 0];
@@ -268,7 +307,7 @@ export function normalizeFloorPlanGraph(raw) {
       ? [r3(clampNum(p.size[0], 0.1, 20, 1.0)), r3(clampNum(p.size[1], 0.1, 20, 0.6)), r3(clampNum(p.size[2], 0.1, 10, 0.8))]
       : [1.0, 0.6, 0.8];
     return {
-      propId: safeIdent(p.propId ?? p.id, `prop_${idx + 1}`),
+      propId,
       kind: cleanText(p.kind, 32, "furniture"),
       pos,
       size,
@@ -295,6 +334,7 @@ export function normalizeFloorPlanGraph(raw) {
 export function splitWallByOpenings(wall, wallOpenings) {
   const dx = wall.b[0] - wall.a[0], dy = wall.b[1] - wall.a[1];
   const len = Math.hypot(dx, dy);
+  if (!Number.isFinite(len) || len < MIN_SEGMENT_M) return { segments: [], openingWorld: [] };
   const ux = dx / len, uy = dy / len;
   const yawDeg = r3((Math.atan2(dy, dx) * 180) / Math.PI);
   const sorted = [...wallOpenings].sort((p, q) => p.offset_m - q.offset_m);
@@ -327,7 +367,7 @@ export function splitWallByOpenings(wall, wallOpenings) {
   for (let i = 0; i < sorted.length; i++) {
     const op = sorted[i];
     const oStart = Math.max(cursor, op.offset_m);
-    const oEnd = Math.min(len, oStart + op.width_m);
+    const oEnd = Math.min(len, op.offset_m + op.width_m);
     if (oEnd - oStart <= MIN_SEGMENT_M) continue;
     pushSeg(`seg_${i}_l`, cursor, oStart, 0, wall.height_m, "solid");
     if (op.sill_m > MIN_SEGMENT_M) pushSeg(`op_${i}_sill`, oStart, oEnd, 0, op.sill_m, "sill");
@@ -336,6 +376,8 @@ export function splitWallByOpenings(wall, wallOpenings) {
     const mid = (oStart + oEnd) * 0.5;
     openingWorld.push({
       ...op,
+      offset_m: r3(oStart),
+      width_m: r3(oEnd - oStart),
       a: [r3(wall.a[0] + ux * oStart), r3(wall.a[1] + uy * oStart)],
       b: [r3(wall.a[0] + ux * oEnd), r3(wall.a[1] + uy * oEnd)],
       center: [r3(wall.a[0] + ux * mid), r3(wall.a[1] + uy * mid)],
@@ -373,9 +415,8 @@ export function buildWalkthroughCameraRail(graph, solidWallSegs, openingWorld, o
     }
   }
 
-  const seq = graph.room_sequence.length > 0
-    ? graph.room_sequence.filter((id) => roomMap.has(id))
-    : graph.rooms.map((r) => r.roomId);
+  const filteredSeq = graph.room_sequence.filter((id) => roomMap.has(id));
+  const seq = filteredSeq.length > 0 ? filteredSeq : graph.rooms.map((r) => r.roomId);
 
   function bfsPath(startId, goalId) {
     if (startId === goalId) return [];
@@ -426,7 +467,7 @@ export function buildWalkthroughCameraRail(graph, solidWallSegs, openingWorld, o
       minY: Math.min(s.a[1], s.b[1]), maxY: Math.max(s.a[1], s.b[1])
     }));
   const doorZones = doors.map((dr) => {
-    const r = dr.width_m * 0.55;
+    const r = Math.min(0.85, Math.max(0.35, dr.width_m * 0.55));
     return {
       a: dr.a, b: dr.b, r,
       minX: Math.min(dr.a[0], dr.b[0]) - r, maxX: Math.max(dr.a[0], dr.b[0]) + r,
@@ -470,8 +511,13 @@ export function buildWalkthroughCameraRail(graph, solidWallSegs, openingWorld, o
   if (!Number.isFinite(minWallClearance)) minWallClearance = 1.0;
 
   const keyframes = rawPoints.map((wp, idx) => {
-    const nxt = rawPoints[Math.min(rawPoints.length - 1, idx + 1)]?.xy || [wp.xy[0] + 1, wp.xy[1]];
-    const dir = ptDist(wp.xy, nxt) > 0.02 ? [nxt[0] - wp.xy[0], nxt[1] - wp.xy[1]] : [1, 0];
+    const nxt = rawPoints[idx + 1]?.xy;
+    const prev = idx > 0 ? rawPoints[idx - 1].xy : null;
+    const dir = nxt && ptDist(wp.xy, nxt) > 0.02
+      ? [nxt[0] - wp.xy[0], nxt[1] - wp.xy[1]]
+      : prev && ptDist(prev, wp.xy) > 0.02
+        ? [wp.xy[0] - prev[0], wp.xy[1] - prev[1]]
+        : [1, 0];
     const dn = Math.hypot(dir[0], dir[1]) || 1;
     return {
       index: idx,
@@ -521,7 +567,7 @@ export function renderFloorPlanPreviewSvg(graph, solidSegs, openingWorld, rail) 
   for (const rm of graph.rooms) {
     const pts = rm.polygon.map(([x, y]) => `${tx(x)},${ty(y)}`).join(" ");
     parts.push(`<polygon points="${pts}" fill="#1e293b" stroke="#334155" stroke-width="1"/>`);
-    parts.push(`<text x="${tx(rm.centroid[0])}" y="${ty(rm.centroid[1])}" fill="#94a3b8" font-size="10" text-anchor="middle" font-family="sans-serif">${escXml(rm.label)}</text>`);
+    parts.push(`<text x="${tx(rm.centroid[0])}" y="${ty(rm.centroid[1])}" fill="#94a3b8" font-size="10" text-anchor="middle" font-family="sans-serif">${escapeXml(rm.label)}</text>`);
   }
   for (const seg of solidSegs.filter((s) => s.kind === "solid")) {
     parts.push(`<line x1="${tx(seg.a[0])}" y1="${ty(seg.a[1])}" x2="${tx(seg.b[0])}" y2="${ty(seg.b[1])}" stroke="#e2e8f0" stroke-width="${Math.max(2, r3(seg.thickness_m * scale))}" stroke-linecap="square"/>`);
@@ -573,14 +619,22 @@ export function compileFloorPlanToPipe(rawInput, opts = {}) {
     `floor_slab = box(${deckW}, ${deckD}, 0.12, z0=-0.12) | move(${deckCx}, ${deckCy}, 0) | mat("concrete", color="#1e293b", roughness=0.65)`
   ];
 
+  const usedPipeIds = new Set(PIPE_RESERVED_IDS);
   for (const seg of allSegments) {
+    let segIdent = seg.id;
+    if (usedPipeIds.has(segIdent)) segIdent = `seg_${segIdent}`;
+    usedPipeIds.add(segIdent);
     lines.push(
-      `${seg.id} = box(${seg.length_m}, ${seg.thickness_m}, ${seg.height_m}, z0=${seg.z0}) | rot(0, 0, ${seg.yawDeg}) | move(${seg.center[0]}, ${seg.center[1]}, 0) | mat("plaster", color="${seg.color}", roughness=0.72)`
+      `${segIdent} = box(${seg.length_m}, ${seg.thickness_m}, ${seg.height_m}, z0=${seg.z0}) | rot(0, 0, ${seg.yawDeg}) | move(${seg.center[0]}, ${seg.center[1]}, 0) | mat("plaster", color="${seg.color}", roughness=0.72)`
     );
   }
-  for (const pr of graph.props) {
+  for (let pi = 0; pi < graph.props.length; pi++) {
+    const pr = graph.props[pi];
+    let propIdent = pr.propId;
+    if (usedPipeIds.has(propIdent)) propIdent = `prop_${pi + 1}_${propIdent}`;
+    usedPipeIds.add(propIdent);
     lines.push(
-      `${pr.propId} = box(${pr.size[0]}, ${pr.size[1]}, ${pr.size[2]}, z0=${pr.pos[2]}) | rot(0, 0, ${pr.yawDeg}) | move(${pr.pos[0]}, ${pr.pos[1]}, 0) | mat("wood", color="${pr.hex}", roughness=0.55)`
+      `${propIdent} = box(${pr.size[0]}, ${pr.size[1]}, ${pr.size[2]}, z0=${pr.pos[2]}) | rot(0, 0, ${pr.yawDeg}) | move(${pr.pos[0]}, ${pr.pos[1]}, 0) | mat("wood", color="${pr.hex}", roughness=0.55)`
     );
   }
 
@@ -593,7 +647,8 @@ export function compileFloorPlanToPipe(rawInput, opts = {}) {
   );
 
   const pipeDsl = lines.join("\n") + "\n";
-  const digestSha256 = sha256HexSync(pipeDsl);
+  const pipeUtf8 = TE.encode(pipeDsl);
+  const digestSha256 = sha256HexSyncBytes(pipeUtf8);
 
   // Ready-to-consume #41 bob-alien QA detailInventory
   const detailInventory = {
@@ -626,8 +681,8 @@ export function compileFloorPlanToPipe(rawInput, opts = {}) {
       walls: graph.walls.length,
       openings: graph.openings.length,
       wallSegmentsEmitted: allSegments.length,
-      minSegmentLen_m: allSegments.reduce((m, s) => Math.min(m, s.length_m), Infinity),
-      pipeBytes: Buffer.byteLength(pipeDsl, "utf8")
+      minSegmentLen_m: allSegments.length > 0 ? allSegments.reduce((m, s) => Math.min(m, s.length_m), Infinity) : 0,
+      pipeBytes: pipeUtf8.byteLength
     }
   };
 }

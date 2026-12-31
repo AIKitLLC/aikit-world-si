@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import { performance } from "node:perf_hooks";
 import {
   compileFloorPlanToPipe,
@@ -6,6 +7,7 @@ import {
   fromOsmFootprint,
   splitWallByOpenings
 } from "../cloud/studio_floorplan.mjs";
+import { hasActiveSvgXss } from "../cloud/studio_security.mjs";
 import { handleWorldRequest } from "../cloud/aliendb_r2_runtime.mjs";
 
 // 1. Canonical 5-room, 6-door, 4-window architectural fixture (no degenerate walls, exact portals)
@@ -167,12 +169,79 @@ assert.equal(httpJson.digestSha256, resA.digestSha256);
 assert.equal(httpJson.detailInventory.rooms.length, 5);
 assert.equal(httpJson.camera_rail.collisionFree, true);
 
-// 6. Verify 405 on GET and 400 on invalid input
+// 6. Verify 405 on GET, 400 on invalid input, malformed JSON, and prototype pollution safety
 const badMethod = await handleWorldRequest(new Request("https://aikit.local/v1/stage3d/floorplan-compile", { method: "GET" }), {}, {}, null);
 assert.equal(badMethod.status, 405);
 const badBody = await handleWorldRequest(new Request("https://aikit.local/v1/stage3d/floorplan-compile", {
   method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ units: "ft", rooms: [], walls: [] })
 }), {}, {}, null);
 assert.equal(badBody.status, 400);
+const malformedJson = await handleWorldRequest(new Request("https://aikit.local/v1/stage3d/floorplan-compile", {
+  method: "POST", headers: { "content-type": "application/json" }, body: "{not valid json"
+}), {}, {}, null);
+assert.equal(malformedJson.status, 400);
+
+// 7. Adversarial regression tests: Cloudflare Workers (no Buffer), SHA-256 parity, XSS, OSM, openings, clamping
+// 7a. Cloudflare Workers edge compatibility: must run with globalThis.Buffer === undefined
+const savedBuffer = globalThis.Buffer;
+try {
+  globalThis.Buffer = undefined;
+  const workerEdgeOut = compileFloorPlanToPipe(fx, { aspectRatio: "9:16" });
+  assert.equal(workerEdgeOut.digestSha256, resA.digestSha256);
+  assert.equal(workerEdgeOut.stats.pipeBytes, new TextEncoder().encode(workerEdgeOut.pipe_dsl).byteLength);
+} finally {
+  globalThis.Buffer = savedBuffer;
+}
+
+// 7b. Sync SHA-256 parity with Node crypto
+const nodeSha = crypto.createHash("sha256").update(resA.pipe_dsl, "utf8").digest("hex");
+assert.equal(resA.digestSha256, nodeSha, "sha256HexSyncBytes must match FIPS 180-4 SHA-256");
+
+// 7c. SVG XML escaping & XSS safety + prototype pollution immunity
+const xssPayload = JSON.parse(
+  `{"__proto__":{"polluted":true},"units":"m","rooms":[{"roomId":"r1","label":"<script>alert('xss')</script>&\\"ok\\"","polygon":[[0,0],[4,0],[4,4],[0,4]],"ceiling_m":null}],"walls":[{"wallId":"w1","a":[0,0],"b":[4,0],"height_m":1.0}],"openings":[{"openingId":"win1","wallId":"w1","kind":"window","offset_m":3.9,"width_m":1.0,"sill_m":null}],"props":[{"propId":"floor_slab","kind":"desk","pos":[2,2,0],"size":[1,1,1]}]}`
+);
+const xssOut = compileFloorPlanToPipe(xssPayload);
+assert.equal(({}).polluted, undefined, "Prototype must not be polluted");
+assert.equal(hasActiveSvgXss(resA.preview_svg), false, "Canonical preview SVG must pass active SVG XSS firewall");
+assert.equal(xssOut.preview_svg.includes("<script"), false, "Preview SVG must not contain unescaped <script> tags");
+assert.ok(xssOut.preview_svg.includes("&lt;script&gt;alert(&#39;xss&#39;)&lt;/script&gt;&amp;&quot;ok&quot;"), "XML escaping must escape <, >, ', &, and \"");
+assert.equal(xssOut.room_graph.rooms[0].ceiling_m, 3.0, "null ceiling_m must fall back to 3.0 instead of coercing to 0");
+assert.ok(xssOut.detailInventory.windows[0].head_m <= 1.0, "Window head_m must not exceed wall height_m");
+assert.ok(xssOut.detailInventory.windows[0].width_m <= 0.1 + 1e-6, "Opening width_m must clamp to remaining wall length");
+assert.ok(xssOut.pipe_dsl.includes("prop_1_floor_slab = box("), "Prop colliding with floor_slab must be disambiguated in .pipe");
+
+// 7d. Overlapping / contained openings must not shift or create phantom cutouts
+const overlapSplit = splitWallByOpenings(
+  { wallId: "w_ov", a: [0, 0], b: [6, 0], thickness_m: 0.2, height_m: 3.0, color: "#cbd5e1" },
+  [
+    { openingId: "o1", wallId: "w_ov", kind: "door", offset_m: 1.0, width_m: 1.0, sill_m: 0, head_m: 2.1 },
+    { openingId: "o2", wallId: "w_ov", kind: "door", offset_m: 1.2, width_m: 0.5, sill_m: 0, head_m: 2.1 },
+    { openingId: "o3", wallId: "w_ov", kind: "door", offset_m: 1.5, width_m: 1.0, sill_m: 0, head_m: 2.1 }
+  ]
+);
+assert.equal(overlapSplit.openingWorld.length, 2, "Fully contained opening must be skipped without phantom shift");
+assert.equal(overlapSplit.openingWorld[1].offset_m, 2.0);
+assert.equal(overlapSplit.openingWorld[1].width_m, 0.5);
+
+// 7e. Full-wall door yields finite minSegmentLen_m (0, not Infinity/null)
+const fullDoorOut = compileFloorPlanToPipe({
+  units: "m",
+  rooms: [{ roomId: "r1", polygon: [[0, 0], [1, 0], [1, 1], [0, 1]] }],
+  walls: [{ wallId: "w1", a: [0, 0], b: [1, 0], height_m: 2.0 }],
+  openings: [{ openingId: "d1", wallId: "w1", kind: "door", offset_m: 0, width_m: 1.0, sill_m: 0, head_m: 2.0 }]
+});
+assert.equal(fullDoorOut.stats.minSegmentLen_m, 0);
+assert.equal(Number.isFinite(fullDoorOut.stats.minSegmentLen_m), true);
+
+// 7f. OSM malformed ring elements, out-of-range WGS84, degenerate vertices, and invalid wall endpoints -> 400
+assert.throws(() => fromOsmFootprint({ type: "Polygon", coordinates: [[null, [0, 0], [0, 1], [1, 0]]] }), (e) => e.status === 400);
+assert.throws(() => fromOsmFootprint({ type: "Polygon", coordinates: [[[200, 0], [200.01, 0], [200.01, 0.01], [200, 0]]] }), (e) => e.status === 400);
+assert.throws(() => fromOsmFootprint({ type: "Polygon", coordinates: [[[-97.7, 30.2], [-97.7, 30.2], [-97.7, 30.2], [-97.7, 30.2]]] }), (e) => e.status === 400);
+assert.throws(() => compileFloorPlanToPipe({
+  units: "m",
+  rooms: [{ roomId: "r1", polygon: [[0, 0], [4, 0], [4, 4], [0, 4]] }],
+  walls: [{ wallId: "w1", a: [null, 0], b: [4, 0] }]
+}), (e) => e.status === 400);
 
 console.log(`FLOORPLAN_COMPILER_TEST_PASS | rooms=5/20 doors=6 windows=4 clearance=${resA.camera_rail.minWallClearance_m}m p95=${p95Ms.toFixed(2)}ms payload=${payloadBytes}B sha=${resA.digestSha256.slice(0, 12)}`);
