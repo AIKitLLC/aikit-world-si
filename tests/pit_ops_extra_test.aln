@@ -625,7 +625,7 @@
                 (str-contains? (lyr/layer-stack-flatten-json l-two-norm) "\"export_mode\":\"psd_layered\""))
            pf)))
 
-(def main () -> i64 !io
+(def xa-cli-main () -> i64 !io
   (let* ((pf0 (cons 0 0))
          (pf1 (test-audio-extra pf0))
          (pf2 (test-camera-extra pf1))

@@ -481,7 +481,7 @@
                           ((res/Ok out3) (fx= (lww/lwwresolutionoutcome-quarantined-mask out3) 0))))
                    pf6))))))))
 
-(def main () -> i64 !io
+(def xa-cli-main () -> i64 !io
   (let* ((pf0 (cons 0 0))
          (pf1 (test-ucg-extra pf0))
          (pf2 (test-governance-extra pf1))

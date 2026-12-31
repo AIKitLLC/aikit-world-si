@@ -79,7 +79,7 @@
 (def- repeat-zero ((n i64)) -> str
   (if (fx<= n 0) "" (cat (byte-ch 0) (repeat-zero (fx- n 1)))))
 
-(def main () -> i64 !io
+(def xa-cli-main () -> i64 !io
   (let* ((pf0 (cons 0 0))
          ;; --- Existing 6 leaves ---
          (pf1 (check "text-qc-6gram-clean"

@@ -550,7 +550,7 @@
            pf2)))
 
 ;; Runs the complete zero-orphan Pure-Alien verification suite across all 11 modules.
-(def main () -> i64 !io
+(def xa-cli-main () -> i64 !io
   (let* ((pf0 (cons 0 0))
          (pf1 (test-ucg-ip-graph pf0))
          (pf2 (test-governance-gates pf1))

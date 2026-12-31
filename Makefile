@@ -54,14 +54,18 @@ test-fast: build-wasm
 		done; \
 		"$(ALIEN)" -O1 --lib-dir src --lib-dir wasm --lib-dir "$(ALIEN_STDLIB)" \
 			--file tests/world_test.aln --bin "$(BUILD_DIR)/aikit-world-si-test"; \
-		"./$(BUILD_DIR)/aikit-world-si-test"; \
+		"./$(BUILD_DIR)/aikit-world-si-test" > "$(BUILD_DIR)/aikit-world-si-test.log" || { cat "$(BUILD_DIR)/aikit-world-si-test.log"; exit 1; }; \
+		cat "$(BUILD_DIR)/aikit-world-si-test.log"; \
+		grep -q " passed, 0 failed" "$(BUILD_DIR)/aikit-world-si-test.log" || { echo "[FAIL] aikit-world-si-test did not report its tests"; exit 1; }; \
 		for f in wasm/ops/*.aln; do \
 			"$(ALIEN)" --check-only --caps none --strict-types \
 				--lib-dir wasm --lib-dir "$(ALIEN_STDLIB)" --file "$$f"; \
 		done; \
 		"$(ALIEN)" -O1 --lib-dir wasm --lib-dir "$(ALIEN_STDLIB)" \
 			--file tests/ops_leaf_test.aln --bin "$(BUILD_DIR)/ops-leaf-test"; \
-		"./$(BUILD_DIR)/ops-leaf-test"; \
+		"./$(BUILD_DIR)/ops-leaf-test" > "$(BUILD_DIR)/ops-leaf-test.log" || { cat "$(BUILD_DIR)/ops-leaf-test.log"; exit 1; }; \
+		cat "$(BUILD_DIR)/ops-leaf-test.log"; \
+		grep -q " passed, 0 failed" "$(BUILD_DIR)/ops-leaf-test.log" || { echo "[FAIL] ops-leaf-test did not report its tests"; exit 1; }; \
 		"$(ALIEN)" -O1 --lib-dir wasm --lib-dir "$(ALIEN_STDLIB)" \
 			--file tests/story_graph_cli.aln --bin "$(BUILD_DIR)/story-graph-cli"; \
 	else \
