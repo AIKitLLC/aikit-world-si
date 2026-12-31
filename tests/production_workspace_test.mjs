@@ -345,8 +345,8 @@ if (fs.existsSync(NATIVE)) {
   const packets = [...Object.values(FAULTS).map(([g]) => g), small(), counting, wide, story.sampleGraph()].map((g) => story.encodeGraph(story.normalizeGraph(g)));
   packets.push(packets[0].slice(0, -1), new Uint8Array([2]));
   packets.forEach((p, i) => {
-    fs.writeFileSync(`build/story-${i}.bin`, p);
-    assert.equal(execFileSync(NATIVE, [`build/story-${i}.bin`], { encoding: "utf8" }).trim(), JSON.stringify(story.runChecker(wasm, p)), `packet ${i}`);
+    fs.writeFileSync("build/story.bin", p);
+    assert.equal(execFileSync(NATIVE, [], { encoding: "utf8" }).trim(), JSON.stringify(story.runChecker(wasm, p)), `packet ${i}`);
   });
   parity = `${packets.length} packets`;
 }
