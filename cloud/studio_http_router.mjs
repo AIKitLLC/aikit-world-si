@@ -27,6 +27,7 @@ const loadSkills = lazyMod(() => import("./studio_skills.mjs"));
 const loadScorer = lazyMod(() => import("./studio_multilevel_scorer.mjs"));
 const loadMcpServer = lazyMod(() => import("./studio_mcp_server.mjs"));
 const loadStage3d = lazyMod(() => import("./studio_stage3d.mjs"));
+const loadFloorplan = lazyMod(() => import("./studio_floorplan.mjs"));
 const loadCreationFlow = lazyMod(() => import("./studio_creation_flow.mjs"));
 const TD_UTF8 = new TextDecoder("utf-8", { fatal: false });
 const FLOW_ROUTE_LIMITS = Object.freeze({ split: 64 * 1024, remix: 32 * 1024, quickCreate: 128 * 1024 });
@@ -246,7 +247,13 @@ export async function routeWorldRequest(request, env, ctx, wasmSource, helpers) 
       return jsonResponse({ traceId, ...res }, 200, h);
     }
 
-    // 2b. Stage-3D Scene IR, bob-alien compiler, Enhance Plan & ADX discovery
+    // 2b. Stage-3D Scene IR, bob-alien compiler, Floor-Plan Compiler, Enhance Plan & ADX discovery
+    if (url.pathname === "/v1/stage3d/floorplan-compile") {
+      if (method !== "POST") return methodNotAllowed("POST, OPTIONS", traceId);
+      const body = await readJsonBounded(request);
+      const { compileFloorPlanToPipe } = await loadFloorplan();
+      return jsonResponse({ traceId, ...compileFloorPlanToPipe(body, { aspectRatio: body.aspectRatio, eyeHeight_m: body.eyeHeight_m }) }, 200, h);
+    }
     if (url.pathname === "/v1/studio/adx/schema" || url.pathname.includes("/stage3d")) {
       const { handleStage3dRoute } = await loadStage3d();
       const stage3dRes = await handleStage3dRoute(request, url, env, {
