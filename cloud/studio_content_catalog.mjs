@@ -148,6 +148,19 @@ export function createDefaultContentCatalog() {
         defaultChannels: ["x-twitter", "linkedin-feed", "telegram-newsletter"],
         exportFormats: ["markdown", "html", "json"],
         enabled: true
+      },
+      {
+        id: "cinetic-motion-film",
+        label: "Cinetic Motion Film (MP4)",
+        description: "12 to 40 second kinetic-type launch film or explainer. The macOS desktop app renders the storyboard to a silent H.264 MP4 with an engine written in Alien.",
+        aspectRatios: ["9:16", "16:9", "1:1"],
+        defaultAspectRatio: "9:16",
+        mediaType: "motion-film",
+        structureFields: ["idea", "lines", "shots", "brandMark"],
+        defaultProviderType: "alien-candle-http",
+        defaultChannels: ["youtube-shorts", "x-twitter", "linkedin-feed"],
+        exportFormats: ["mp4", "json"],
+        enabled: true
       }
     ],
     providerTypes: [
@@ -238,7 +251,7 @@ export function createDefaultContentCatalog() {
         aspectRatio: "3:2",
         maxChars: 280,
         supportsSelfReplyLink: true,
-        contentTypeIds: ["x-tech-news-card", "deep-dive-thread", "short-motion-reel"],
+        contentTypeIds: ["x-tech-news-card", "deep-dive-thread", "short-motion-reel", "cinetic-motion-film"],
         providerType: "alien-browser-session",
         defaultServicePreset: "x-twitter-web",
         browserSessionId: "",
@@ -270,7 +283,7 @@ export function createDefaultContentCatalog() {
         aspectRatio: "9:16",
         maxChars: 150,
         supportsSelfReplyLink: false,
-        contentTypeIds: ["short-motion-reel", "comic-webtoon"],
+        contentTypeIds: ["short-motion-reel", "comic-webtoon", "cinetic-motion-film"],
         providerType: "liteca-alien-wasm",
         defaultServicePreset: "",
         browserSessionId: "",
@@ -286,7 +299,7 @@ export function createDefaultContentCatalog() {
         aspectRatio: "3:2",
         maxChars: 3000,
         supportsSelfReplyLink: true,
-        contentTypeIds: ["x-tech-news-card", "social-carousel-infographic", "deep-dive-thread"],
+        contentTypeIds: ["x-tech-news-card", "social-carousel-infographic", "deep-dive-thread", "cinetic-motion-film"],
         providerType: "alien-browser-session",
         defaultServicePreset: "custom-web",
         browserSessionId: "",
