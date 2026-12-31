@@ -1,0 +1,7 @@
+;;; tests/story_graph_cli.aln -- Native runner of the story checker: prints the report of one packet file.
+;;; tests/production_workspace_test.mjs compares its output with the WASM build byte for byte.
+
+(import ops.comic_story_graph :as story)
+
+(def main () -> i64 (!io !fs-ro)
+  (progn (print (story/story-graph-check-json (read-file (nth 1 (sys-argv))))) 0))

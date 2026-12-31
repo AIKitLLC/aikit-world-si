@@ -10,6 +10,7 @@
 (import world.aliendb_r2_store :as r2db)
 (import world.comic_case_study :as cs)
 (import world.lww_replica_sync :as lww)
+(import ops.comic_story_graph :as story)
 
 ;; Returns the AIKit-WORLD SI + 3-Tier LWW AlienDB WebAssembly ABI version (3).
 (def world-wasm-abi-version () -> i64 3)
@@ -224,6 +225,11 @@
               ((res/Err _) -1)
               ((res/Ok tup) (lww/search-in-memory-comic (at tup 0) q))))))))))
 
+;; Checks a reader story-graph packet (layout in ops.comic_story_graph) and writes the JSON report.
+(def world-wasm-story-graph-check-json ((pkt-ptr int) (pkt-len i64) (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (let ((pkt (read-bytes-bounded pkt-ptr pkt-len 65536)))
+    (if (null pkt) -1 (write-bytes-fit out-ptr out-cap (story/story-graph-check-json pkt)))))
+
 (export-c "world_wasm_abi_version" world-wasm-abi-version () -> i32 :on-error -1)
 (export-c "world_wasm_downstream_stale_mask" world-wasm-downstream-stale-mask
           ((changed-step i32) (ready-mask i32)) -> i32 :on-error -1)
@@ -252,3 +258,5 @@
           -> i32 :on-error -1)
 (export-c "world_wasm_search_in_memory" world-wasm-search-in-memory
           ((adbw-ptr c-ptr) (adbw-len i32) (query-ptr c-ptr) (query-len i32)) -> i32 :on-error -1)
+(export-c "world_wasm_story_graph_check_json" world-wasm-story-graph-check-json
+          ((pkt-ptr c-ptr) (pkt-len i32) (out-ptr c-ptr) (out-cap i32)) -> i32 :on-error -1)

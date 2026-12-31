@@ -29,6 +29,8 @@ const loadMcpServer = lazyMod(() => import("./studio_mcp_server.mjs"));
 const loadStage3d = lazyMod(() => import("./studio_stage3d.mjs"));
 const loadFloorplan = lazyMod(() => import("./studio_floorplan.mjs"));
 const loadCreationFlow = lazyMod(() => import("./studio_creation_flow.mjs"));
+const loadProduction = lazyMod(() => import("./studio_production.mjs"));
+const PRODUCTION_PATH = /^\/v1\/studio\/(?:manuscripts|series|story-graphs|canvases)(?:\/|$)/;
 const TD_UTF8 = new TextDecoder("utf-8", { fatal: false });
 const FLOW_ROUTE_LIMITS = Object.freeze({ split: 64 * 1024, remix: 32 * 1024, quickCreate: 128 * 1024 });
 
@@ -294,6 +296,15 @@ export async function routeWorldRequest(request, env, ctx, wasmSource, helpers) 
         return jsonResponse({ traceId, persisted, action: saved.action, episode: saved.episode }, persisted ? 201 : 200, h);
       }
       return jsonResponse({ traceId, persisted: false, episode }, 200, h);
+    }
+
+    // 2d. Production workspace (manuscripts, series library, story graphs, canvases)
+    if (PRODUCTION_PATH.test(url.pathname)) {
+      const { handleProductionRoute } = await loadProduction();
+      const res = await handleProductionRoute(request, url, env, {
+        readBytesBounded, readJsonBounded, loadWasm: () => instantiateAlienDbKernel(wasmSource).exports
+      });
+      return jsonResponse({ traceId, ...res.body }, res.status, h, isHead);
     }
 
     if (url.pathname === "/v1/studio/episodes") {
@@ -622,6 +633,6 @@ export async function routeWorldRequest(request, env, ctx, wasmSource, helpers) 
   } catch (err) {
     const status = Number(err?.status) || 500;
     console.log(JSON.stringify({ level: "error", traceId, path: url.pathname, error: String(err?.message || err) }));
-    return jsonResponse({ traceId, error: String(err?.message || err) }, status, h);
+    return jsonResponse({ traceId, error: String(err?.message || err), ...(err?.details ? { details: err.details } : {}) }, status, h);
   }
 }

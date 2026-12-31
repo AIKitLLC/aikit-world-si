@@ -1,0 +1,299 @@
+;;; wasm/ops/comic_story_graph.aln -- [LEAF] Pure-Alien (--caps none --strict-types) reader story-graph checker.
+;;; Zero internal world.* or sibling imports.
+;;; Walks every reachable state (segment + variable values) up to a fixed ceiling and reports dead ends,
+;;; missing targets, automatic loops, unreachable segments and choices that are never offered.
+;;; Past the ceiling the verdict is "incomplete", never "pass".
+;;; Binary packet (little-endian):
+;;;   +0 u8 version (1)  +1 u8 variables (0..16)  +2 u16 segments (1..200)  +4 u16 choices (0..600)
+;;;   +6 u16 start segment (65535 = missing)      +8 u32 state ceiling (1..100000)
+;;;   variables: min i32, max i32, initial i32                                   (12 B each)
+;;;   segments:  flags u8 (1 = ending), reserved u8, panel count u16              (4 B each)
+;;;   choices:   from u16, to u16 (65535 = missing), flags u8 (1 = automatic), conditions u8 (0..4),
+;;;              effects u8 (0..4), reserved u8, 4 condition slots, 4 effect slots (72 B each)
+;;;   slot:      variable u8, op u8, reserved u16, value i32
+;;;   condition op: 0 == 1 != 2 < 3 <= 4 > 5 >=        effect op: 0 set 1 add (result is clamped)
+;;; Error codes: -1 length/version  -2 counts  -3 variable range  -4 segment or choice field
+
+(module ops.comic_story_graph
+  (import swiss_map :as sm)
+  (export story-graph-validate story-graph-check-json)
+
+  (def- u16-at ((s str) (off i64)) -> i64
+    (fx+ (byte s off) (fxshl (byte s (fx+ off 1)) 8)))
+
+  (def- u32-at ((s str) (off i64)) -> i64
+    (fx+ (u16-at s off) (fxshl (u16-at s (fx+ off 2)) 16)))
+
+  (def- i32-at ((s str) (off i64)) -> i64
+    (let ((v (u32-at s off)))
+      (if (fx>= v 2147483648) (fx- v 4294967296) v)))
+
+  (def- var-count ((p str)) -> i64 (byte p 1))
+  (def- seg-count ((p str)) -> i64 (u16-at p 2))
+  (def- choice-count ((p str)) -> i64 (u16-at p 4))
+  (def- var-off ((i i64)) -> i64 (fx+ 12 (fx* i 12)))
+  (def- seg-off ((p str) (i i64)) -> i64 (fx+ (var-off (var-count p)) (fx* i 4)))
+  (def- choice-off ((p str) (i i64)) -> i64 (fx+ (seg-off p (seg-count p)) (fx* i 72)))
+  (def- choice-to ((p str) (i i64)) -> i64 (u16-at p (fx+ (choice-off p i) 2)))
+  (def- auto? ((p str) (i i64)) -> bool (fx= (byte p (fx+ (choice-off p i) 4)) 1))
+  (def- ending? ((p str) (seg i64)) -> bool (fx= (byte p (seg-off p seg)) 1))
+  (def- var-span ((p str) (i i64)) -> i64
+    (fx+ 1 (fx- (i32-at p (fx+ (var-off i) 4)) (i32-at p (var-off i)))))
+
+  (def- vars-valid? ((p str) (i i64)) -> bool
+    (if (fx>= i (var-count p))
+      t
+      (let ((lo (i32-at p (var-off i)))
+            (hi (i32-at p (fx+ (var-off i) 4)))
+            (v (i32-at p (fx+ (var-off i) 8))))
+        (and (fx>= lo -1000000) (fx<= hi 1000000) (fx<= lo v) (fx<= v hi)
+             (vars-valid? p (fx+ i 1))))))
+
+  (def- segs-valid? ((p str) (i i64)) -> bool
+    (if (fx>= i (seg-count p))
+      t
+      (and (fx<= (byte p (seg-off p i)) 1)
+           (fx= (byte p (fx+ (seg-off p i) 1)) 0)
+           (segs-valid? p (fx+ i 1)))))
+
+  (def- slots-valid? ((p str) (off i64) (n i64) (max-op i64)) -> bool
+    (if (fx<= n 0)
+      t
+      (and (fx< (byte p off) (var-count p))
+           (fx<= (byte p (fx+ off 1)) max-op)
+           (slots-valid? p (fx+ off 8) (fx- n 1) max-op))))
+
+  (def- target-valid? ((p str) (to i64)) -> bool
+    (or (fx< to (seg-count p)) (fx= to 65535)))
+
+  (def- choices-valid? ((p str) (i i64)) -> bool
+    (if (fx>= i (choice-count p))
+      t
+      (let ((off (choice-off p i)))
+        (and (fx< (u16-at p off) (seg-count p))
+             (target-valid? p (u16-at p (fx+ off 2)))
+             (fx<= (byte p (fx+ off 4)) 1)
+             (fx<= (byte p (fx+ off 5)) 4)
+             (fx<= (byte p (fx+ off 6)) 4)
+             (slots-valid? p (fx+ off 8) (byte p (fx+ off 5)) 5)
+             (slots-valid? p (fx+ off 40) (byte p (fx+ off 6)) 1)
+             (choices-valid? p (fx+ i 1))))))
+
+  ;; Validates a story packet; 0 when well formed, else a negative code (-1..-4).
+  (def story-graph-validate ((p str)) -> i64
+    (cond
+      ((or (fx< (len p) 12) (not (fx= (byte p 0) 1))) -1)
+      ((or (fx> (var-count p) 16) (fx< (seg-count p) 1) (fx> (seg-count p) 200)
+           (fx> (choice-count p) 600) (fx< (u32-at p 8) 1) (fx> (u32-at p 8) 100000)) -2)
+      ((not (fx= (len p) (choice-off p (choice-count p)))) -1)
+      ((not (vars-valid? p 0)) -3)
+      ((or (not (target-valid? p (u16-at p 6))) (not (segs-valid? p 0)) (not (choices-valid? p 0))) -4)
+      (t 0)))
+
+  ;; --- State keys: segment + segments * mixed-radix(variables) ---
+
+  ;; Number of possible states, or -1 when it passes 2^57 and keys would not fit a fixnum.
+  (def- state-space ((p str) (i i64) (acc i64)) -> i64
+    (cond
+      ((fx>= i (var-count p)) acc)
+      ((fx> acc (fx/ 144115188075855872 (var-span p i))) -1)
+      (t (state-space p (fx+ i 1) (fx* acc (var-span p i))))))
+
+  (def- stride-of ((p str) (v i64) (i i64) (acc i64)) -> i64
+    (if (fx>= i v) acc (stride-of p v (fx+ i 1) (fx* acc (var-span p i)))))
+
+  (def- first-key ((p str) (i i64) (acc i64)) -> i64
+    (if (fx>= i (var-count p))
+      acc
+      (first-key p (fx+ i 1)
+                 (fx+ acc (fx* (stride-of p i 0 (seg-count p))
+                               (fx- (i32-at p (fx+ (var-off i) 8)) (i32-at p (var-off i))))))))
+
+  (def- var-value ((p str) (key i64) (v i64)) -> i64
+    (fx+ (i32-at p (var-off v))
+         (fxmod (fx/ key (stride-of p v 0 (seg-count p))) (var-span p v))))
+
+  (def- compare-op ((op i64) (a i64) (b i64)) -> bool
+    (cond
+      ((fx= op 0) (fx= a b))
+      ((fx= op 1) (not (fx= a b)))
+      ((fx= op 2) (fx< a b))
+      ((fx= op 3) (fx<= a b))
+      ((fx= op 4) (fx> a b))
+      (t (fx>= a b))))
+
+  (def- slots-hold? ((p str) (key i64) (off i64) (n i64)) -> bool
+    (if (fx<= n 0)
+      t
+      (and (compare-op (byte p (fx+ off 1)) (var-value p key (byte p off)) (i32-at p (fx+ off 4)))
+           (slots-hold? p key (fx+ off 8) (fx- n 1)))))
+
+  (def- offered? ((p str) (key i64) (seg i64) (i i64)) -> bool
+    (let ((off (choice-off p i)))
+      (and (fx= (u16-at p off) seg)
+           (slots-hold? p key (fx+ off 8) (byte p (fx+ off 5))))))
+
+  (def- clamp ((v i64) (lo i64) (hi i64)) -> i64
+    (cond
+      ((fx< v lo) lo)
+      ((fx> v hi) hi)
+      (t v)))
+
+  (def- run-effects ((p str) (key i64) (off i64) (n i64)) -> i64
+    (if (fx<= n 0)
+      key
+      (let* ((v (byte p off))
+             (old (var-value p key v))
+             (amount (i32-at p (fx+ off 4)))
+             (next (clamp (if (fx= (byte p (fx+ off 1)) 0) amount (fx+ old amount))
+                          (i32-at p (var-off v)) (i32-at p (fx+ (var-off v) 4)))))
+        (run-effects p (fx+ key (fx* (fx- next old) (stride-of p v 0 (seg-count p))))
+                     (fx+ off 8) (fx- n 1)))))
+
+  ;; State after taking choice i, or -1 when its target does not exist.
+  (def- after-choice ((p str) (key i64) (i i64)) -> i64
+    (let* ((off (choice-off p i)) (to (choice-to p i)))
+      (if (fx= to 65535)
+        -1
+        (let ((moved (run-effects p key (fx+ off 40) (byte p (fx+ off 6)))))
+          (fx+ (fx- moved (fxmod moved (seg-count p))) to)))))
+
+  ;; First offered choice from i on whose automatic flag equals want-auto, or -1.
+  (def- first-offered ((p str) (key i64) (seg i64) (want-auto bool) (i i64)) -> i64
+    (cond
+      ((fx>= i (choice-count p)) -1)
+      ((and (if want-auto (auto? p i) (not (auto? p i))) (offered? p key seg i)) i)
+      (t (first-offered p key seg want-auto (fx+ i 1)))))
+
+  ;; --- One map holds every finding; small keys are findings, large keys are states ---
+
+  (def- SEG-SEEN () -> i64 0)
+  (def- CHOICE-SEEN () -> i64 256)
+  (def- DEAD-END () -> i64 1024)
+  (def- AUTO-LOOP () -> i64 1280)
+  (def- STATES () -> i64 2000)
+  (def- WALKED () -> i64 2001)
+  (def- INCOMPLETE () -> i64 2002)
+  (def- visited-key ((state i64)) -> i64 (fx+ 4096 (fx* state 2)))
+  (def- walk-key ((state i64)) -> i64 (fx+ 4097 (fx* state 2)))
+
+  ;; Follows automatic choices from state; meeting its own trail again is a loop without a reader choice.
+  (def- walk-auto ((p str) (m sm/SwissMapI64) (state i64) (trail i64)) -> sm/SwissMapI64
+    (let* ((seg (fxmod state (seg-count p)))
+           (mark (sm/get-or m (walk-key state) -1))
+           (steps (sm/get-or m (WALKED) 0))
+           (i (if (ending? p seg) -1 (first-offered p state seg t 0))))
+      (cond
+        ((fx= mark trail) (sm/put! m (fx+ (AUTO-LOOP) seg) 1))
+        ((or (fx>= mark 0) (fx< i 0)) m)
+        ((fx>= steps (u32-at p 8)) (sm/put! m (INCOMPLETE) 1))
+        (t (let ((next (after-choice p state i))
+                 ((m2 sm/SwissMapI64) (sm/put! (sm/put! m (walk-key state) trail) (WALKED) (fx+ steps 1))))
+             (if (fx< next 0) m2 (walk-auto p m2 next trail)))))))
+
+  ;; Marks a state as it is taken from the stack: segment reached, dead end, automatic loop.
+  (def- enter-state ((p str) (m sm/SwissMapI64) (state i64)) -> sm/SwissMapI64
+    (let* ((seg (fxmod state (seg-count p)))
+           ((m1 sm/SwissMapI64) (sm/put! m (fx+ (SEG-SEEN) seg) 1)))
+      (cond
+        ((ending? p seg) m1)
+        ((fx>= (first-offered p state seg t 0) 0) (walk-auto p m1 state state))
+        ((fx< (first-offered p state seg nil 0) 0) (sm/put! m1 (fx+ (DEAD-END) seg) 1))
+        (t m1))))
+
+  ;; Next choice to follow from state at or after i, or -1. An automatic choice is taken alone.
+  (def- next-move ((p str) (state i64) (i i64)) -> i64
+    (let ((seg (fxmod state (seg-count p))))
+      (if (ending? p seg)
+        -1
+        (let ((auto (first-offered p state seg t 0)))
+          (if (fx>= auto 0)
+            (if (fx= i 0) auto -1)
+            (first-offered p state seg nil i))))))
+
+  ;; Depth-first walk. cur < 0 takes the next state from the stack; i is the next choice of cur.
+  (def- explore ((p str) (m sm/SwissMapI64) (stack (list i64)) (cur i64) (i i64)) -> sm/SwissMapI64
+    (if (fx< cur 0)
+      (if (null stack)
+        m
+        (let ((top (car stack)))
+          (explore p (enter-state p m top) (cdr stack) top 0)))
+      (let ((move (next-move p cur i)))
+        (if (fx< move 0)
+          (explore p m stack -1 0)
+          (let* ((next (after-choice p cur move))
+                 (count (sm/get-or m (STATES) 0))
+                 (seen (or (fx< next 0) (sm/has? m (visited-key next))))
+                 ((m1 sm/SwissMapI64) (sm/put! m (fx+ (CHOICE-SEEN) move) 1)))
+            (cond
+              (seen (explore p m1 stack cur (fx+ move 1)))
+              ((fx>= count (u32-at p 8)) (sm/put! m1 (INCOMPLETE) 1))
+              (t (explore p (sm/put! (sm/put! m1 (visited-key next) 1) (STATES) (fx+ count 1))
+                          (cons next stack) cur (fx+ move 1)))))))))
+
+  (def- search ((p str)) -> sm/SwissMapI64
+    (let ((start (u16-at p 6)) ((m sm/SwissMapI64) (sm/new)))
+      (cond
+        ((fx= start 65535) m)
+        ((fx< (state-space p 0 (seg-count p)) 0) (sm/put! m (INCOMPLETE) 1))
+        (t (let ((key (fx+ start (first-key p 0 0))))
+             (explore p (sm/put! (sm/put! m (visited-key key) 1) (STATES) 1) (list key) -1 0))))))
+
+  ;; --- Report ---
+
+  (def- issue ((acc str) (code str) (seg i64) (choice i64)) -> str
+    (cat acc (if (fx= (len acc) 0) "" ",") "{\"code\":\"" code "\",\"segment\":" (number-to-string seg)
+         ",\"choice\":" (number-to-string choice) "}"))
+
+  (def- missing-targets ((p str) (i i64) (acc str)) -> str
+    (cond
+      ((fx>= i (choice-count p)) acc)
+      ((fx= (choice-to p i) 65535)
+       (missing-targets p (fx+ i 1) (issue acc "missing_target" (u16-at p (choice-off p i)) i)))
+      (t (missing-targets p (fx+ i 1) acc))))
+
+  (def- marked-segments ((p str) (m &sm/SwissMapI64) (base i64) (code str) (i i64) (acc str)) -> str
+    (cond
+      ((fx>= i (seg-count p)) acc)
+      ((sm/has? m (fx+ base i)) (marked-segments p m base code (fx+ i 1) (issue acc code i -1)))
+      (t (marked-segments p m base code (fx+ i 1) acc))))
+
+  (def- unreached ((p str) (m &sm/SwissMapI64) (i i64) (acc str)) -> str
+    (cond
+      ((fx>= i (seg-count p)) acc)
+      ((sm/has? m (fx+ (SEG-SEEN) i)) (unreached p m (fx+ i 1) acc))
+      (t (unreached p m (fx+ i 1)
+                    (issue acc (if (ending? p i) "unreachable_ending" "unreachable_segment") i -1)))))
+
+  (def- never-offered ((p str) (m &sm/SwissMapI64) (i i64) (acc str)) -> str
+    (cond
+      ((fx>= i (choice-count p)) acc)
+      ((sm/has? m (fx+ (CHOICE-SEEN) i)) (never-offered p m (fx+ i 1) acc))
+      (t (never-offered p m (fx+ i 1) (issue acc "choice_never_shown" (u16-at p (choice-off p i)) i)))))
+
+  (def- panel-total ((p str) (i i64) (acc i64)) -> i64
+    (if (fx>= i (seg-count p))
+      acc
+      (panel-total p (fx+ i 1) (fx+ acc (u16-at p (fx+ (seg-off p i) 2))))))
+
+  ;; Checks a story packet and returns the report as JSON. Warnings need a finished walk, so an
+  ;; unfinished one lists none and sets "complete" to false.
+  (def story-graph-check-json ((p str)) -> str
+    (let ((code (story-graph-validate p)))
+      (if (fx< code 0)
+        (cat "{\"valid\":false,\"error_code\":" (number-to-string code) "}")
+        (let* (((m sm/SwissMapI64) (search p))
+               (complete (not (sm/has? m (INCOMPLETE))))
+               (e0 (if (fx= (u16-at p 6) 65535) (issue "" "missing_target" -1 -1) ""))
+               (e1 (missing-targets p 0 e0))
+               (e2 (marked-segments p m (DEAD-END) "dead_end" 0 e1))
+               (errors (marked-segments p m (AUTO-LOOP) "auto_loop" 0 e2))
+               (warnings (if (and complete (not (fx= (u16-at p 6) 65535)))
+                           (never-offered p m 0 (unreached p m 0 ""))
+                           ""))
+               (verdict (cond ((fx> (len errors) 0) "fail") (complete "pass") (t "incomplete"))))
+          (cat "{\"valid\":true,\"verdict\":\"" verdict
+               "\",\"complete\":" (if complete "true" "false")
+               ",\"states\":" (number-to-string (sm/get-or m (STATES) 0))
+               ",\"panels\":" (number-to-string (panel-total p 0 0))
+               ",\"errors\":[" errors "],\"warnings\":[" warnings "]}"))))))
