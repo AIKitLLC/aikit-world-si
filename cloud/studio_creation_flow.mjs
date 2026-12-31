@@ -472,6 +472,39 @@ function panelCharacterFinder(chars, castGiven) {
   return (speaker) => (!castGiven || !speaker ? chars[0] : chars.find((c) => key(c.name) === key(speaker)) || null);
 }
 
+function buildQuickPanels({ split, chars, castGiven, tpl, locale, layerStack, recipe }) {
+  const whoIs = panelCharacterFinder(chars, castGiven);
+  const unresolvedSpeakers = [];
+  const panels = split.panels.map((sp, idx) => {
+    const who = whoIs(sp.speaker);
+    if (!who) unresolvedSpeakers.push({ panelIndex: sp.panelIndex, speaker: sp.speaker });
+    const bubbles = { "vi-VN": [], "en-US": [], "ja-JP": [], "ko-KR": [] };
+    bubbles[locale] = [{
+      bubbleId: `p${sp.panelIndex}-b1-${locale}`,
+      speaker: (sp.speaker || chars[0].name).toUpperCase().slice(0, 20),
+      style: idx === 0 ? "caption" : "ellipse",
+      text: sp.dialogue || sp.action.slice(0, 120),
+      sfx: sp.sfx,
+      x: 14, y: 10, width: 248, readingOrder: 1
+    }];
+    return {
+      panelIndex: sp.panelIndex, title: sp.title, camera: sp.camera, lens: sp.lens,
+      description: sp.action, blocking: `${who ? who.name : sp.speaker} ${sp.pose} (${sp.pacing})`,
+      innerMonologue: "", backendSlug: "svg-vector-native", consistencyBps: 9200,
+      layers: {
+        background: { visible: true, kind: "svg", content: "", assetUrl: "", skyColor: tpl.swatches[2] || "#0e1c24", groundColor: "#142934", note: tpl.setting },
+        character: { visible: Boolean(who), kind: "svg", content: "", assetUrl: "", characterId: who ? who.characterId : "", pose: sp.pose, note: `${who ? who.name : sp.speaker} (${sp.pose})` },
+        prop: { visible: true, kind: "svg", content: "", assetUrl: "", propType: idx % 2 === 0 ? "console" : "tower", note: "Story prop anchor" },
+        fx: { visible: true, kind: "svg", content: "", assetUrl: "", fxType: tpl.speedlines ? "burst" : "rain", note: tpl.screentone }
+      },
+      layerStack,
+      bubbles,
+      recipe: { fingerprint: recipe.fingerprint, seed: recipe.variantSeeds[idx % 4] }
+    };
+  });
+  return { panels, unresolvedSpeakers };
+}
+
 export function buildQuickCreateEpisode(rawInput = {}, nowMs = Date.now()) {
   const inp = cleanPlainObj(rawInput) || {};
   const tplId = inp.templateId !== undefined ? slug(inp.templateId, "") : "cyberpunk-webtoon";
@@ -528,35 +561,7 @@ export function buildQuickCreateEpisode(rawInput = {}, nowMs = Date.now()) {
 
   const layerStack = normalizeLayerStack(inp.layerStack);
   const layCfg = LAYER_MAP[tpl.layout] || LAYER_MAP.webtoon_vertical;
-  const whoIs = panelCharacterFinder(chars, Array.isArray(inp.characters) && inp.characters.length > 0);
-  const unresolvedSpeakers = [];
-  const panels = split.panels.map((sp, idx) => {
-    const who = whoIs(sp.speaker);
-    if (!who) unresolvedSpeakers.push({ panelIndex: sp.panelIndex, speaker: sp.speaker });
-    const bubbles = { "vi-VN": [], "en-US": [], "ja-JP": [], "ko-KR": [] };
-    bubbles[locale] = [{
-      bubbleId: `p${sp.panelIndex}-b1-${locale}`,
-      speaker: (sp.speaker || chars[0].name).toUpperCase().slice(0, 20),
-      style: idx === 0 ? "caption" : "ellipse",
-      text: sp.dialogue || sp.action.slice(0, 120),
-      sfx: sp.sfx,
-      x: 14, y: 10, width: 248, readingOrder: 1
-    }];
-    return {
-      panelIndex: sp.panelIndex, title: sp.title, camera: sp.camera, lens: sp.lens,
-      description: sp.action, blocking: `${who ? who.name : sp.speaker} ${sp.pose} (${sp.pacing})`,
-      innerMonologue: "", backendSlug: "svg-vector-native", consistencyBps: 9200,
-      layers: {
-        background: { visible: true, kind: "svg", content: "", assetUrl: "", skyColor: tpl.swatches[2] || "#0e1c24", groundColor: "#142934", note: tpl.setting },
-        character: { visible: Boolean(who), kind: "svg", content: "", assetUrl: "", characterId: who ? who.characterId : "", pose: sp.pose, note: `${who ? who.name : sp.speaker} (${sp.pose})` },
-        prop: { visible: true, kind: "svg", content: "", assetUrl: "", propType: idx % 2 === 0 ? "console" : "tower", note: "Story prop anchor" },
-        fx: { visible: true, kind: "svg", content: "", assetUrl: "", fxType: tpl.speedlines ? "burst" : "rain", note: tpl.screentone }
-      },
-      layerStack,
-      bubbles,
-      recipe: { fingerprint: recipe.fingerprint, seed: recipe.variantSeeds[idx % 4] }
-    };
-  });
+  const { panels, unresolvedSpeakers } = buildQuickPanels({ split, chars, castGiven: Array.isArray(inp.characters) && inp.characters.length > 0, tpl, locale, layerStack, recipe });
 
   const makeQuadOpts = (step) => ["A", "B", "C", "D"].map((slot, i) => ({
     optionId: `s${step}-opt-${slot.toLowerCase()}`,

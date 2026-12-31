@@ -866,6 +866,7 @@
     "AlienDB WASM: loading...": "AlienDB WASM: đang tải...",
     "Cold R2 Replay: verifying...": "Replay R2 nguội: đang kiểm chứng...",
     "LWW Winner: initializing...": "Người thắng LWW: đang khởi tạo...",
+    "Production workspace": "Xưởng sản xuất",
     "Inspect / Download": "Kiểm tra / Tải về",
     "Select an episode": "Chọn một tập truyện",
     "Fix": "Sửa",

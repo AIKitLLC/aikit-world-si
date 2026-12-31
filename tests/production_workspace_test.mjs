@@ -420,4 +420,31 @@ await refused(404, /No such operation/, "GET", "canvases/b1/nothing");
 await refused(400, /must be 1 to 64/, "GET", "manuscripts/..%2F..%2Fsecret");
 await refused(404, /not found/, "GET", "story-graphs/none");
 
+// A name used once in this part but again elsewhere in the manuscript is still found.
+{
+  const { scanNames } = await import("../site/studio_core/manuscript.mjs");
+  const part = "Tôn Ngộ Không nhảy lên mây.\n";
+  assert.deepEqual(scanNames(part), []);
+  assert.deepEqual(scanNames(part, part + part).map((x) => x.name), ["Tôn Ngộ Không"]);
+}
+
+// A pinned look colours only its own panel; panels without one keep the episode's cast colours.
+{
+  const { renderPanelSvg } = await import("../cloud/studio_svg.mjs");
+  const cast = [{ characterId: "a", name: "A", primaryHex: "#112233", secondaryHex: "#ccfbf1" }];
+  const panel = (libraryRefs) => ({ panelIndex: 1, layers: { character: { characterId: "a", visible: true } }, bubbles: {}, libraryRefs });
+  const draw = (p) => renderPanelSvg({ episodeId: "e", characters: cast, panels: [p] }, p, "vi-VN");
+  const pinned = draw(panel({ resolved: { character: { characterId: "a", primaryHex: "#aa5511", secondaryHex: "" } } }));
+  assert.ok(pinned.includes("#aa5511") && !pinned.includes("#112233"), "pinned look colour");
+  assert.ok(draw(panel(undefined)).includes("#112233"), "cast colour");
+}
+
+// Every wording in the workspace has a Vietnamese version, and none is left over.
+const { VI } = await import("../site/studio_production/strings.mjs");
+const code = ["site/studio_production.mjs", ...fs.readdirSync("site/studio_production").filter((f) => f !== "strings.mjs").map((f) => `site/studio_production/${f}`)].map((f) => fs.readFileSync(f, "utf8")).join("\n");
+const used = new Set([...code.matchAll(/\bT\(("(?:[^"\\]|\\.)*")/g)].map((x) => JSON.parse(x[1])));
+assert.deepEqual([...used].filter((x) => !VI[x]), [], "wording without Vietnamese");
+const slots = (x) => [...x.matchAll(/\{\w+\}/g)].map((x_) => x_[0]).sort().join();
+for (const [en, vi] of Object.entries(VI)) assert.equal(slots(vi), slots(en), en);
+
 quiet(`[PRODUCTION WORKSPACE] PASS | manuscript=${bytes.length}B/13 chapters, 36 quotes verified | library preview=marks | story checker vs interpreter: 1500 random graphs (${loopCount} loops, ${deadCount} dead ends), native=wasm: ${parity} | canvas 1/24 panels changed, undo ok`);

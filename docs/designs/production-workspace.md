@@ -9,7 +9,7 @@ The four features share the same needs: a document that outlives a page load, ch
 ```
 site/studio_core/*.mjs        pure rules, no DOM, no network, no storage
         |
-        |-- service.mjs       one operation table over two ports (docs, episodes)
+        |-- service*.mjs      one operation table over two ports (docs, episodes)
         |
 cloud/studio_production.mjs   Worker: ports = R2 + studio_store.mjs
 site/studio_production.js     Browser: calls the Worker, or runs the same service over IndexedDB when no Worker is set
@@ -39,7 +39,7 @@ wasm/ops/comic_story_graph.aln  Pure-Alien story checker, exported by aikit-worl
 ## Series library (#46)
 
 - `series.library.v1`, one document per `seriesSlug`: characters with looks, scenes, props. IDs never change on rename.
-- Every edit bumps the item's version and stores an immutable snapshot of it. Panels hold `libraryRefs` with IDs, versions, and the resolved visual fields used for drawing.
+- Every edit bumps the item's version. Panels hold `libraryRefs` with IDs, versions, and a copy of the resolved visual fields, so a panel draws the same until its own episode accepts the change. The library itself keeps only the current version.
 - **Impact** compares what a panel resolves to before and after. A look that overrides the outfit is not affected by a change to the base outfit, and a rename affects nothing.
 - The preview returns a token. Applying needs that token, so the applied set is the previewed set or the call fails.
 - Published episodes are reported but never changed.

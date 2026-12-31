@@ -186,6 +186,7 @@
     ensureQuickCreate: () => (window.StudioQuickCreate
       ? Promise.resolve(window.StudioQuickCreate)
       : Promise.all([loadCssOnce("./studio_quick_create.css"), loadScriptOnce("./studio_quick_create.js")]).then(() => window.StudioQuickCreate)),
+    ensureProduction: () => Promise.all([loadCssOnce("./studio_production.css"), import("./studio_production.mjs")]).then(([, m]) => m),
     ensureWasm
   });
 
@@ -266,6 +267,29 @@
       if (rerender && state.view === "wizard" && state.activeEpisodeId === ep.episodeId) renderWizard();
       if (rerender && state.view === "library") renderLibrary();
     },
+    /** Sends a waiting local edit now, so the server does not work on an older copy. */
+    flush: async () => {
+      const ep = getActiveEpisode();
+      if (!state.workerUrl || !state.saveTimer || !ep) return;
+      clearTimeout(state.saveTimer);
+      state.saveTimer = 0;
+      await pushEpisodeToR2(ep, true);
+      if (state.syncMeta.lastError) throw new Error(`R2 sync failed: ${state.syncMeta.lastError}`);
+    },
+    /** Takes the server's copy of these episodes. */
+    pull: async (ids) => {
+      for (const id of ids) {
+        const res = await fetch(`${state.workerUrl}/v1/studio/episodes/${encodeURIComponent(id)}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const { episode } = await res.json();
+        state.episodes.set(id, episode);
+      }
+      if (ids.length) persistLocalStorageTier();
+    },
+    refresh: () => {
+      if (state.view === "library") renderLibrary();
+      else if (state.view === "wizard") renderWizard();
+    },
     selectBranch: (ep, step, optId) => selectOptionBranch(ep, step, optId),
     exportAllBackup: exportAllBackupJson,
     toggleTheme: () => {
@@ -340,6 +364,7 @@
       void pushEpisodeToR2(ep);
     } else {
       state.saveTimer = setTimeout(() => {
+        state.saveTimer = 0;
         if (ind) ind.textContent = `Saved local ${new Date(ep.lww.writeMs).toLocaleTimeString()}`;
         if (state.workerUrl) void pushEpisodeToR2(ep, true);
       }, 650);
@@ -1686,6 +1711,14 @@
     }
   }
 
+  function wireProduction() {
+    $("btn-production")?.addEventListener("click", () => {
+      void window.StudioLoader.ensureProduction()
+        .then((P) => P.open())
+        .catch((err) => showToast(`Production workspace load failed: ${err.message}`, true));
+    });
+  }
+
   function wireEvents() {
     $("brand-home")?.addEventListener("click", () => switchView("library"));
     document.querySelectorAll(".nav-tab").forEach((b) => b.addEventListener("click", () => switchView(b.dataset.view)));
@@ -1840,6 +1873,7 @@
       if (savedTheme === "light" || savedTheme === "dark") document.documentElement.dataset.theme = savedTheme;
     } catch { /* ignore */ }
     wireEvents();
+    wireProduction();
     await syncAllThreeTiers(true);
     scheduleIdleWasm();
   }

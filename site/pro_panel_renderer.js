@@ -357,13 +357,21 @@
             <line x1="${tx + 1}" y1="${by + bh - 0.5}" x2="${tx + 14}" y2="${by + bh - 0.5}" stroke="${fill}" stroke-width="3.2"/>`;
   }
 
+  /** Colours of the library look this panel is pinned to, over the episode's own cast entry. */
+  function withPinnedLook(panel, character) {
+    const look = panel.libraryRefs?.resolved?.character;
+    if (!look || look.characterId !== panel.layers?.character?.characterId) return character;
+    const own = character.characterId === look.characterId ? character : { characterId: look.characterId, name: look.name };
+    return { ...own, primaryHex: look.primaryHex || character.primaryHex, secondaryHex: look.secondaryHex || character.secondaryHex };
+  }
+
   function renderProPanelSvg(ep, panel, locale, opts) {
     const o = opts || {};
     const { w, h } = getDimensions(panel);
     const uid = `p${panel.panelIndex || 1}-${(hashSeed(`${ep.episodeId || "ep"}-${panel.panelIndex || 1}`) % 99999)}`;
     const loc = locale || ep.activeLocale || ep.defaultLocale || "vi-VN";
     const chars = ep.characters || [];
-    const primary = chars.find((c) => c.characterId === panel.layers?.character?.characterId) || chars[0] || { primaryHex: "#0f766e", secondaryHex: "#ccfbf1", name: "Lead" };
+    const primary = withPinnedLook(panel, chars.find((c) => c.characterId === panel.layers?.character?.characterId) || chars[0] || { primaryHex: "#0f766e", secondaryHex: "#ccfbf1", name: "Lead" });
     const secondary = chars.find((c) => c.characterId !== primary.characterId) || { primaryHex: "#d97706", secondaryHex: "#fef3c7", name: "Partner" };
     const c1 = safeHex(primary.primaryHex, "#0f766e");
     const c2 = safeHex(secondary.primaryHex, "#d97706");

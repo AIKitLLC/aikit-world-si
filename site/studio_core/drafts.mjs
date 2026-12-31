@@ -52,28 +52,35 @@ function speakerIn(fragment, cast) {
   return ids.size === 1 && !ids.has(null) ? [...ids][0] : null;
 }
 
+const PROPER_NAME = /^\p{Lu}[\p{L}\p{M}]*(?: \p{Lu}[\p{L}\p{M}]*){0,3}$/u;
+const said = (speaker, dialogue, characterId) => ({ speaker, dialogue: dialogue.trim(), characterId: characterId || "", reason: characterId ? "" : "unknown_speaker" });
+
+/** "NAME: words". Null when the part before the colon is not a speaker. */
+function labelledBeat(text, cast) {
+  const m = /^([^:“"«\n]{1,60}):\s*(\S[\s\S]*)$/u.exec(text);
+  if (!m) return null;
+  const head = m[1].trim();
+  if (LABEL_ONLY.test(head)) return { speaker: "", dialogue: "", characterId: "", reason: "" };
+  const known = cast.get(nameKey(head));
+  if (known === undefined && !SAYS.test(head) && head !== head.toUpperCase() && !PROPER_NAME.test(head)) return null;
+  const who = known === undefined ? speakerIn(head, cast) : known;
+  return said(head, QUOTED.exec(m[2])?.[1] ?? m[2].replace(/^[-–—]\s*/, ""), who);
+}
+
+/** Speech in quotes or after a dash, with the speaker named around it. */
+function spokenBeat(text, cast) {
+  const quoted = QUOTED.exec(text);
+  if (quoted) return said("", quoted[1], speakerIn(text.replace(quoted[0], " . "), cast));
+  const dashed = DASHED.exec(text);
+  if (!dashed) return null;
+  const [words, ...rest] = dashed[1].split(/\s[-–—]\s/);
+  return said("", words, speakerIn(rest.join(" "), cast));
+}
+
 /** Splits one beat into who, what they say, and why the speaker is unknown when it is. */
 export function readBeat(text, cast) {
-  const colon = /^([^:“"«\n]{1,60}):\s*(\S[\s\S]*)$/u.exec(text);
-  if (colon) {
-    const head = colon[1].trim();
-    if (LABEL_ONLY.test(head)) return { speaker: "", dialogue: "", characterId: "", reason: "" };
-    const exact = cast.get(nameKey(head));
-    const isLabel = exact !== undefined || SAYS.test(head) || head === head.toUpperCase() || /^\p{Lu}[\p{L}\p{M}]*(?: \p{Lu}[\p{L}\p{M}]*){0,3}$/u.test(head);
-    if (isLabel) {
-      const characterId = exact || (exact === null ? null : speakerIn(head, cast));
-      const dialogue = (QUOTED.exec(colon[2])?.[1] ?? colon[2].replace(/^[-–—]\s*/, "")).trim();
-      return { speaker: head, dialogue, characterId: characterId || "", reason: characterId ? "" : "unknown_speaker" };
-    }
-  }
-  const quoted = QUOTED.exec(text);
-  const dashed = quoted ? null : DASHED.exec(text);
-  if (quoted || dashed) {
-    const [said, ...rest] = dashed ? dashed[1].split(/\s[-–—]\s/) : [quoted[1]];
-    const outside = quoted ? text.replace(quoted[0], " . ") : rest.join(" ");
-    const characterId = speakerIn(outside, cast);
-    return { speaker: "", dialogue: said.trim(), characterId: characterId || "", reason: characterId ? "" : "unknown_speaker" };
-  }
+  const spoken = labelledBeat(text, cast) || spokenBeat(text, cast);
+  if (spoken) return spoken;
   const ids = new Set(mentions(text, cast).found.map((m) => m.characterId));
   return { speaker: "", dialogue: "", characterId: ids.size === 1 && !ids.has(null) ? [...ids][0] : "", reason: "" };
 }

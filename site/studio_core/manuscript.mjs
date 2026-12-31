@@ -219,19 +219,26 @@ export function locateQuote(source, quote, claimedStart = 0) {
   return best;
 }
 
+const tidy = (raw) => raw.normalize("NFC").replace(/\s+/g, " ").trim();
+
+/** Aliases that really occur in the source, without repeats. */
+function aliasesInSource(raw, name, source) {
+  const sourceKey = nameKey(source);
+  const known = (Array.isArray(raw) ? raw : [])
+    .filter((a) => typeof a === "string" && a.trim() && a.length <= 80 && nameKey(a) !== nameKey(name) && sourceKey.includes(nameKey(a)));
+  return [...new Map(known.map((a) => [nameKey(a), tidy(a)])).values()].slice(0, MANUSCRIPT_LIMITS.aliases);
+}
+
 function checkItem(raw, chunk, source) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { reason: "not_an_object" };
-  const name = typeof raw.name === "string" ? raw.name.normalize("NFC").replace(/\s+/g, " ").trim() : "";
+  const name = typeof raw.name === "string" ? tidy(raw.name) : "";
   if (!name || name.length > 80) return { reason: "bad_name" };
   if (!ITEM_KINDS.includes(raw.kind)) return { name, reason: "bad_kind" };
   const claimed = Number.isInteger(raw.start) && raw.start >= 0 ? raw.start : 0;
   const hit = locateQuote(source, raw.quote, claimed);
   if (!hit) return { name, reason: "quote_not_in_source" };
   if (hit.end - hit.start > MANUSCRIPT_LIMITS.quoteChars) return { name, reason: "quote_too_long" };
-  const sourceKey = nameKey(source);
-  const aliases = [...new Map((Array.isArray(raw.aliases) ? raw.aliases : [])
-    .filter((a) => typeof a === "string" && a.trim() && a.length <= 80 && nameKey(a) !== nameKey(name) && sourceKey.includes(nameKey(a)))
-    .map((a) => [nameKey(a), a.normalize("NFC").replace(/\s+/g, " ").trim()])).values()].slice(0, MANUSCRIPT_LIMITS.aliases);
+  const aliases = aliasesInSource(raw.aliases, name, source);
   const quote = source.slice(hit.start, hit.end);
   if (![name, ...aliases].some((n) => nameKey(quote).includes(nameKey(n)))) return { name, reason: "quote_lacks_name" };
   return { item: { kind: raw.kind, name, aliases, quote, start: chunk.start + hit.start, end: chunk.start + hit.end, chunkId: chunk.chunkId } };
@@ -268,8 +275,10 @@ export function applyChunk(state, text, chunkId, { raw, error, engine }) {
 
 const NAME_RUN = /\p{Lu}[\p{L}\p{M}]*(?:[ \u00a0]\p{Lu}[\p{L}\p{M}]*){1,3}/gu;
 
+const repeats = (whole, name) => whole.indexOf(name, whole.indexOf(name) + 1) >= 0;
+
 /** Rule-based proposals for users without an engine: capitalised names that appear at least twice. */
-export function scanNames(source) {
+export function scanNames(source, whole = source) {
   const seen = new Map();
   const add = (name, at) => { const k = nameKey(name); if (!seen.has(k)) seen.set(k, { name, at, count: 0 }); seen.get(k).count++; };
   for (const m of source.matchAll(NAME_RUN)) {
@@ -277,7 +286,7 @@ export function scanNames(source) {
     const cut = m[0].search(/[ \u00a0]/) + 1;
     if (m[0].slice(cut).includes(" ")) add(m[0].slice(cut), m.index + cut);
   }
-  const rows = [...seen.values()].filter((r) => r.count >= 2);
+  const rows = [...seen.values()].filter((r) => r.count >= 2 || repeats(whole, r.name));
   // "Khi Tôn Ngộ Không" gives way to "Tôn Ngộ Không" when the shorter form is more common.
   const best = rows.filter((r) => !rows.some((o) => o !== r && (
     (nameKey(r.name).endsWith(` ${nameKey(o.name)}`) && o.count > r.count) || (nameKey(o.name).endsWith(` ${nameKey(r.name)}`) && o.count === r.count))));
