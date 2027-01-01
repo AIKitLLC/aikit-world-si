@@ -92,7 +92,7 @@ for (const [line, title] of [
   ["Hồi năm ngoái tôi ở đây", ""], ["Hồi 5 tuổi, tôi sống ở quê.", ""], ["Chương trình bắt đầu", ""], ["Phần lớn mọi người", ""]
 ]) assert.equal(ms.headingTitle(line), title, line);
 for (const line of ["Hồi 5 - 6 tuổi tôi ở quê.", "Phần 2 ai sẽ trả đây?"]) assert.equal(ms.headingTitle(line), "", line);
-for (const line of ["Hồi 5 - Trận chiến", "Phần 2 Ai là thủ phạm?", "Chương 3 - 12 con giáp"]) assert.equal(ms.headingTitle(line), line);
+for (const line of ["Hồi 5 - Trận chiến", "Phần 2 Ai là thủ phạm?", "Chương 3 - 12 con giáp", "Chương 3: 12 năm sau.", "Chapter 4: 1945."]) assert.equal(ms.headingTitle(line), line);
 assert.equal(ms.headingTitle("Chương 5: Mưa".normalize("NFD")), "Chương 5: Mưa", "decomposed Vietnamese works too");
 
 await refused(413, /2097152 byte limit/, "POST", "manuscripts", new Uint8Array(2 * 1024 * 1024 + 1).fill(97), plain);
@@ -199,8 +199,8 @@ for (const [text, who, reason] of [
   // Who is spoken to, or who listens, is never taken for the speaker.
   ["“Chào ngươi.” Một giọng lạ nói với An.", "", "unknown_speaker"], ["“Cứu tôi với!” Một tiếng hét vang lên sau lưng An.", "", "unknown_speaker"], ["“Ngươi là ai?” Bình nghe An hỏi.", "a", ""], ["“Come in,” said An.", "a", ""], ["An toàn là trên hết.", "a", ""],
   // Two people before one verb: it can be either, so it is left to the user.
-  ...["An nhìn Bình hỏi.", "An quay sang Bình nói.", "An nắm tay Bình nói.", "An hỏi rồi Bình đáp."].map((t) => [`“Đi thôi.” ${t}`, "", "unknown_speaker"]),
-  ["“Where?” a stranger asked An.", "", "unknown_speaker"], ["“Đi.” Nghe Bình nói xong, hắn bỏ đi.", "", "unknown_speaker"], ["“Đi.” Nhìn Bình, An nói.", "a", ""]
+  ...["An nhìn Bình hỏi.", "An quay sang Bình nói.", "An nắm tay Bình nói.", "An hỏi rồi Bình đáp.", "Hắn nhìn An nói.", "Mẹ An nói.", "An không nói gì.", "An bị hắn quát.", "An nghe Bình gọi liền đáp.", "An's mother said.", "An was asked by the guard."].map((t) => [`“Đi thôi.” ${t}`, "", "unknown_speaker"]),
+  ["“Where?” a stranger asked An.", "", "unknown_speaker"], ["“Đi.” Nghe Bình nói xong, hắn bỏ đi.", "", "unknown_speaker"], ["“Đi.” Nhìn Bình, An nói.", "a", ""], ["“Đi.” Nghe Bình hỏi, An đáp.", "a", ""], ["“Đi.” Rồi An khẽ nói.", "a", ""], ["“Đi.” An quát hỏi.", "a", ""]
 ]) { const r = readBeat(text, cast); assert.deepEqual([r.characterId, r.reason], [who, reason], text); }
 
 // Long chapter: everything reaches a panel; nothing is cut.

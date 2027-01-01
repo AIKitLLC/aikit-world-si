@@ -44,6 +44,16 @@ export function* lines(text, from = 0, to = text.length) {
   }
 }
 
+/** "Hồi năm ngoái tôi...", "Hồi 5 tuổi, tôi..." and "Phần 2 ai sẽ trả?" start like headings but go on as sentences. */
+function isSentence(line, [, , words, mark = "", tail]) {
+  const rest = tail.trim();
+  const hoi = /^(?:#+\s*)?hồi/iu.test(line);
+  const ends = (hoi ? /[.?!…,;]$/ : /[.…,;]$/).test(rest);
+  // "Hồi 5 - 6 tuổi tôi ở quê." counts years; "Chương 3: 12 năm sau." is a title.
+  if (mark) return hoi && /[-–—]/.test(mark) && /^\d/.test(rest) && ends;
+  return rest !== "" && (Boolean(words) || ends || /^\p{Ll}.*[?!]$/u.test(rest));
+}
+
 /** Title of a chapter heading line, or "" when the line is ordinary prose. */
 export function headingTitle(rawLine) {
   const line = rawLine.replace(/^\ufeff/, "").normalize("NFC").trim();
@@ -51,13 +61,7 @@ export function headingTitle(rawLine) {
   if (CJK_HEADING.test(line)) return line.replace(/^#+\s*/, "");
   const m = HEADING.exec(line);
   if (!m) return "";
-  const rest = m[4].trim();
-  // "Hồi năm ngoái tôi..." and "Hồi 5 tuổi, tôi..." start like headings but are sentences.
-  const sentence = /^(?:#+\s*)?hồi/iu.test(line) ? /[.?!…,;]$/ : /[.…,;]$/;
-  if (rest && !m[3] && (m[2] || sentence.test(rest) || (/^\p{Ll}/u.test(rest) && /[?!]$/.test(rest)))) return "";
-  // "Hồi 5 - 6 tuổi tôi ở quê." counts years.
-  if (m[3] && /^\d/.test(rest) && sentence.test(rest)) return "";
-  return line.replace(/^#+\s*/, "");
+  return isSentence(line, m) ? "" : line.replace(/^#+\s*/, "");
 }
 
 export function detectChapters(text) {
