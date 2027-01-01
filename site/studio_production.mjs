@@ -56,9 +56,11 @@ function render() {
 }
 
 async function show(key) {
-  if (key !== active && !await mayLeave()) return;
-  active = key;
-  render();
+  if (key !== active) {
+    if (!await mayLeave()) return;
+    active = key;
+    render();
+  }
   dialog.querySelector(`#pw-tab-${key}`).focus();
 }
 

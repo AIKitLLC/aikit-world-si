@@ -91,6 +91,8 @@ for (const [line, title] of [
   ["Chương 1 – Mở đầu!", "Chương 1 – Mở đầu!"], ["CHƯƠNG 3 Ai là người đến?", "CHƯƠNG 3 Ai là người đến?"], ["Chapter Twenty-One", "Chapter Twenty-One"],
   ["Hồi năm ngoái tôi ở đây", ""], ["Hồi 5 tuổi, tôi sống ở quê.", ""], ["Chương trình bắt đầu", ""], ["Phần lớn mọi người", ""]
 ]) assert.equal(ms.headingTitle(line), title, line);
+for (const line of ["Hồi 5 - 6 tuổi tôi ở quê.", "Phần 2 ai sẽ trả đây?"]) assert.equal(ms.headingTitle(line), "", line);
+for (const line of ["Hồi 5 - Trận chiến", "Phần 2 Ai là thủ phạm?", "Chương 3 - 12 con giáp"]) assert.equal(ms.headingTitle(line), line);
 assert.equal(ms.headingTitle("Chương 5: Mưa".normalize("NFD")), "Chương 5: Mưa", "decomposed Vietnamese works too");
 
 await refused(413, /2097152 byte limit/, "POST", "manuscripts", new Uint8Array(2 * 1024 * 1024 + 1).fill(97), plain);
@@ -188,13 +190,17 @@ assert.notEqual(storeId("Tap_1"), storeId("tap-1"));
 assert.equal(storeId("x".repeat(60), 42).length, 42);
 assert.equal(hasWords("gió thổi quanh nhà", "an"), false);
 assert.equal(hasWords("chàng an nói", "an"), true);
+for (const [text, name] of [["孫悟空跳上雲端。", "孫悟空"], ["太郎は走った。", "太郎"], ["지수는 웃었다.", "지수"]]) assert.equal(hasWords(text, name), true);
 
 const cast = makeCast([{ characterId: "a", name: "An", aliases: ["Bé"] }, { characterId: "b", name: "Bình", aliases: ["Bé"] }]);
 for (const [text, who, reason] of [
   ["An nói với Bình: Đi thôi!", "a", ""], ["Bé: Chào!", "", "unknown_speaker"], ["LÍNH GÁC: Đứng lại!", "", "unknown_speaker"], ["- Đi thôi - Bình đáp.", "b", ""],
   ["“Nhìn kìa, Bình!” An kêu lên.", "a", ""], ["Trời: xanh ngắt.", "", "unknown_speaker"], ["An và Bình cùng im lặng.", "", ""],
   // Who is spoken to, or who listens, is never taken for the speaker.
-  ["“Chào ngươi.” Một giọng lạ nói với An.", "", "unknown_speaker"], ["“Cứu tôi với!” Một tiếng hét vang lên sau lưng An.", "", "unknown_speaker"], ["“Ngươi là ai?” Bình nghe An hỏi.", "a", ""], ["“Come in,” said An.", "a", ""], ["An toàn là trên hết.", "a", ""]
+  ["“Chào ngươi.” Một giọng lạ nói với An.", "", "unknown_speaker"], ["“Cứu tôi với!” Một tiếng hét vang lên sau lưng An.", "", "unknown_speaker"], ["“Ngươi là ai?” Bình nghe An hỏi.", "a", ""], ["“Come in,” said An.", "a", ""], ["An toàn là trên hết.", "a", ""],
+  // Two people before one verb: it can be either, so it is left to the user.
+  ...["An nhìn Bình hỏi.", "An quay sang Bình nói.", "An nắm tay Bình nói.", "An hỏi rồi Bình đáp."].map((t) => [`“Đi thôi.” ${t}`, "", "unknown_speaker"]),
+  ["“Where?” a stranger asked An.", "", "unknown_speaker"], ["“Đi.” Nghe Bình nói xong, hắn bỏ đi.", "", "unknown_speaker"], ["“Đi.” Nhìn Bình, An nói.", "a", ""]
 ]) { const r = readBeat(text, cast); assert.deepEqual([r.characterId, r.reason], [who, reason], text); }
 
 // Long chapter: everything reaches a panel; nothing is cut.

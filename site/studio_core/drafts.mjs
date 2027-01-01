@@ -2,7 +2,7 @@
  * Prose or script to draft episodes. Every panel records the source range it came from and
  * names a character only when the text says who it is. Pure functions only.
  */
-import { LOCALES, nameKey, storeId } from "./guard.mjs";
+import { LOCALES, isWord, nameKey, storeId } from "./guard.mjs";
 import { bodyRange, lines } from "./manuscript.mjs";
 
 export const PANELS_PER_EPISODE = 24;
@@ -11,8 +11,11 @@ const MERGE_CHARS = 280;
 const SAYS = /(?<![\p{L}\p{M}])(?:nói|hỏi|đáp|bảo|quát|kêu|thưa|gọi|hét|than|thì thầm|trả lời|rằng|said|says|asked|asks|replied|shouted|whispered|cried)(?![\p{L}\p{M}])/iu;
 /** Words that make the following name a listener or a place, not the speaker. */
 const NOT_SUBJECT = /(?<![\p{L}\p{M}])(?:với|cùng|cạnh|bên|sau|trước|lưng|của|cho|về|gần|to|with|behind|beside|near|of|at|for|from)\s+$/iu;
-/** "…," said An. */
-const SAID_BEFORE = /(?<![\p{L}\p{M}])(?:said|says|asked|asks|replied|shouted|whispered|cried)\s+$/iu;
+/** "…," said An. Not "a stranger asked An": nobody may stand before the verb. */
+const SAID_BEFORE = /^\s*(?:said|says|asked|asks|replied|shouted|whispered|cried)\s+$/iu;
+/** The next name is the one heard: "An nghe Bình hỏi". */
+const HEARD = /(?<![\p{L}\p{M}])(?:nghe|nghe thấy|nghe tiếng|heard)\s+$/iu;
+const CLAUSE = /[,.;:!?]/;
 const LABEL_ONLY = /^(?:setup|twist|punchline|panel|beat|scene|cliffhanger|khung|cảnh|action|narrator|người dẫn|sfx)$/iu;
 const QUOTED = /[“"«]([^”"»]+)[”"»]/u;
 const DASHED = /^[-–—]\s*(.+)$/su;
@@ -29,8 +32,6 @@ export function makeCast(characters) {
   return new Map([...cast].sort((a, b) => b[0].length - a[0].length));
 }
 
-const isLetter = (ch) => ch !== undefined && /[\p{L}\p{M}\p{N}]/u.test(ch);
-
 /** Known names in reading order. A longer name hides the shorter one inside it. */
 export function mentions(text, cast) {
   const key = nameKey(text);
@@ -39,7 +40,7 @@ export function mentions(text, cast) {
   for (const [name, characterId] of cast) {
     for (let at = key.indexOf(name); at >= 0; at = key.indexOf(name, at + name.length)) {
       const end = at + name.length;
-      if (isLetter(key[at - 1]) || isLetter(key[end]) || used[at]) continue;
+      if (used[at] || !isWord(key, at, end)) continue;
       used.fill(1, at, end);
       found.push({ at, end, name, characterId });
     }
@@ -50,14 +51,17 @@ export function mentions(text, cast) {
 /** Who speaks in a narration fragment such as "Ngộ Không nói với sư phụ". Null unless the text says so. */
 function speakerIn(fragment, cast) {
   const { key, found } = mentions(fragment, cast);
-  const speaks = (m, i) => {
-    const before = key.slice(0, m.at);
-    if (SAID_BEFORE.test(before)) return true;
+  const ids = new Set();
+  found.forEach((m, i) => {
+    const before = key.slice(0, m.at).split(CLAUSE).at(-1);
     // Up to the next name: in "Đường Tăng nghe Ngộ Không hỏi" the verb belongs to the second one.
-    const after = key.slice(m.end, Math.min(m.end + 24, found[i + 1]?.at ?? key.length)).split(/[,.;:!?]/)[0];
-    return SAYS.test(after) && !NOT_SUBJECT.test(before);
-  };
-  const ids = new Set(found.filter(speaks).map((m) => m.characterId));
+    const after = key.slice(m.end, Math.min(m.end + 24, found[i + 1]?.at ?? key.length)).split(CLAUSE)[0];
+    if (SAID_BEFORE.test(before)) ids.add(m.characterId);
+    if (!SAYS.test(after) || NOT_SUBJECT.test(before)) return;
+    const named = i > 0 && !CLAUSE.test(key.slice(found[i - 1].end, m.at));
+    // "An nhìn Bình hỏi" can be either of them, and "nghe Bình nói xong" alone is about someone else: nobody is named.
+    ids.add(named === HEARD.test(before) ? m.characterId : null);
+  });
   return ids.size === 1 && !ids.has(null) ? [...ids][0] : null;
 }
 

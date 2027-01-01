@@ -19,6 +19,9 @@ export function canvasOps({ docs, episodes, load, save, episodeOf, iso }) {
     const key = KEY.canvas(canvasId);
     const saved = await save(key, rec, next);
     try { return { episode: await episodes.put(episode), canvas: saved }; } catch (err) {
+      // The episode may be written although a later step failed. Then the record has to stay, or there is no way back.
+      const there = await episodes.get(episode.episodeId).catch(() => null);
+      if (there && JSON.stringify(there.panels) === JSON.stringify(episode.panels)) throw err;
       const now = await load(key, "Canvas");
       await save(key, now, takeBack(now.value));
       throw err;

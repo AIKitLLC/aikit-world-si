@@ -262,6 +262,8 @@
       return ep;
     },
     persist: () => persistLocalStorageTier(),
+    /** Undoes a save that did not fit: the episode as it was, or none when it was new. */
+    putBack: (id, ep) => { if (ep) state.episodes.set(id, ep); else state.episodes.delete(id); },
     saveEpisode: (ep, immediateRemote = false, rerender = false) => {
       if (!ep?.episodeId) return;
       markDirtyAndSave(ep, immediateRemote);

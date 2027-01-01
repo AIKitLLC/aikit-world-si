@@ -54,7 +54,9 @@ export function headingTitle(rawLine) {
   const rest = m[4].trim();
   // "Hồi năm ngoái tôi..." and "Hồi 5 tuổi, tôi..." start like headings but are sentences.
   const sentence = /^(?:#+\s*)?hồi/iu.test(line) ? /[.?!…,;]$/ : /[.…,;]$/;
-  if (rest && !m[3] && (m[2] || sentence.test(rest))) return "";
+  if (rest && !m[3] && (m[2] || sentence.test(rest) || (/^\p{Ll}/u.test(rest) && /[?!]$/.test(rest)))) return "";
+  // "Hồi 5 - 6 tuổi tôi ở quê." counts years.
+  if (m[3] && /^\d/.test(rest) && sentence.test(rest)) return "";
   return line.replace(/^#+\s*/, "");
 }
 

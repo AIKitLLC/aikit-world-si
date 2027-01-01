@@ -80,11 +80,17 @@ export function unique(values, name) {
   return seen;
 }
 
+const isLetter = (ch) => ch !== undefined && /[\p{L}\p{M}\p{N}]/u.test(ch);
+/** Chinese, Japanese and Korean join the next word to a name, so there is no word edge to look for. */
+const JOINED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+
+/** True when hay[at, end) is a whole word, or a name in a script that does not separate words. */
+export const isWord = (hay, at, end) => JOINED.test(hay.slice(at, end)) || (!isLetter(hay[at - 1]) && !isLetter(hay[end]));
+
 /** True when needle stands in hay as whole words. Both are name keys. */
 export function hasWords(hay, needle) {
-  const letter = (ch) => ch !== undefined && /[\p{L}\p{M}\p{N}]/u.test(ch);
   for (let at = needle ? hay.indexOf(needle) : -1; at >= 0; at = hay.indexOf(needle, at + 1)) {
-    if (!letter(hay[at - 1]) && !letter(hay[at + needle.length])) return true;
+    if (isWord(hay, at, at + needle.length)) return true;
   }
   return false;
 }

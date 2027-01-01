@@ -101,9 +101,12 @@ const localDocs = {
 };
 const copy = (v) => JSON.parse(JSON.stringify(v));
 const saveLocal = async (ep) => {
+  const before = host().getEpisodes().find((e) => e.episodeId === ep.episodeId);
   host().saveEpisode(copy(ep));
-  if (!host().persist()) throw Object.assign(new Error("The browser has no room left, so this was not saved. Export or delete some episodes first."), { status: 507 });
-  return copy(host().getEpisodes().find((e) => e.episodeId === ep.episodeId));
+  if (host().persist()) return copy(host().getEpisodes().find((e) => e.episodeId === ep.episodeId));
+  // What the user is told was not saved must not stay either, or the next save would keep it.
+  host().putBack(ep.episodeId, before);
+  throw Object.assign(new Error("The browser has no room left, so this was not saved. Export or delete some episodes first."), { status: 507 });
 };
 const localEpisodes = {
   list: async (slug) => copy(host().getEpisodes().filter((e) => e.seriesSlug === slug)),
