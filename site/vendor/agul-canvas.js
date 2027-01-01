@@ -286,7 +286,10 @@ function buildLayers(root, label) {
     status
   };
 }
-function markCard(s, m) {
+function markCard(s, m, connected) {
+  const others = (s.edgesOf.get(m.card.id) ?? []).flatMap((e) => s.byId.get(e.from === m.card.id ? e.to : e.from)?.label ?? []);
+  if (others.length > 0) m.el.setAttribute("aria-description", connected?.(others) ?? `Connected to ${others.join(", ")}`);
+  else m.el.removeAttribute("aria-description");
   m.el.setAttribute("aria-label", m.card.label);
   m.el.setAttribute("aria-selected", String(s.selected.includes(m.card.id)));
   m.el.tabIndex = m.card.id === s.current ? 0 : -1;
@@ -321,11 +324,18 @@ function createPainter(s, layers, options) {
   }
   function drawCards() {
     const seen = visibleRect(s.view, s.size.w, s.size.h);
-    const keep = /* @__PURE__ */ new Set();
+    const shown = s.data.cards.filter((c) => s.mode === "list" || c.id === s.current || s.live.has(c.id) || overlaps(rectOf(s, c), seen));
+    const keep = new Set(shown.map((c) => c.id));
+    const held = doc.activeElement;
+    let orphaned = false;
+    for (const [id, m] of s.mounted) {
+      if (keep.has(id)) continue;
+      orphaned ||= m.el.contains(held);
+      m.el.remove();
+      s.mounted.delete(id);
+    }
     let before = svg;
-    for (const card of s.data.cards) {
-      if (s.mode === "board" && card.id !== s.current && !s.live.has(card.id) && !overlaps(rectOf(s, card), seen)) continue;
-      keep.add(card.id);
+    for (const card of shown) {
       const m = s.mounted.get(card.id) ?? mountCard(card);
       if (m.card !== card) {
         m.card = card;
@@ -333,21 +343,22 @@ function createPainter(s, layers, options) {
         options.renderCard(card, m.el);
       }
       placeCard(m);
-      markCard(s, m);
+      markCard(s, m, options.say?.connected);
       if (before.nextElementSibling !== m.el) before.after(m.el);
       before = m.el;
     }
-    for (const [id, m] of s.mounted) {
-      if (keep.has(id)) continue;
-      m.el.remove();
-      s.mounted.delete(id);
-    }
+    if (orphaned) (s.mounted.get(s.current)?.el ?? s.root).focus({ preventScroll: true });
+    else if (held instanceof HTMLElement && held !== doc.activeElement && world.contains(held)) held.focus({ preventScroll: true });
   }
   function drawEdge(e) {
     const a = s.byId.get(e.from);
     const b = s.byId.get(e.to);
-    if (!a || !b) return;
     let path = paths.get(e.id);
+    if (!a || !b) {
+      path?.remove();
+      paths.delete(e.id);
+      return;
+    }
     if (!path) {
       path = doc.createElementNS(SVG, "path");
       paths.set(e.id, path);
@@ -441,9 +452,12 @@ function createControl(s, painter, status, schedule, options) {
       painter.drawCards();
       s.mounted.get(last)?.el.focus({ preventScroll: s.mode === "board" });
     }
-    for (const m of s.mounted.values()) markCard(s, m);
+    markAll();
     if (changed) options.onSelect?.(s.selected);
   }
+  const markAll = () => {
+    for (const m of s.mounted.values()) markCard(s, m, options.say?.connected);
+  };
   function activate(id, toggle) {
     if (s.connectFrom && s.connectFrom !== id) {
       const from = s.connectFrom;
@@ -452,7 +466,9 @@ function createControl(s, painter, status, schedule, options) {
       return;
     }
     if (toggle) select(s.selected.includes(id) ? s.selected.filter((x) => x !== id) : [...s.selected, id]);
-    else if (!s.selected.includes(id)) select([id]);
+    else select([id]);
+    s.current = id;
+    markAll();
   }
   function startConnect(id) {
     const card = s.byId.get(id);
@@ -546,7 +562,7 @@ function listenKeys(s, c, zoom, options) {
     }
     c.commitMove();
   }
-  function goTo(direction) {
+  function goTo(direction, extend) {
     const here = s.byId.get(s.current);
     let next;
     if (s.mode === "list") {
@@ -555,7 +571,7 @@ function listenKeys(s, c, zoom, options) {
     } else if (here) next = nearest(here, s.data.cards.filter((c2) => c2 !== here), direction);
     if (!next) return;
     if (s.connectFrom) c.focus(next.id);
-    else c.select([next.id], true);
+    else c.select(extend ? [...s.selected.filter((id) => id !== next.id), next.id] : [next.id], true);
   }
   function boardKey(e) {
     if (e.key === "+" || e.key === "=") zoom.by(1.25);
@@ -571,7 +587,7 @@ function listenKeys(s, c, zoom, options) {
     const direction = ARROWS[e.key];
     if (direction) {
       if (e.altKey && s.mode === "board") moveByKey(direction, e.shiftKey);
-      else goTo(direction);
+      else goTo(direction, e.shiftKey);
     } else if (e.key === "Enter") {
       if (s.connectFrom) c.activate(id, false);
       else options.onOpen?.(id);
@@ -613,6 +629,7 @@ function listenPointer(s, c, schedule, options) {
       const ids = s.selected.includes(id) ? s.selected : [id];
       drag = {
         kind: "cards",
+        id,
         from: at,
         start: new Map(ids.map((x) => [x, s.byId.get(x)])),
         moved: false
@@ -671,8 +688,7 @@ function listenPointer(s, c, schedule, options) {
       if (e.type === "pointercancel") s.live.clear();
       c.commitMove();
     } else if (done?.kind === "cards") {
-      const id = [...done.start.keys()].pop();
-      c.activate(cardIdAt(s.root.ownerDocument.elementFromPoint?.(e.clientX, e.clientY) ?? null) || id, e.shiftKey);
+      c.activate(cardIdAt(s.root.ownerDocument.elementFromPoint?.(e.clientX, e.clientY) ?? null) || done.id, e.shiftKey);
       s.mounted.get(s.current)?.el.focus({ preventScroll: true });
     } else if (done?.kind === "pan" && Math.hypot(localPoint(s.root, e).x - done.from.x, localPoint(s.root, e).y - done.from.y) < 4) c.select([]);
   }

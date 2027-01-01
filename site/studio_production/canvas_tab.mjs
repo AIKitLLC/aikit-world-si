@@ -146,7 +146,7 @@ export function canvasTab(root, { seriesSlug, close }) {
       label: T("Canvas"), view: doc.view, renderCard, onSelect: inspect, onConnect: connect, onDelete: remove,
       onOpen: () => side.querySelector("input,textarea")?.focus(), onView: (view) => { doc = { ...doc, view }; saveSoon(); },
       onMove: (moved) => { const at = new Map(moved.map((m) => [m.id, m])); change({ cards: doc.cards.map((c) => { const m = at.get(c.cardId); return m ? { ...c, x: m.x, y: m.y } : c; }) }); },
-      say: { connecting: (label) => T("Connecting from {label}. Choose another card.", { label }), cancelled: T("Connecting cancelled.") }
+      say: { connecting: (label) => T("Connecting from {label}. Choose another card.", { label }), cancelled: T("Connecting cancelled."), connected: (labels) => T("Connected to {labels}", { labels: labels.join(", ") }) }
     });
     show();
   }
