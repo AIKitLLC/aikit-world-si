@@ -10,15 +10,15 @@ const BEAT_CHARS = 480;
 const MERGE_CHARS = 280;
 const SAYS = /(?<![\p{L}\p{M}])(?:nói|hỏi|đáp|bảo|quát|kêu|thưa|gọi|hét|than|thì thầm|trả lời|rằng|said|says|asked|asks|replied|shouted|whispered|cried)(?![\p{L}\p{M}])/iu;
 /** Words that make the following name a listener or a place, not the speaker. */
-const NOT_SUBJECT = /(?<![\p{L}\p{M}])(?:với|cùng|cạnh|bên|sau|trước|lưng|của|cho|về|gần|to|with|behind|beside|near|of|at|for|from)\s+$/iu;
+const NOT_SUBJECT = /(?<![\p{L}\p{M}])(?:với|(?<!cuối )cùng|cạnh|bên|sau|trước|lưng|của|cho|về|gần|to|with|behind|beside|near|of|at|for|from)\s+$/iu;
 /** "…," said An. Not "a stranger asked An": nobody may stand before the verb. */
 const SAID_BEFORE = /^\s*(?:said|says|asked|asks|replied|shouted|whispered|cried)\s+$/iu;
 /** The next name is the one heard: "An nghe Bình hỏi". */
 const HEARD = /(?<![\p{L}\p{M}])(?:nghe|nghe thấy|nghe tiếng|heard)\s+$/iu;
 /** All that may stand before the one who speaks: "Hắn nhìn An nói" and "Mẹ An nói" are about someone else. */
-const OPENING = /^\s*(?:(?:rồi|thì|và|nhưng|lúc này|bấy giờ|khi đó|then|and|but|so)\s+)*$/iu;
+const OPENING = /^\s*(?:(?:rồi|thì|và|nhưng|lúc này|bấy giờ|khi đó|bỗng|bỗng nhiên|đột nhiên|cuối cùng|ông|bà|cô|chú|anh|chị|then|and|but|so|suddenly|finally|mr\.?|mrs\.?|ms\.?)\s+)*$/iu;
 /** Between the name and the verb, these turn it round: "An không nói", "An bị hắn quát", "An's mother said". */
-const TURNED = /^['’]s(?!\p{L})|(?<![\p{L}\p{M}])(?:không|chẳng|chưa|bị|được|nghe|thấy|was|were|not|never|heard|saw)(?![\p{L}\p{M}])/iu;
+const TURNED = /^['’]s(?!\p{L})|(?<![\p{L}\p{M}])(?:không|chẳng|chưa|bị|được|nghe|thấy|để|đợi|chờ|nhớ|định|was|were|not|never|heard|saw|watched|waited|while|as)(?![\p{L}\p{M}])/iu;
 const CLAUSE = /[,.;:!?]/;
 const LABEL_ONLY = /^(?:setup|twist|punchline|panel|beat|scene|cliffhanger|khung|cảnh|action|narrator|người dẫn|sfx)$/iu;
 const QUOTED = /[“"«]([^”"»]+)[”"»]/u;

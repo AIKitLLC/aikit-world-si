@@ -199,8 +199,8 @@ for (const [text, who, reason] of [
   // Who is spoken to, or who listens, is never taken for the speaker.
   ["“Chào ngươi.” Một giọng lạ nói với An.", "", "unknown_speaker"], ["“Cứu tôi với!” Một tiếng hét vang lên sau lưng An.", "", "unknown_speaker"], ["“Ngươi là ai?” Bình nghe An hỏi.", "a", ""], ["“Come in,” said An.", "a", ""], ["An toàn là trên hết.", "a", ""],
   // Two people before one verb: it can be either, so it is left to the user.
-  ...["An nhìn Bình hỏi.", "An quay sang Bình nói.", "An nắm tay Bình nói.", "An hỏi rồi Bình đáp.", "Hắn nhìn An nói.", "Mẹ An nói.", "An không nói gì.", "An bị hắn quát.", "An nghe Bình gọi liền đáp.", "An's mother said.", "An was asked by the guard."].map((t) => [`“Đi thôi.” ${t}`, "", "unknown_speaker"]),
-  ["“Where?” a stranger asked An.", "", "unknown_speaker"], ["“Đi.” Nghe Bình nói xong, hắn bỏ đi.", "", "unknown_speaker"], ["“Đi.” Nhìn Bình, An nói.", "a", ""], ["“Đi.” Nghe Bình hỏi, An đáp.", "a", ""], ["“Đi.” Rồi An khẽ nói.", "a", ""], ["“Đi.” An quát hỏi.", "a", ""]
+  ...["An nhìn Bình hỏi.", "An quay sang Bình nói.", "An nắm tay Bình nói.", "An hỏi rồi Bình đáp.", "Hắn nhìn An nói.", "Mẹ An nói.", "An không nói gì.", "An bị hắn quát.", "An nghe Bình gọi liền đáp.", "An để hắn nói.", "An đợi lão nói xong.", "An định nói nhưng thôi.", "An watched as he said.", "An's mother said.", "An was asked by the guard."].map((t) => [`“Đi thôi.” ${t}`, "", "unknown_speaker"]),
+  ["“Where?” a stranger asked An.", "", "unknown_speaker"], ["“Đi.” Nghe Bình nói xong, hắn bỏ đi.", "", "unknown_speaker"], ["“Đi.” Nhìn Bình, An nói.", "a", ""], ["“Đi.” Nghe Bình hỏi, An đáp.", "a", ""], ["“Đi.” Rồi An khẽ nói.", "a", ""], ["“Đi.” Ông An nói.", "a", ""], ["“Đi.” Cuối cùng An nói.", "a", ""], ["“Go.” Suddenly An cried.", "a", ""], ["“Đi.” An quát hỏi.", "a", ""]
 ]) { const r = readBeat(text, cast); assert.deepEqual([r.characterId, r.reason], [who, reason], text); }
 
 // Long chapter: everything reaches a panel; nothing is cut.

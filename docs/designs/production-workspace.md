@@ -35,7 +35,7 @@ wasm/ops/comic_story_graph.aln  Pure-Alien story checker, exported by aikit-worl
 - Chunks have their own status, so one failed chunk is retried alone.
 - Same kind and same name (ignoring case and spacing) merge automatically. A shared alias, or one name inside another, becomes a question. Commit is refused while questions are open.
 - A chapter becomes as many draft episodes as it needs (24 panels each). Each panel records its source range.
-- A speaker is named only when the text says that this character speaks. Otherwise the panel is left blank and reported.
+- A speaker is named only when simple rules find one character directly before or after a verb of speech. Otherwise the panel is left blank and reported. The rules can still be wrong on unusual sentences, so the user checks the draft.
 - The model runs in the browser with the user's own engine. The Worker never sees a key. Without an engine, a rule-based scan proposes capitalised names and is labelled as such.
 
 ## Series library (#46)
