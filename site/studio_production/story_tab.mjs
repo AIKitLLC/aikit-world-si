@@ -31,15 +31,15 @@ async function startPage(root, seriesSlug, open) {
         : el("p", { class: "muted" }, T("Nothing here yet.")))));
 }
 
-export function storyTab(root, { seriesSlug }) {
+export function storyTab(root, { seriesSlug, close }) {
   let graph = null;
   let revision = 0;
   let report = null;
   let changed = false;
   const result = el("section", { class: "card", "aria-live": "polite" });
   const player = el("section", { class: "card" });
+  const start = () => startPage(root, seriesSlug, open).then(() => { graph = null; changed = false; });
   const open = (g, rev) => { graph = g; revision = rev; report = null; changed = rev === 0; draw(); };
-  const start = () => startPage(root, seriesSlug, open);
   const drawReport = () => showReport(result, graph, report, jump);
   const touch = () => { changed = true; };
 
@@ -80,7 +80,7 @@ export function storyTab(root, { seriesSlug }) {
       el("div", { class: "row" },
         button(T("Write the script with AI"), (e) => busy(e, () => writeScript(s))),
         button(s.panels.length ? T("Make the draft episode again") : T("Make a draft episode"), (e) => busy(e, () => draftSegment(s))),
-        s.panels.map((r) => button(r.episodeId, () => { root.closest("dialog").close(); host().openEpisode(r.episodeId, 3); }))),
+        s.panels.map((r) => button(r.episodeId, async () => { if (await close()) host().openEpisode(r.episodeId, 3); }))),
       el("div", { class: "row" }, check(T("This is an ending"), Boolean(ending), (on) => {
         graph.endings = on ? [...graph.endings, { id: freshId("e", graph.endings), segmentId: s.id, title: blankWords() }] : graph.endings.filter((x) => x !== ending);
         redraw();
@@ -163,4 +163,5 @@ export function storyTab(root, { seriesSlug }) {
   }
 
   void busy(null, start);
+  return Object.assign(() => {}, { unsaved: () => graph !== null && changed });
 }

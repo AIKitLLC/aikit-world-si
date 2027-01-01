@@ -11,6 +11,7 @@ import { handleWorldRequest } from "../cloud/aliendb_r2_runtime.mjs";
 import { buildQuickCreateEpisode } from "../cloud/studio_creation_flow.mjs";
 import * as canvas from "../site/studio_core/canvas_doc.mjs";
 import { beatsOf, makeCast, readBeat } from "../site/studio_core/drafts.mjs";
+import { hasWords, storeId } from "../site/studio_core/guard.mjs";
 import * as ms from "../site/studio_core/manuscript.mjs";
 import * as story from "../site/studio_core/story_graph.mjs";
 
@@ -87,6 +88,7 @@ assert.equal((await ok("POST", "manuscripts?seriesSlug=tay-du", bytes, plain)).a
 
 for (const [line, title] of [
   ["Chương 5", "Chương 5"], ["CHƯƠNG XII - Bão", "CHƯƠNG XII - Bão"], ["## Chapter 3: Rain", "Chapter 3: Rain"], ["Hồi thứ hai mươi mốt", "Hồi thứ hai mươi mốt"], ["Chương 7 Quán trọ", "Chương 7 Quán trọ"], ["第十二回 大闹", "第十二回 大闹"],
+  ["Chương 1 – Mở đầu!", "Chương 1 – Mở đầu!"], ["CHƯƠNG 3 Ai là người đến?", "CHƯƠNG 3 Ai là người đến?"], ["Chapter Twenty-One", "Chapter Twenty-One"],
   ["Hồi năm ngoái tôi ở đây", ""], ["Hồi 5 tuổi, tôi sống ở quê.", ""], ["Chương trình bắt đầu", ""], ["Phần lớn mọi người", ""]
 ]) assert.equal(ms.headingTitle(line), title, line);
 assert.equal(ms.headingTitle("Chương 5: Mưa".normalize("NFD")), "Chương 5: Mưa", "decomposed Vietnamese works too");
@@ -165,10 +167,34 @@ assert.deepEqual(ch.issues.map((i) => i.reason), ["unknown_speaker"], "an unknow
 await refused(409, /already exists/, "POST", `manuscripts/${mid}/chapters/2/commit`, {});
 await ok("POST", `manuscripts/${mid}/chapters/2/commit`, { overwrite: true });
 
+// A chapter that did not move keeps its draft; one that moved can still be replaced on request.
+const draftIds = (await ok("GET", `manuscripts/${mid}`)).manuscript.episodes["2"].ids;
+const sameMarks = m.manuscript.chapters.map(({ start, title }) => ({ start, title }));
+const split = await ok("PUT", `manuscripts/${mid}/chapters`, { chapters: sameMarks });
+assert.deepEqual(split.manuscript.episodes["2"].ids, draftIds);
+
+// Long names: each chapter keeps its own draft, whatever the episode store does to ids.
+{
+  const slug = "a-very-long-series-name-that-fills-the-whole-id-x";
+  const book = await ok("POST", `manuscripts?seriesSlug=${slug}`, new TextEncoder().encode("Chương 1\n\nMưa rơi.\n\nChương 2\n\nNắng lên.\n"), plain);
+  for (const c of book.manuscript.chunks) await ok("POST", `manuscripts/${book.manuscript.manuscriptId}/chunks/${c.chunkId}/result`, { raw: "[]", engine: "test" });
+  const made = [];
+  for (const n of [1, 2]) made.push((await ok("POST", `manuscripts/${book.manuscript.manuscriptId}/chapters/${n}/commit`, {})).episode.episodeId);
+  assert.equal(new Set(made).size, 2);
+  for (const e of made) { assert.ok(e.length <= 48); assert.equal((await getEpisode(e)).episodeId, e); }
+}
+assert.equal(storeId("tay-du-ch001"), "tay-du-ch001", "short ids stay as they are");
+assert.notEqual(storeId("Tap_1"), storeId("tap-1"));
+assert.equal(storeId("x".repeat(60), 42).length, 42);
+assert.equal(hasWords("gió thổi quanh nhà", "an"), false);
+assert.equal(hasWords("chàng an nói", "an"), true);
+
 const cast = makeCast([{ characterId: "a", name: "An", aliases: ["Bé"] }, { characterId: "b", name: "Bình", aliases: ["Bé"] }]);
 for (const [text, who, reason] of [
   ["An nói với Bình: Đi thôi!", "a", ""], ["Bé: Chào!", "", "unknown_speaker"], ["LÍNH GÁC: Đứng lại!", "", "unknown_speaker"], ["- Đi thôi - Bình đáp.", "b", ""],
-  ["“Nhìn kìa, Bình!” An kêu lên.", "a", ""], ["Trời: xanh ngắt.", "", "unknown_speaker"], ["An và Bình cùng im lặng.", "", ""], ["An toàn là trên hết.", "a", ""]
+  ["“Nhìn kìa, Bình!” An kêu lên.", "a", ""], ["Trời: xanh ngắt.", "", "unknown_speaker"], ["An và Bình cùng im lặng.", "", ""],
+  // Who is spoken to, or who listens, is never taken for the speaker.
+  ["“Chào ngươi.” Một giọng lạ nói với An.", "", "unknown_speaker"], ["“Cứu tôi với!” Một tiếng hét vang lên sau lưng An.", "", "unknown_speaker"], ["“Ngươi là ai?” Bình nghe An hỏi.", "a", ""], ["“Come in,” said An.", "a", ""], ["An toàn là trên hết.", "a", ""]
 ]) { const r = readBeat(text, cast); assert.deepEqual([r.characterId, r.reason], [who, reason], text); }
 
 // Long chapter: everything reaches a panel; nothing is cut.
@@ -245,12 +271,38 @@ const from = await change({ kind: "character", item: { ...renamed, outfit: "Cà 
 assert.deepEqual(from.result.changed.map((p) => p.episodeId), ["tay-du-ep07"]);
 assert.equal((await getEpisode("tay-du-ch002")).panels.find((p) => p.libraryRefs?.characterId === "duong-tang").libraryRefs.resolved.character.outfit, "Cà sa đỏ", "earlier episodes keep the old version");
 
+// An edit to one item leaves the other pins of the same panel on the version they were drawn from.
+const staff2 = { propId: "staff", name: "Tích trượng", description: "Gỗ mun" };
+const keep = (await getEpisode("tay-du-ep01")).panels[0].libraryRefs;
+const staffEdit = await change({ kind: "prop", item: staff2 });
+const repinned = (await getEpisode("tay-du-ep01")).panels[0].libraryRefs;
+assert.deepEqual(staffEdit.preview.panels.map((p) => `${p.episodeId}#${p.panelIndex}`), ["tay-du-ep01#1", "tay-du-ep01#2"]);
+assert.equal(repinned.resolved.props[0].description, "Gỗ mun");
+assert.deepEqual([repinned.versions.character, repinned.resolved.character, repinned.versions.scene], [keep.versions.character, keep.resolved.character, keep.versions.scene]);
+// Panels left on the old version are listed again when the item is saved once more.
+assert.deepEqual((await change({ kind: "character", item: { ...renamed, outfit: "Cà sa vàng" } })).result.changed.map((p) => p.episodeId), ["tay-du-ch002"]);
+
+// An episode that refuses the change is reported and can be tried again; a deleted item stays until then.
+{
+  await attach("tay-du-ep07", [3], { propIds: ["staff"] });
+  const real = env.ALIENDB_R2.put;
+  env.ALIENDB_R2.put = function (key, ...rest) { return /ep07/.test(key) ? null : real.call(this, key, ...rest); };
+  const swap = { kind: "prop", deleteId: "staff", replaceWith: "bowl" };
+  const p1 = await lib("preview", { change: swap });
+  const r1 = await lib("apply", { change: swap, token: p1.token, mode: "draft_panels" });
+  env.ALIENDB_R2.put = real;
+  assert.deepEqual(r1.failed.map((f) => f.episodeId), ["tay-du-ep07"]);
+  assert.ok(r1.library.props.some((x) => x.propId === "staff"));
+  await refused(400, /every draft panel/, "POST", "series/tay-du/library/apply", { change: swap, token: (await lib("preview", { change: swap })).token, mode: "from_episode", fromEpisodeId: "tay-du-ep07" });
+  await attach("tay-du-ep01", [1, 2], { propIds: ["staff"] });
+}
+
 // In use: no delete without a replacement.
 const del = { kind: "prop", deleteId: "staff" };
 const blocked = await lib("preview", { change: del });
-assert.deepEqual(blocked.blockers.map((b) => b.panelIndex), [1, 2]);
+assert.deepEqual(blocked.blockers.map((b) => b.panelIndex), [1, 2, 3]);
 await refused(409, /replacement/, "POST", "series/tay-du/library/apply", { change: del, token: blocked.token, mode: "draft_panels" });
-await change({ ...del, replaceWith: "bowl" });
+assert.equal((await change({ ...del, replaceWith: "bowl" })).result.library.props.some((x) => x.propId === "staff"), false);
 assert.deepEqual((await getEpisode("tay-du-ep01")).panels[0].libraryRefs.propIds, ["bowl"]);
 const noMonk = structuredClone(renamed); noMonk.looks = [renamed.looks[1]];
 assert.equal((await lib("preview", { change: { kind: "character", item: noMonk } })).blockers[0].reason, "look_in_use");
@@ -273,6 +325,7 @@ const FAULTS = {
   auto_loop: [small({ segments: [{ id: "a" }, { id: "b" }, { id: "c" }], choices: [{ id: "go", from: "a", to: "b", text: L("go") }, { id: "in", from: "a", to: "c", text: L("in") }, { id: "x", from: "c", to: "c", auto: true, effects: [{ var: "v", op: "add", value: 1 }] }] }), "error"],
   unreachable_segment: [small({ segments: [...small().segments, { id: "c" }], choices: [...small().choices, { id: "c2", from: "c", to: "b", text: L("c") }] }), "warning"],
   unreachable_ending: [small({ segments: [...small().segments, { id: "c" }], endings: [...small().endings, { id: "end2", segmentId: "c" }] }), "warning"],
+  no_ending: [small({ choices: [{ id: "stay", from: "a", to: "a", text: L("stay") }] }), "warning"],
   choice_never_shown: [small({ choices: [...small().choices, { id: "secret", from: "a", to: "b", text: L("s"), condition: [{ var: "v", op: ">", value: 2 }] }] }), "warning"]
 };
 for (const [code, [graph, level]] of Object.entries(FAULTS)) {
@@ -286,6 +339,9 @@ assert.equal((await check(small({ start: "zz" }))).verdict, "fail");
 const wide = small({ variables: [{ id: "v", min: 0, max: 900000 }], choices: [...small().choices, { id: "up", from: "a", to: "a", text: L("up"), effects: [{ var: "v", op: "add", value: 1 }] }] });
 const bounded = await check(wide);
 assert.deepEqual([bounded.verdict, bounded.complete, bounded.states], ["incomplete", false, 20000]);
+const began = performance.now();
+assert.equal(story.routes(story.normalizeGraph(small({ variables: [{ id: "v", min: 0, max: 1_000_000 }], choices: [{ id: "up", from: "a", to: "a", text: L("up"), effects: [{ var: "v", op: "add", value: 1 }] }, ...small().choices] }))).routesComplete, false);
+assert.ok(performance.now() - began < 1500, "a story with a huge counter is cut short");
 
 // The play-test interpreter and the Alien checker agree on random stories.
 let seed = 7;
@@ -334,6 +390,7 @@ for (let i = 0; i < 1500; i++) {
   assert.equal(r.errors.some((e) => e.code === "auto_loop"), js.loops, at);
   assert.deepEqual(new Set(r.warnings.filter((w) => w.code.startsWith("unreachable")).map((w) => w.segmentId)), new Set(g.segments.map((s) => s.id).filter((s) => !js.segs.has(s))), at);
   assert.deepEqual(new Set(r.warnings.filter((w) => w.code === "choice_never_shown").map((w) => w.choiceId)), new Set(g.choices.map((c) => c.id).filter((c) => !js.taken.has(c))), at);
+  assert.equal(r.warnings.some((w) => w.code === "no_ending"), !js.segs.has(g.endings[0].segmentId), at);
   loopCount += js.loops; deadCount += js.dead.length > 0;
 }
 assert.ok(loopCount > 20 && deadCount > 200, `the random stories cover loops (${loopCount}) and dead ends (${deadCount})`);
@@ -367,6 +424,14 @@ for (;;) {
   s = story.take(sample, s, v.auto ? v.auto.id : v.choices.find((c) => c.open).choice.id);
 }
 assert.deepEqual(trail, ["gate", "help", "middle", "dark", "dawn"]);
+{
+  const gid = "a-branching-story-with-a-rather-long-name-1", seg = "the-first-segment";
+  await ok("PUT", `story-graphs/${gid}`, { graph: { ...small({ start: `${seg}-1`, segments: [1, 2].map((n) => ({ id: `${seg}-${n}`, script: "Mưa rơi." })), choices: [{ id: "go", from: `${seg}-1`, to: `${seg}-2`, text: L("go") }], endings: [{ id: "end", segmentId: `${seg}-2` }] }), seriesSlug: "tay-du" }, revision: 0 });
+  const ids = [];
+  for (const n of [1, 2]) ids.push((await ok("POST", `story-graphs/${gid}/segments/${seg}-${n}/draft`, {})).graph.segments[n - 1].panels[0].episodeId);
+  assert.notEqual(ids[0], ids[1]);
+  for (const e of ids) assert.equal((await getEpisode(e)).episodeId, e);
+}
 const drafted = await ok("POST", "story-graphs/lantern/segments/gate/draft", {});
 assert.deepEqual(drafted.graph.segments[0].panels, [{ episodeId: "lantern-gate", from: 1, to: 2 }]);
 const exported = await ok("GET", "story-graphs/lantern/export");
@@ -404,6 +469,19 @@ const seen2 = await ok("POST", "canvases/b1/preview", target);
 const put2 = await ok("POST", "canvases/b1/commit", { ...target, token: seen2.token });
 await ok("POST", "episodes/board-ep/panels/batch", { panels: [{ panelIndex: 9, title: "Edited later" }] });
 await refused(409, /edited after/, "POST", "canvases/b1/undo", { commitId: put2.commit.commitId });
+// When the episode cannot be written, the canvas holds no record of a change that did not happen.
+{
+  const before = (await ok("GET", "canvases/b1")).canvas;
+  const token = (await ok("POST", "canvases/b1/preview", { ...target, panelIndex: 3 })).token;
+  const real = env.ALIENDB_R2.put;
+  env.ALIENDB_R2.put = function (key, ...rest) { return /board-ep/.test(key) ? null : real.call(this, key, ...rest); };
+  const r = await call("POST", "canvases/b1/commit", { ...target, panelIndex: 3, token });
+  env.ALIENDB_R2.put = real;
+  assert.ok(r.status >= 400, `refused: ${r.status}`);
+  const { revision, updatedAt, ...after_ } = (await ok("GET", "canvases/b1")).canvas;
+  const { revision: _r, updatedAt: _u, ...before_ } = before;
+  assert.deepEqual(after_, before_);
+}
 board = (await ok("GET", "canvases/b1")).canvas;
 assert.deepEqual([board.view, board.cards.length, board.cards.find((c) => c.cardId === "pic").history.length], [{ x: 5, y: -7, zoom: 0.5 }, cards.length, 2]);
 assert.equal(undone.canvas.commits[0].undone, true);
@@ -416,6 +494,7 @@ assert.deepEqual([plan.cards.map((c) => c.status), plan.edges.length], [["propos
 assert.throws(() => canvas.parseChain('{"steps":[{"kind":"image","prompt":"x","from":[3]}]}', { origin: { x: 0, y: 0 }, prefix: "p", nowIso: "t" }));
 
 // Unknown operations and hostile ids are refused.
+await refused(400, /address is not valid/, "GET", "manuscripts/%E0%A4%A");
 await refused(404, /No such operation/, "GET", "canvases/b1/nothing");
 await refused(400, /must be 1 to 64/, "GET", "manuscripts/..%2F..%2Fsecret");
 await refused(404, /not found/, "GET", "story-graphs/none");

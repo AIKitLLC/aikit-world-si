@@ -1,6 +1,6 @@
 /** Series library tab: characters with looks, scenes and props, with the panels each change would touch. */
 import { slugify } from "../studio_core/guard.mjs";
-import { api, area, busy, button, check, el, episodesOf, field, fill, host, input, pickFile, select, storePicture, T, toast } from "./kit.mjs";
+import { api, area, busy, button, check, confirmBox, el, episodesOf, field, fill, host, input, pickFile, select, storePicture, T, toast } from "./kit.mjs";
 
 const KIND = {
   character: { list: "characters", id: "characterId", label: () => T("Characters"), add: () => T("Add character") },
@@ -9,8 +9,9 @@ const KIND = {
 };
 const COLOR = /^#[0-9a-f]{6}$/i;
 
-export function libraryTab(root, { seriesSlug }) {
+export function libraryTab(root, { seriesSlug, close }) {
   let library = null;
+  let unsaved = () => false;
   const path = (verb = "") => `series/${seriesSlug}/library${verb}`;
   const list = el("section", { class: "card" });
   const editor = el("section", { class: "card", "aria-live": "polite" });
@@ -23,10 +24,10 @@ export function libraryTab(root, { seriesSlug }) {
 
   function drawList() {
     fill(list, ...Object.entries(KIND).map(([kind, k]) => el("div", {}, el("h3", {}, k.label()),
-      el("ul", { class: "pw-list" }, library[k.list].map((it) => el("li", {}, el("button", { type: "button", class: "btn btn-sm", onclick: () => edit(kind, it) },
+      el("ul", { class: "pw-list" }, library[k.list].map((it) => el("li", {}, el("button", { type: "button", class: "btn btn-sm", onclick: () => void openEditor(kind, it) },
         kind === "character" && el("span", { class: "pw-swatch", style: `background:${COLOR.test(it.primaryHex) ? it.primaryHex : "#888"}` }), it.name),
         el("span", { class: "tiny" }, ` v${it.version}${kind === "character" ? ` · ${T("{n} looks", { n: it.looks.length })}` : ""}`)))),
-      button(k.add(), () => edit(kind, null)))));
+      button(k.add(), () => void openEditor(kind, null)))));
   }
 
   const imageRow = (urls, onchange) => {
@@ -80,6 +81,11 @@ export function libraryTab(root, { seriesSlug }) {
       el("h4", {}, T("Reference pictures")), imageRow(it.refImages, (v) => { it.refImages = v; }),
       el("div", { class: "row" }, button(T("Save and see what changes"), save, "btn-primary"),
         original && button(T("Delete"), (e) => busy(e, () => preview({ kind, deleteId: original[k.id], replaceWith: swap.value || undefined }, result)), "btn-danger"), original && swap), result);
+    const opened = JSON.stringify(it);
+    unsaved = () => JSON.stringify(it) !== opened;
+  }
+  async function openEditor(kind, it) {
+    if (!unsaved() || await confirmBox(T("Leave without saving?"), el("p", {}, T("Your last changes are not saved.")), T("Leave"))) edit(kind, it);
   }
 
   // --- Preview, then apply ---
@@ -91,6 +97,7 @@ export function libraryTab(root, { seriesSlug }) {
     const apply = (mode, fromEpisodeId) => (e) => busy(e, async () => {
       const r = await api("POST", path("/apply"), { change, token: p.token, mode, fromEpisodeId });
       library = r.library;
+      unsaved = () => false;
       fill(editor, el("p", {}, T("Saved. {n} panels were marked for redrawing.", { n: r.changed.length })));
       if (r.failed.length) toast(T("{n} episodes were changed elsewhere and were not updated.", { n: r.failed.length }), true);
       drawList(); drawUsage();
@@ -104,7 +111,7 @@ export function libraryTab(root, { seriesSlug }) {
     fill(into, el("h4", {}, T("{n} draft panels would change", { n: drafts.length })), panelList(drafts),
       fixed > 0 && el("p", { class: "muted" }, T("{n} published panels use this too. They stay as they are.", { n: fixed })),
       el("div", { class: "row" }, button(T("Change all draft panels"), apply("draft_panels"), "btn-primary"),
-        drafts.length > 0 && button(T("Change from this episode on"), (e) => apply("from_episode", from.value)(e)), drafts.length > 0 && from,
+        drafts.length > 0 && !change.deleteId && [button(T("Change from this episode on"), (e) => apply("from_episode", from.value)(e)), from],
         button(T("Cancel"), () => fill(into))));
     into.scrollIntoView({ block: "nearest" });
   }
@@ -138,7 +145,7 @@ export function libraryTab(root, { seriesSlug }) {
         drawUsage(ep.episodeId); toast(T("Panels updated."));
       }), "btn-primary"),
       marked.length > 0 && el("div", {}, el("h4", {}, T("Marked for redrawing")), panelList(marked.map((p) => ({ episodeId: ep.episodeId, episodeTitle: ep.title, panelIndex: p.panelIndex }))),
-        el("div", { class: "row" }, button(T("Open step 5"), () => { root.closest("dialog").close(); host().openEpisode(ep.episodeId, 5, marked[0].panelIndex); }),
+        el("div", { class: "row" }, button(T("Open step 5"), async () => { if (await close()) host().openEpisode(ep.episodeId, 5, marked[0].panelIndex); }),
           button(T("Mark all as redrawn"), (e) => busy(e, async () => { await api("POST", path("/acknowledge"), { episodeId: ep.episodeId, panelIndexes: marked.map((p) => p.panelIndex) }); drawUsage(ep.episodeId); })))));
   }
   const nameOf = (p) => { const c = p.libraryRefs?.resolved?.character; return c ? ` · ${c.name}` : p.speakerIssue ? ` · ${T("speaker?")}` : ""; };
@@ -146,6 +153,7 @@ export function libraryTab(root, { seriesSlug }) {
   editor.append(el("p", { class: "muted" }, T("Choose an item to edit, or add one.")));
   fill(root, el("div", { class: "pw-cols pw-cols-3" }, list, editor, usage));
   void busy(null, load);
+  return Object.assign(() => {}, { unsaved: () => unsaved() });
 }
 
 function uniqueId(base, taken) {

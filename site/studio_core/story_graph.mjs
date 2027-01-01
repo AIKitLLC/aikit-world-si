@@ -5,7 +5,7 @@
 import { fail, id, int, list, obj, oneOf, str, unique } from "./guard.mjs";
 
 export const STORY_LIMITS = Object.freeze({
-  segments: 200, choices: 600, variables: 16, endings: 64, slots: 4, value: 1_000_000, states: 20_000, routes: 200, routeSteps: 50_000, panels: 5000
+  segments: 200, choices: 600, variables: 16, endings: 64, slots: 4, value: 1_000_000, states: 20_000, routes: 200, routeSteps: 20_000, routeDepth: 1000, panels: 5000
 });
 const COMPARE = ["==", "!=", "<", "<=", ">", ">="];
 const CHANGE = ["set", "add"];
@@ -177,24 +177,38 @@ export function take(graph, state, choiceId) {
   return { segmentId: c.to, vars };
 }
 
-/** Routes from the start to each ending, never repeating a state, with the panels each one needs. */
+/** Moves open in a state, in reading order. */
+const movesIn = (graph, state, v) => (v.auto ? [v.auto] : v.choices.filter((c) => c.open).map((c) => c.choice)).map((c) => ({ id: c.id, state: take(graph, state, c.id) }));
+
+/**
+ * Routes from the start to each ending, never repeating a state, with the panels each one needs.
+ * Walks forward and back along one path, so the work grows with the steps and not with their depth.
+ */
 export function routes(graph) {
   const found = [];
   const size = new Map(graph.segments.map((s) => [s.id, panelsIn(s)]));
+  const onPath = new Set();
+  const trail = [];
   let steps = 0;
   let cut = false;
-  const stack = [{ state: startState(graph), path: [], seen: new Set(), panels: 0 }];
-  while (stack.length) {
-    if (++steps > STORY_LIMITS.routeSteps || found.length >= STORY_LIMITS.routes) { cut = true; break; }
-    const { state, path, seen, panels } = stack.pop();
+  const enter = (state, choiceId, panels) => {
+    steps++;
     const key = JSON.stringify(state);
     const v = view(graph, state);
-    if (v.missing || seen.has(key)) continue;
+    if (v.missing || onPath.has(key)) return;
     const total = panels + size.get(state.segmentId);
-    if (v.ending) { found.push({ endingId: v.ending.id, panels: total, choices: path }); continue; }
-    const next = v.auto ? [v.auto] : v.choices.filter((c) => c.open).map((c) => c.choice);
-    const here = new Set(seen).add(key);
-    for (const c of next.reverse()) stack.push({ state: take(graph, state, c.id), path: [...path, c.id], seen: here, panels: total });
+    if (v.ending) { found.push({ endingId: v.ending.id, panels: total, choices: [...trail.slice(1).map((t) => t.choiceId), ...(choiceId ? [choiceId] : [])] }); return; }
+    if (trail.length >= STORY_LIMITS.routeDepth) { cut = true; return; }
+    onPath.add(key);
+    trail.push({ key, choiceId, panels: total, moves: movesIn(graph, state, v), at: 0 });
+  };
+  enter(startState(graph), "", 0);
+  while (trail.length) {
+    const top = trail[trail.length - 1];
+    if (top.at >= top.moves.length) { onPath.delete(top.key); trail.pop(); continue; }
+    if (steps >= STORY_LIMITS.routeSteps || found.length >= STORY_LIMITS.routes) { cut = true; break; }
+    const move = top.moves[top.at++];
+    enter(move.state, move.id, top.panels);
   }
   return { routes: found, routesComplete: !cut };
 }

@@ -31,6 +31,28 @@ function droppedList(chunks) {
     el("ul", { class: "pw-list" }, dropped.slice(0, 100).map((d) => el("li", {}, `${d.name} · ${T(d.reason)}`))));
 }
 
+/**
+ * Writes every part of a chapter and returns the speaker issues, or null when the user says no.
+ * Asks before drafts are replaced, also when they come from an earlier split of the chapters.
+ */
+async function draftChapter(path, done) {
+  const write = async (overwrite) => {
+    const issues = [];
+    for (let part = 1, parts = 1; part <= parts; part++) {
+      const r = await api("POST", path, { part, overwrite });
+      parts = r.parts;
+      issues.push(...r.issues);
+    }
+    return issues;
+  };
+  const replace = async (ids) => (await confirmBox(T("Replace the existing drafts?"), el("p", {}, ids), T("Replace")) ? write(true) : null);
+  if (done) return replace(done.ids.join(", "));
+  try { return await write(false); } catch (err) {
+    if (err.status !== 409 || !/already exists/.test(err.message)) throw err;
+    return replace(/'([^']+)'/.exec(err.message)?.[1] ?? "");
+  }
+}
+
 export function manuscriptTab(root, { seriesSlug }) {
   let view = null;
   let running = false;
@@ -136,14 +158,9 @@ export function manuscriptTab(root, { seriesSlug }) {
 
   // --- Writing ---
 
-  async function writeChapter(c, overwrite) {
-    const issues = [];
-    let part = 1;
-    for (let parts = 1; part <= parts; part++) {
-      const r = await api("POST", path(`/chapters/${c.index}/commit`), { part, overwrite });
-      parts = r.parts;
-      issues.push(...r.issues);
-    }
+  async function writeChapter(c, done) {
+    const issues = await draftChapter(path(`/chapters/${c.index}/commit`), done);
+    if (!issues) return;
     view = await api("GET", path());
     draw();
     toast(issues.length ? T("Draft written. {n} panels need a speaker.", { n: issues.length }) : T("Draft written."));
@@ -161,10 +178,7 @@ export function manuscriptTab(root, { seriesSlug }) {
       el("ul", { class: "pw-list" }, chapters.map((c) => {
         const done = episodes[c.index];
         return el("li", {}, el("div", { class: "row" }, el("span", {}, c.title || T("Chapter {n}", { n: c.index })),
-          el("button", { type: "button", class: "btn btn-sm", disabled: !ready, onclick: (e) => busy(e, async () => {
-            if (done && !await confirmBox(T("Replace the existing drafts?"), el("p", {}, done.ids.join(", ")), T("Replace"))) return;
-            await writeChapter(c, Boolean(done));
-          }) }, done ? T("Write again") : T("Make draft episodes")),
+          el("button", { type: "button", class: "btn btn-sm", disabled: !ready, onclick: (e) => busy(e, () => writeChapter(c, done)) }, done ? T("Write again") : T("Make draft episodes")),
           (done?.ids || []).map((id) => button(id, () => { root.closest("dialog").close(); host().openEpisode(id, 3); }))));
       })));
   }

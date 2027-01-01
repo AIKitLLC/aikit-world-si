@@ -6,7 +6,7 @@ export const COMPARE = [["==", "="], ["!=", "≠"], ["<", "<"], ["<=", "≤"], [
 
 const WHY = {
   dead_end: () => T("The reader can get stuck here"), missing_target: () => T("A choice leads nowhere"), auto_loop: () => T("The story repeats here forever"),
-  unreachable_segment: () => T("No route reaches this segment"), unreachable_ending: () => T("No route reaches this ending"), choice_never_shown: () => T("This choice can never be taken")
+  unreachable_segment: () => T("No route reaches this segment"), unreachable_ending: () => T("No route reaches this ending"), no_ending: () => T("No route reaches any ending"), choice_never_shown: () => T("This choice can never be taken")
 };
 const VERDICT = { pass: ["pill-ok", () => T("Ready to export")], fail: ["pill-err", () => T("Needs fixing")], incomplete: ["pill-warn", () => T("Too many possibilities to check them all")] };
 
@@ -14,7 +14,7 @@ const VERDICT = { pass: ["pill-ok", () => T("Ready to export")], fail: ["pill-er
 export function showReport(result, graph, report, jump) {
   if (!report) { fill(result, el("h3", {}, T("Check")), el("p", { class: "muted" }, T("Not checked yet."))); return; }
   const [cls, label] = VERDICT[report.verdict];
-  const row = (x, bad) => el("li", {}, el("span", { class: `pill ${bad ? "pill-err" : "pill-warn"}` }, WHY[x.code]()), " ", button(x.segmentId || x.choiceId, () => jump(x)));
+  const row = (x, bad) => el("li", {}, el("span", { class: `pill ${bad ? "pill-err" : "pill-warn"}` }, WHY[x.code]()), " ", (x.segmentId || x.choiceId) && button(x.segmentId || x.choiceId, () => jump(x)));
   const { workload } = report;
   fill(result, el("h3", {}, T("Check"), " ", el("span", { class: `pill ${cls}` }, label())),
     el("ul", { class: "pw-list" }, report.errors.map((x) => row(x, true)), report.warnings.map((x) => row(x, false))),

@@ -125,6 +125,8 @@ export function canvasTab(root, { seriesSlug, close }) {
   async function openCanvas(canvasId) {
     try { doc = (await api("GET", `canvases/${canvasId}`)).canvas; } catch (err) { if (err.status !== 404) throw err; doc = canvas.emptyCanvas(canvasId, seriesSlug); }
     undo.length = 0;
+    // Drawing stops with the page, so a card still marked as running was interrupted.
+    doc = { ...doc, cards: doc.cards.map((c) => (c.status === "running" ? { ...canvas.logged(c, now(), "interrupted", ""), status: "failed" } : c)) };
     const eps = episodesOf(seriesSlug);
     const { canvasIds } = await api("GET", "canvases");
     const mine = [...new Set([canvasId, ...canvasIds.filter((x) => x.startsWith(`${seriesSlug.slice(0, 40)}-board`))])];

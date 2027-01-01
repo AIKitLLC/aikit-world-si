@@ -30,7 +30,7 @@ export function canvasSide(side, ctx, actions) {
     return el("div", { class: "row" },
         c.status === "ready" && (c.kind !== "scene3d" || data.assetUrl) && button(T("Put into an episode"), (e) => busy(e, () => actions.commit(c)), "btn-primary"),
         c.kind === "image" && c.status !== "ready" && c.status !== "running" && button(T("Draw this card"), (e) => busy(e, () => actions.run([c])), "btn-primary"),
-        c.kind === "scene3d" && button(T("Open the 3D scene"), () => { ctx.close(); host().openEpisode(data.episodeId, 5); }),
+        c.kind === "scene3d" && button(T("Open the 3D scene"), async () => { if (await ctx.close()) host().openEpisode(data.episodeId, 5); }),
         c.kind === "scene3d" && button(T("Add a snapshot"), (e) => busy(e, async () => { const f = await pickFile("image/png,image/jpeg,image/webp"); if (f) ctx.setCard(c.cardId, { data: { ...data, assetUrl: await storePicture(f) } }); })),
         c.status === "ready" && button(T("Plan 3 variants"), () => actions.variants(c)),
         button(T("Connect"), () => { ctx.board.startConnect(c.cardId); toast(T("Now choose the other card.")); }), button(T("Remove"), () => ctx.remove([c.cardId]), "btn-danger"));

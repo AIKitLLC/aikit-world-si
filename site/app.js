@@ -261,6 +261,7 @@
       switchView("wizard");
       return ep;
     },
+    persist: () => persistLocalStorageTier(),
     saveEpisode: (ep, immediateRemote = false, rerender = false) => {
       if (!ep?.episodeId) return;
       markDirtyAndSave(ep, immediateRemote);
@@ -316,8 +317,10 @@
     try {
       const list = Array.from(state.episodes.values());
       localStorage.setItem(STORAGE_EPS_KEY, JSON.stringify(list));
+      return true;
     } catch (err) {
       console.warn("localStorage persist skipped:", err);
+      return false;
     }
   }
 

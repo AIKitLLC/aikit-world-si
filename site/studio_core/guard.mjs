@@ -80,11 +80,33 @@ export function unique(values, name) {
   return seen;
 }
 
+/** True when needle stands in hay as whole words. Both are name keys. */
+export function hasWords(hay, needle) {
+  const letter = (ch) => ch !== undefined && /[\p{L}\p{M}\p{N}]/u.test(ch);
+  for (let at = needle ? hay.indexOf(needle) : -1; at >= 0; at = hay.indexOf(needle, at + 1)) {
+    if (!letter(hay[at - 1]) && !letter(hay[at + needle.length])) return true;
+  }
+  return false;
+}
+
 /** Lower-case ASCII id made from any title; empty input gives the fallback. */
 export function slugify(raw, fallback) {
   const s = String(raw ?? "").replace(/[đĐ]/g, "d").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
     .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48).replace(/-+$/, "");
   return s || fallback;
+}
+
+/**
+ * Id the episode store keeps unchanged: it lowers the case, allows only a-z, 0-9 and "-", and cuts at 48.
+ * A raw id that would be altered gets a short hash, so two different ids never become one.
+ */
+export function storeId(raw, max = 48) {
+  const clean = String(raw).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  if (clean === raw && clean.length <= max) return clean;
+  let h = 0xcbf29ce484222325n;
+  for (const b of new TextEncoder().encode(String(raw))) h = BigInt.asUintN(64, (h ^ BigInt(b)) * 0x100000001b3n);
+  const tail = h.toString(36).padStart(13, "0");
+  return `${clean.slice(0, max - tail.length - 1).replace(/-+$/, "") || "ep"}-${tail}`;
 }
 
 /** Comparison key for names: Unicode form, case and spacing do not matter. */

@@ -11,23 +11,38 @@ export function canvasOps({ docs, episodes, load, save, episodeOf, iso }) {
     return { rec, card: c };
   }
 
+  /**
+   * Saves the canvas first, then the episode. A canvas that changed meanwhile stops the change before the
+   * episode is touched, and an episode that refuses takes the record back.
+   */
+  async function recordThenPut(canvasId, rec, next, episode, takeBack) {
+    const key = KEY.canvas(canvasId);
+    const saved = await save(key, rec, next);
+    try { return { episode: await episodes.put(episode), canvas: saved }; } catch (err) {
+      const now = await load(key, "Canvas");
+      await save(key, now, takeBack(now.value));
+      throw err;
+    }
+  }
+
   async function commitToEpisode(canvasId, body) {
     const { rec, card } = await cardFor(canvasId, body.cardId);
     if (rec.value.commits.length >= canvas.CANVAS_LIMITS.commits) throw fail(`A canvas keeps at most ${canvas.CANVAS_LIMITS.commits} changes. Start a new canvas.`, 409);
     const ep = await episodeOf(body.episodeId);
     const made = await canvas.commitCard(ep, card, { panelIndex: int(body.panelIndex, 1, 24, "panelIndex"), layer: body.layer, token: body.token, nowIso: iso() });
-    const episode = await episodes.put(made.episode);
     const cards = rec.value.cards.map((c) => (c === card ? canvas.logged(c, iso(), "committed", `${ep.episodeId} #${body.panelIndex}`) : c));
-    return { episode, commit: made.commit, canvas: await save(KEY.canvas(canvasId), rec, { ...rec.value, cards, commits: [...rec.value.commits, made.commit] }) };
+    const next = { ...rec.value, cards, commits: [...rec.value.commits, made.commit] };
+    const takeBack = (v) => ({ ...v, cards: v.cards.map((c) => (c.cardId === card.cardId ? { ...c, history: card.history } : c)), commits: v.commits.filter((c) => c.commitId !== made.commit.commitId) });
+    return { commit: made.commit, ...await recordThenPut(canvasId, rec, next, made.episode, takeBack) };
   }
 
   async function undoInEpisode(canvasId, body) {
     const rec = await load(KEY.canvas(canvasId), "Canvas");
     const commit = rec.value.commits.find((c) => c.commitId === body.commitId);
     if (!commit) throw fail("That change does not exist", 404);
-    const episode = await episodes.put(await canvas.undoCommit(await episodeOf(commit.episodeId), commit));
-    const commits = rec.value.commits.map((c) => (c === commit ? { ...c, undone: true } : c));
-    return { episode, canvas: await save(KEY.canvas(canvasId), rec, { ...rec.value, commits }) };
+    const episode = await canvas.undoCommit(await episodeOf(commit.episodeId), commit);
+    const mark = (v, undone) => ({ ...v, commits: v.commits.map((c) => (c.commitId === commit.commitId ? { ...c, undone } : c)) });
+    return recordThenPut(canvasId, rec, mark(rec.value, true), episode, (v) => mark(v, false));
   }
 
   async function canvases({ method, parts, body }) {

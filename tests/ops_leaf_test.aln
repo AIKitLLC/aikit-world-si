@@ -531,8 +531,12 @@
                       (let ((p (story-packet 1 0)))
                         (str-contains? (story/story-graph-check-json (sub p 0 (fx- (len p) 1))) "\"valid\":false"))
                       pf63))
-         (passed (car pf64))
-         (failed (cdr pf64)))
+         (pf65 (check "story-no-ending-warns"
+                      (and (str-contains? (story/story-graph-check-json (story-packet 0 0)) "no_ending")
+                           (not (str-contains? (story/story-graph-check-json (story-packet 1 0)) "no_ending")))
+                      pf64))
+         (passed (car pf65))
+         (failed (cdr pf65)))
     (print (cat "[OPS-LEAF-TEST] 15 Pure-Alien leaf libraries: "
                 (number-to-string passed) " passed, "
                 (number-to-string failed) " failed"))

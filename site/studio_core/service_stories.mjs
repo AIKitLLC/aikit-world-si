@@ -17,7 +17,7 @@ export function storyOps({ docs, episodes, load, save, libraryRec, wasm, now }) 
     const { seriesSlug } = rec.value.graph;
     const { value: library } = await libraryRec(seriesSlug);
     const made = draftEpisodes({
-      text: seg.script, episodeId: `${graphId.slice(0, 40)}-${segmentId.slice(0, 40)}`, seriesSlug, title: seg.title.vi || seg.title.en || segmentId,
+      text: seg.script, episodeId: `${graphId}-${segmentId}`, seriesSlug, title: seg.title.vi || seg.title.en || segmentId,
       characters: library.characters.map(castEntry), nowMs: now()
     });
     if (made.episodes.length > 4) throw fail(`The script needs ${made.panelCount} panels; a segment holds at most ${4 * 24}`, 413);

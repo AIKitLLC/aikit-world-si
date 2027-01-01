@@ -100,7 +100,11 @@ const localDocs = {
   list: (prefix) => inStore("readonly", (s, out) => { const r = s.getAllKeys(IDBKeyRange.bound(prefix, `${prefix}\uffff`)); r.onsuccess = () => out(r.result); })
 };
 const copy = (v) => JSON.parse(JSON.stringify(v));
-const saveLocal = async (ep) => { host().saveEpisode(copy(ep)); return copy(host().getEpisodes().find((e) => e.episodeId === ep.episodeId)); };
+const saveLocal = async (ep) => {
+  host().saveEpisode(copy(ep));
+  if (!host().persist()) throw Object.assign(new Error("The browser has no room left, so this was not saved. Export or delete some episodes first."), { status: 507 });
+  return copy(host().getEpisodes().find((e) => e.episodeId === ep.episodeId));
+};
 const localEpisodes = {
   list: async (slug) => copy(host().getEpisodes().filter((e) => e.seriesSlug === slug)),
   get: async (epId) => copy(host().getEpisodes().find((e) => e.episodeId === epId) ?? null),

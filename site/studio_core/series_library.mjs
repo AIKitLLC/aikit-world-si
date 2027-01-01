@@ -94,25 +94,33 @@ export function episodeNumber(ep) {
 
 const byOrder = (a, b) => episodeNumber(a) - episodeNumber(b) || (a.episodePart || 0) - (b.episodePart || 0) || (a.episodeId < b.episodeId ? -1 : 1);
 
-/** Panel with references pinned to the current library versions. Only the fields given in pick change. */
-export function attach(library, episode, panel, pick) {
+/**
+ * Panel with the picked references pinned to the current library versions. Every other reference keeps
+ * the version it was drawn from. fresh(kind, id) says which ones to take from the library again.
+ */
+export function attach(library, episode, panel, pick, fresh = pickedBy(pick)) {
   const old = panel.libraryRefs || {};
   const refs = { characterId: pick.characterId ?? old.characterId ?? "", sceneId: pick.sceneId ?? old.sceneId ?? "", propIds: pick.propIds ?? old.propIds ?? [] };
   const need = (kind, wanted) => { const it = findItem(library, kind, wanted); if (!it) throw fail(`The library has no ${kind} '${wanted}'`, 404); return it; };
   const versions = {}, resolved = {};
-  refs.lookId = "";
+  const pin = (kind, wanted, lookOf = () => "") => {
+    const kept = old.resolved && usesItem(old, kind, wanted) && !fresh(kind, wanted) ? pinnedPart(old, kind, wanted) : null;
+    if (kept) return { version: kind === "prop" ? old.versions.props[wanted] : old.versions[kind], part: kept };
+    const item = need(kind, wanted);
+    return { version: item.version, part: resolve(kind, item, lookOf(item)) };
+  };
   if (refs.characterId) {
-    const c = need("character", refs.characterId);
     const sameCharacter = old.characterId === refs.characterId;
-    refs.lookId = pick.lookId ?? (sameCharacter ? old.lookId || "" : lookFor(c, episodeNumber(episode)));
-    versions.character = c.version;
-    resolved.character = resolve("character", c, refs.lookId);
+    const { version, part } = pin("character", refs.characterId, (c) => pick.lookId ?? (sameCharacter ? old.lookId || "" : lookFor(c, episodeNumber(episode))));
+    versions.character = version;
+    resolved.character = part;
   }
-  if (refs.sceneId) { const s = need("scene", refs.sceneId); versions.scene = s.version; resolved.scene = resolve("scene", s); }
+  refs.lookId = resolved.character?.lookId || "";
+  if (refs.sceneId) { const s = pin("scene", refs.sceneId); versions.scene = s.version; resolved.scene = s.part; }
   refs.propIds = [...unique(list(refs.propIds, 8, "propIds"), "Prop")];
-  const props = refs.propIds.map((p) => need("prop", p));
-  versions.props = Object.fromEntries(props.map((p) => [p.propId, p.version]));
-  resolved.props = props.map((p) => resolve("prop", p));
+  const props = refs.propIds.map((p) => pin("prop", p));
+  versions.props = Object.fromEntries(props.map((p) => [p.part.propId, p.version]));
+  resolved.props = props.map((p) => p.part);
   const layers = { ...panel.layers };
   if (pick.characterId !== undefined) layers.character = { ...layers.character, characterId: refs.characterId, visible: Boolean(refs.characterId) };
   const next = { ...panel, layers, libraryRefs: { ...refs, versions, resolved } };
@@ -134,6 +142,12 @@ function withCast(library, episode, characterId) {
   if (episode.characters.length >= 24) throw fail("The episode already has 24 characters", 409);
   const { characterId: cid, name, role, primaryHex, secondaryHex, outfit, voiceAnchor, lore } = findItem(library, "character", characterId);
   return { ...episode, characters: [...episode.characters, { characterId: cid, name, role, primaryHex, secondaryHex, outfit, voiceAnchor, lore }] };
+}
+
+/** What the user picked by hand is taken as the library has it now. */
+function pickedBy(pick) {
+  const picked = { character: pick.characterId !== undefined || pick.lookId !== undefined, scene: pick.sceneId !== undefined, prop: pick.propIds !== undefined };
+  return (kind) => picked[kind];
 }
 
 const usesItem = (refs, kind, wanted) => (kind === "prop" ? refs.propIds.includes(wanted) : refs[ID_FIELD[kind]] === wanted);
@@ -162,8 +176,10 @@ const lookAfter = (change, refs) => (change.kind !== "character" ? "" : change.r
 function redraws(change, refs, lookId) {
   const { kind, before, after, wanted } = change;
   const next = drawnKey(kind, resolve(kind, after, lookId));
+  // Saving an item again without a change lists the panels an earlier save left behind or could not reach.
+  const repeated = before?.version === after.version && itemId(kind, before) === itemId(kind, after);
   const hadLook = before && (!lookId || before.looks.some((l) => l.lookId === lookId));
-  const changed = !hadLook || drawnKey(kind, resolve(kind, before, lookId)) !== next;
+  const changed = repeated || !hadLook || drawnKey(kind, resolve(kind, before, lookId)) !== next;
   return changed && drawnKey(kind, pinnedPart(refs, kind, wanted)) !== next;
 }
 
@@ -203,6 +219,8 @@ export function changeLibrary(library, change) {
 /** Which previewed panels an apply will mark. Published episodes are never in the list. */
 export function selectPanels(result, episodes, mode, fromEpisodeId) {
   oneOf(mode, APPLY_MODES, "mode");
+  // Earlier panels would point at an item that is gone.
+  if (mode === "from_episode" && result.change.remove) throw fail("A deleted item is replaced in every draft panel", 400);
   let allowed = result.panels.filter((p) => !p.published);
   if (mode === "from_episode") {
     const order = [...episodes].sort(byOrder).map((e) => e.episodeId);
@@ -216,12 +234,14 @@ export function selectPanels(result, episodes, mode, fromEpisodeId) {
 /** Re-pins the chosen panels of one episode and marks them for redrawing. */
 export function applyToEpisode(library, change, episode, panelIndexes, nowIso) {
   const chosen = new Set(panelIndexes);
+  const changedId = change.remove ? itemId(change.kind, change.after) : change.wanted;
+  const fresh = (kind, wanted) => kind === change.kind && wanted === changedId;
   let next = {
     ...episode,
     panels: episode.panels.map((p) => {
       if (!chosen.has(p.panelIndex)) return p;
       const before = clone(p.libraryRefs.versions);
-      return { ...attach(library, episode, p, swapIn(change, p.libraryRefs)), libraryStatus: "asset_changed", libraryChange: { from: before, at: nowIso } };
+      return { ...attach(library, episode, p, swapIn(change, p.libraryRefs), fresh), libraryStatus: "asset_changed", libraryChange: { from: before, at: nowIso } };
     }),
     // Same signal as an upstream option change: step 5 keeps its art and asks for a decision.
     stages: (episode.stages || []).map((s) => (s.step === 5 ? { ...s, status: "upstream_changed", upstreamSnapshot: s.upstreamSnapshot || s.selectedOptionId } : s))

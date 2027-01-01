@@ -16,6 +16,10 @@ import { storyOps } from "./service_stories.mjs";
 
 export const ROUTE = /^\/v1\/studio\/(manuscripts|series|story-graphs|canvases)(?:\/(.*))?$/;
 
+function plain(part) {
+  try { return decodeURIComponent(part); } catch { throw fail("The address is not valid"); }
+}
+
 export function createStudioService({ docs, episodes, wasm, now = () => Date.now() }) {
   const iso = () => new Date(now()).toISOString();
 
@@ -49,7 +53,7 @@ export function createStudioService({ docs, episodes, wasm, now = () => Date.now
   return async function handle({ method, path, query = {}, body = {}, bytes = null }) {
     const m = ROUTE.exec(path);
     if (!m) return null;
-    const parts = (m[2] || "").split("/").filter(Boolean).map(decodeURIComponent);
+    const parts = (m[2] || "").split("/").filter(Boolean).map(plain);
     const out = await TABLE[m[1]]({ method, parts, query, body, bytes });
     if (!out) throw fail("No such operation", 404);
     return typeof out.status === "number" && out.body ? out : { status: 200, body: out };

@@ -101,7 +101,7 @@ export function manuscriptOps({ docs, episodes, load, save, libraryRec, iso, now
     const wanted = new Set(Object.values(state.links));
     const made = draftEpisodes({
       text: await sourceText(state), start: ch.start, end: ch.end, episodeNo: chapterIndex, seriesSlug: state.seriesSlug,
-      episodeId: `${state.seriesSlug.slice(0, 40)}-ch${String(chapterIndex).padStart(3, "0")}`, title: ch.title || `${state.title} ${chapterIndex}`,
+      episodeId: `${state.seriesSlug}-ch${String(chapterIndex).padStart(3, "0")}`, title: ch.title || `${state.title} ${chapterIndex}`,
       characters: library.characters.filter((c) => wanted.has(c.characterId)).map(castEntry), locale: body.locale || "vi-VN", nowMs: now()
     });
     if (!made.episodes.length) throw fail(`Chapter ${chapterIndex} has no text to draw`, 422);

@@ -1,7 +1,8 @@
 ;;; wasm/ops/comic_story_graph.aln -- [LEAF] Pure-Alien (--caps none --strict-types) reader story-graph checker.
 ;;; Zero internal world.* or sibling imports.
 ;;; Walks every reachable state (segment + variable values) up to a fixed ceiling and reports dead ends,
-;;; missing targets, automatic loops, unreachable segments and choices that are never offered.
+;;; missing targets, automatic loops, unreachable segments, choices that are never offered and stories
+;;; that reach no ending at all.
 ;;; Past the ceiling the verdict is "incomplete", never "pass".
 ;;; Binary packet (little-endian):
 ;;;   +0 u8 version (1)  +1 u8 variables (0..16)  +2 u16 segments (1..200)  +4 u16 choices (0..600)
@@ -271,6 +272,16 @@
       ((sm/has? m (fx+ (CHOICE-SEEN) i)) (never-offered p m (fx+ i 1) acc))
       (t (never-offered p m (fx+ i 1) (issue acc "choice_never_shown" (u16-at p (choice-off p i)) i)))))
 
+  ;; True when segment i or a later one is an ending the reader can reach.
+  (def- ending-reached? ((p str) (m &sm/SwissMapI64) (i i64)) -> bool
+    (cond
+      ((fx>= i (seg-count p)) nil)
+      ((and (ending? p i) (sm/has? m (fx+ (SEG-SEEN) i))) t)
+      (t (ending-reached? p m (fx+ i 1)))))
+
+  (def- no-ending ((p str) (m &sm/SwissMapI64) (acc str)) -> str
+    (if (ending-reached? p m 0) acc (issue acc "no_ending" -1 -1)))
+
   (def- panel-total ((p str) (i i64) (acc i64)) -> i64
     (if (fx>= i (seg-count p))
       acc
@@ -289,7 +300,7 @@
                (e2 (marked-segments p m (DEAD-END) "dead_end" 0 e1))
                (errors (marked-segments p m (AUTO-LOOP) "auto_loop" 0 e2))
                (warnings (if (and complete (not (fx= (u16-at p 6) 65535)))
-                           (never-offered p m 0 (unreached p m 0 ""))
+                           (no-ending p m (never-offered p m 0 (unreached p m 0 "")))
                            ""))
                (verdict (cond ((fx> (len errors) 0) "fail") (complete "pass") (t "incomplete"))))
           (cat "{\"valid\":true,\"verdict\":\"" verdict

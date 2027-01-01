@@ -2,16 +2,16 @@
  * Long manuscripts: lossless chapter split, evidence-checked extraction, name merging. Pure functions only.
  * Offsets are UTF-16 code units into the decoded source.
  */
-import { canonical, fail, id, int, list, nameKey, obj, sha256, slugify, str, unique } from "./guard.mjs";
+import { canonical, fail, hasWords, id, int, list, nameKey, obj, sha256, slugify, str, unique } from "./guard.mjs";
 
 export const MANUSCRIPT_LIMITS = Object.freeze({
   bytes: 2 * 1024 * 1024, chapters: 400, chunkChars: 6000, itemsPerChunk: 60, items: 3000, quoteChars: 400, aliases: 12
 });
 export const ITEM_KINDS = Object.freeze(["character", "scene", "prop"]);
 
-const NUMBER_WORD = "(?:không|nhất|nhì|một|mốt|hai|ba|bốn|tư|năm|lăm|sáu|bảy|tám|chín|mười|mươi|trăm|lẻ|linh|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)";
+const NUMBER_WORD = "(?:không|nhất|nhì|một|mốt|hai|ba|bốn|tư|năm|lăm|sáu|bảy|tám|chín|mười|mươi|trăm|lẻ|linh|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)";
 const HEADING = new RegExp(
-  `^(?:#{1,6}\\s*)?(?:hồi|chương|chapter|phần|quyển)\\s+(?:thứ\\s+)?(?:(\\d{1,4}|[ivxlcdm]{1,8})|(${NUMBER_WORD}(?:[\\s-]+${NUMBER_WORD})*))(?=$|[\\s:.\\-–—,])([:.\\-–—]?)(.*)$`, "iu");
+  `^(?:#{1,6}\\s*)?(?:hồi|chương|chapter|phần|quyển)\\s+(?:thứ\\s+)?(?:(\\d{1,4}|[ivxlcdm]{1,8})|(${NUMBER_WORD}(?:[\\s-]+${NUMBER_WORD})*))(?=$|[\\s:.\\-–—,])(\\s*[:.\\-–—])?(.*)$`, "iu");
 const CJK_HEADING = /^(?:#{1,6}\s*)?第\s*[0-9〇一二三四五六七八九十百千]+\s*[章回話话].{0,80}$/u;
 
 /** Decodes the upload; refuses anything that would not encode back to the same bytes. */
@@ -53,7 +53,8 @@ export function headingTitle(rawLine) {
   if (!m) return "";
   const rest = m[4].trim();
   // "Hồi năm ngoái tôi..." and "Hồi 5 tuổi, tôi..." start like headings but are sentences.
-  if (rest && !m[3] && (m[2] || /[.?!…,;]$/.test(rest))) return "";
+  const sentence = /^(?:#+\s*)?hồi/iu.test(line) ? /[.?!…,;]$/ : /[.…,;]$/;
+  if (rest && !m[3] && (m[2] || sentence.test(rest))) return "";
   return line.replace(/^#+\s*/, "");
 }
 
@@ -146,13 +147,15 @@ export async function assertLossless(state, text) {
   if (await sha256(joined) !== state.sha256) throw fail("Chapters no longer join into the original manuscript", 500);
 }
 
-/** New chapter boundaries. Chunks whose range did not change keep their results. */
+/** New chapter boundaries. Chunks and drafts whose chapter did not move keep their results. */
 export async function setChapters(state, text, marks) {
   const chapters = chaptersFromMarks(text, marks);
   const old = new Map(state.chunks.map((c) => [c.chunkId, c]));
   const chunks = makeChunks(text, chapters).map((c) => (old.has(c.chunkId) ? { ...old.get(c.chunkId), chapter: c.chapter } : c));
   const kept = new Set(chunks.map((c) => c.chunkId));
-  const next = { ...state, chapters, chunks, items: state.items.filter((i) => kept.has(i.chunkId)), episodes: {} };
+  const still = (c) => state.chapters.some((o) => o.index === c.index && o.start === c.start && o.end === c.end);
+  const episodes = Object.fromEntries(chapters.filter((c) => state.episodes[c.index] && still(c)).map((c) => [c.index, state.episodes[c.index]]));
+  const next = { ...state, chapters, chunks, items: state.items.filter((i) => kept.has(i.chunkId)), episodes };
   await assertLossless(next, text);
   return next;
 }
@@ -225,7 +228,7 @@ const tidy = (raw) => raw.normalize("NFC").replace(/\s+/g, " ").trim();
 function aliasesInSource(raw, name, source) {
   const sourceKey = nameKey(source);
   const known = (Array.isArray(raw) ? raw : [])
-    .filter((a) => typeof a === "string" && a.trim() && a.length <= 80 && nameKey(a) !== nameKey(name) && sourceKey.includes(nameKey(a)));
+    .filter((a) => typeof a === "string" && a.trim() && a.length <= 80 && nameKey(a) !== nameKey(name) && hasWords(sourceKey, nameKey(a)));
   return [...new Map(known.map((a) => [nameKey(a), tidy(a)])).values()].slice(0, MANUSCRIPT_LIMITS.aliases);
 }
 
@@ -240,7 +243,7 @@ function checkItem(raw, chunk, source) {
   if (hit.end - hit.start > MANUSCRIPT_LIMITS.quoteChars) return { name, reason: "quote_too_long" };
   const aliases = aliasesInSource(raw.aliases, name, source);
   const quote = source.slice(hit.start, hit.end);
-  if (![name, ...aliases].some((n) => nameKey(quote).includes(nameKey(n)))) return { name, reason: "quote_lacks_name" };
+  if (![name, ...aliases].some((n) => hasWords(nameKey(quote), nameKey(n)))) return { name, reason: "quote_lacks_name" };
   return { item: { kind: raw.kind, name, aliases, quote, start: chunk.start + hit.start, end: chunk.start + hit.end, chunkId: chunk.chunkId } };
 }
 

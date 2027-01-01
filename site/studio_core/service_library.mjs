@@ -20,7 +20,10 @@ export function libraryOps({ episodes, save, libraryRec, episodeOf, iso }) {
     if (body.token !== token) throw fail("The library or an episode changed after the preview. Look at the preview again.", 409);
     if (result.blockers.length) throw fail("This item is still used by panels. Choose a replacement first.", 409, { blockers: result.blockers });
     const chosen = result.panels.length ? lib.selectPanels(result, eps, body.mode, body.fromEpisodeId) : [];
-    const library = await save(KEY.library(slug), rec, lib.changeLibrary(rec.value, result.change));
+    const changed = lib.changeLibrary(rec.value, result.change);
+    // A deleted item goes last, and only when every panel has let go of it, so the change can be repeated.
+    const last = result.change.remove;
+    let library = last ? rec.value : await save(KEY.library(slug), rec, changed);
     const byEpisode = Map.groupBy(chosen, (p) => p.episodeId);
     const failed = [];
     for (const [epId, rows] of byEpisode) {
@@ -28,6 +31,7 @@ export function libraryOps({ episodes, save, libraryRec, episodeOf, iso }) {
         await episodes.put(lib.applyToEpisode(library, result.change, eps.find((e) => e.episodeId === epId), rows.map((r) => r.panelIndex), iso()));
       } catch (err) { failed.push({ episodeId: epId, error: err.message }); }
     }
+    if (last && !failed.length) library = await save(KEY.library(slug), rec, changed);
     const bad = new Set(failed.map((f) => f.episodeId));
     return { library, changed: chosen.filter((p) => !bad.has(p.episodeId)), failed };
   }
