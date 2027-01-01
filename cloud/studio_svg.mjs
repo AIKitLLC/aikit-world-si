@@ -151,13 +151,21 @@ function findSafeBubbleFix(rawText, prefWidth, headZones, sfxBox, occupiedRects)
   return fallback;
 }
 
+/** Colours of the library look this panel is pinned to, over the episode's own cast entry. */
+function withPinnedLook(panel, character) {
+  const look = panel.libraryRefs?.resolved?.character;
+  if (!look || look.characterId !== panel.layers?.character?.characterId) return character;
+  const own = character.characterId === look.characterId ? character : { characterId: look.characterId, name: look.name };
+  return { ...own, primaryHex: look.primaryHex || character.primaryHex, secondaryHex: look.secondaryHex || character.secondaryHex };
+}
+
 export function computeBubbleLayout(episode, panel, locale, opts = {}) {
   const activeLoc = locale || episode.activeLocale || episode.defaultLocale || "vi-VN";
   const dialogueOnly = opts.dialogueOnly === true;
   const chars = episode.characters || [];
-  const primaryChar = chars.find((c) => c.characterId === panel.layers?.character?.characterId) || chars[0] || {
+  const primaryChar = withPinnedLook(panel, chars.find((c) => c.characterId === panel.layers?.character?.characterId) || chars[0] || {
     characterId: "lead", name: "Lead", primaryHex: "#0f766e", secondaryHex: "#ccfbf1"
-  };
+  });
   const altChar = chars.find((c) => c.characterId !== primaryChar.characterId) || {
     characterId: "alt", name: "", primaryHex: "#d97706", secondaryHex: "#fef3c7"
   };

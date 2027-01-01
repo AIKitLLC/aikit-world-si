@@ -1,0 +1,8 @@
+;;; tests/story_graph_cli.aln -- Native runner of the story checker: prints the report of the packet in build/story.bin.
+;;; xa-cli-main and no arguments: a program built from `main` prints nothing on Linux.
+;;; tests/production_workspace_test.mjs compares its output with the WASM build byte for byte.
+
+(import ops.comic_story_graph :as story)
+
+(def xa-cli-main () -> i64 (!io !fs-ro)
+  (progn (print (story/story-graph-check-json (read-file "build/story.bin"))) 0))

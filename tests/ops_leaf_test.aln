@@ -1,4 +1,4 @@
-;;; tests/ops_leaf_test.aln -- Zero-orphan native test suite for ALL 14 Pure-Alien leaf libraries under wasm/ops/.
+;;; tests/ops_leaf_test.aln -- Zero-orphan native test suite for ALL 15 Pure-Alien leaf libraries under wasm/ops/.
 ;;; Covers positive paths, off-by-one boundaries, sign/comparison flips, overflow guards, and invalid packets.
 
 (import result :as res)
@@ -16,6 +16,7 @@
 (import ops.comic_panel_templates :as tmpl)
 (import ops.comic_recipe_graph :as rcp)
 (import ops.comic_layer_stack :as lyr)
+(import ops.comic_story_graph :as story)
 
 (def- check ((label str) (ok bool) (pf (pair i64 i64))) -> (pair i64 i64) !io
   (if ok
@@ -68,7 +69,17 @@
         (nn (len needle)))
     (if (fx> nn hn) nil (scan-substr hay needle hn nn 0))))
 
-(def main () -> i64 !io
+;; One two-segment story: segment 1 is the ending, and one choice leads from segment 0 to target.
+(def- story-packet ((target i64) (auto i64)) -> str
+  (cat (byte-ch 1) (byte-ch 0) (u16-le 2) (u16-le 1) (u16-le 0) (u32-le 100)
+       (byte-ch 0) (byte-ch 0) (u16-le 3) (byte-ch 1) (byte-ch 0) (u16-le 4)
+       (u16-le 0) (u16-le target) (byte-ch auto) (byte-ch 0) (byte-ch 0) (byte-ch 0)
+       (repeat-zero 64)))
+
+(def- repeat-zero ((n i64)) -> str
+  (if (fx<= n 0) "" (cat (byte-ch 0) (repeat-zero (fx- n 1)))))
+
+(def xa-cli-main () -> i64 !io
   (let* ((pf0 (cons 0 0))
          ;; --- Existing 6 leaves ---
          (pf1 (check "text-qc-6gram-clean"
@@ -506,9 +517,27 @@
                              (str-contains? fj "\"cw\":700")
                              (str-contains? ff "\"export_mode\":\"flat_raster\"")))
                       pf59))
-         (passed (car pf60))
-         (failed (cdr pf60)))
-    (print (cat "[OPS-LEAF-TEST] 14 Pure-Alien leaf libraries: "
+         (pf61 (check "story-pass-and-panel-total"
+                      (let ((r (story/story-graph-check-json (story-packet 1 0))))
+                        (and (str-contains? r "\"verdict\":\"pass\"") (str-contains? r "\"panels\":7")))
+                      pf60))
+         (pf62 (check "story-missing-target-fails"
+                      (let ((r (story/story-graph-check-json (story-packet 65535 0))))
+                        (and (str-contains? r "\"verdict\":\"fail\"") (str-contains? r "missing_target")))
+                      pf61))
+         (pf63 (check "story-auto-loop-fails"
+                      (str-contains? (story/story-graph-check-json (story-packet 0 1)) "auto_loop") pf62))
+         (pf64 (check "story-short-packet-refused"
+                      (let ((p (story-packet 1 0)))
+                        (str-contains? (story/story-graph-check-json (sub p 0 (fx- (len p) 1))) "\"valid\":false"))
+                      pf63))
+         (pf65 (check "story-no-ending-warns"
+                      (and (str-contains? (story/story-graph-check-json (story-packet 0 0)) "no_ending")
+                           (not (str-contains? (story/story-graph-check-json (story-packet 1 0)) "no_ending")))
+                      pf64))
+         (passed (car pf65))
+         (failed (cdr pf65)))
+    (print (cat "[OPS-LEAF-TEST] 15 Pure-Alien leaf libraries: "
                 (number-to-string passed) " passed, "
                 (number-to-string failed) " failed"))
     (if (fx= failed 0) 0 1)))

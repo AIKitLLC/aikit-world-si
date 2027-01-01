@@ -45,7 +45,7 @@ build-wasm:
 test-fast: build-wasm
 	@if [ -n "$(ALIEN)" ] && [ -n "$(ALIEN_STDLIB)" ]; then \
 		mkdir -p "$(BUILD_DIR)"; \
-		for f in src/world/*.aln tests/world_test.aln wasm/world_wasm.aln wasm/ops/*.aln wasm/comic_studio_ops_wasm.aln tests/ops_leaf_test.aln tests/pit_world_extra_test.aln tests/pit_ops_extra_test.aln; do \
+		for f in src/world/*.aln tests/world_test.aln wasm/world_wasm.aln wasm/ops/*.aln wasm/comic_studio_ops_wasm.aln tests/ops_leaf_test.aln tests/pit_world_extra_test.aln tests/pit_ops_extra_test.aln tests/story_graph_cli.aln; do \
 			"$(ALIEN)" --fmt-check --file "$$f"; \
 		done; \
 		for f in src/world/*.aln; do \
@@ -54,20 +54,27 @@ test-fast: build-wasm
 		done; \
 		"$(ALIEN)" -O1 --lib-dir src --lib-dir wasm --lib-dir "$(ALIEN_STDLIB)" \
 			--file tests/world_test.aln --bin "$(BUILD_DIR)/aikit-world-si-test"; \
-		"./$(BUILD_DIR)/aikit-world-si-test"; \
+		"./$(BUILD_DIR)/aikit-world-si-test" > "$(BUILD_DIR)/aikit-world-si-test.log" || { cat "$(BUILD_DIR)/aikit-world-si-test.log"; exit 1; }; \
+		cat "$(BUILD_DIR)/aikit-world-si-test.log"; \
+		grep -q " passed, 0 failed" "$(BUILD_DIR)/aikit-world-si-test.log" || { echo "[FAIL] aikit-world-si-test did not report its tests"; exit 1; }; \
 		for f in wasm/ops/*.aln; do \
 			"$(ALIEN)" --check-only --caps none --strict-types \
 				--lib-dir wasm --lib-dir "$(ALIEN_STDLIB)" --file "$$f"; \
 		done; \
 		"$(ALIEN)" -O1 --lib-dir wasm --lib-dir "$(ALIEN_STDLIB)" \
 			--file tests/ops_leaf_test.aln --bin "$(BUILD_DIR)/ops-leaf-test"; \
-		"./$(BUILD_DIR)/ops-leaf-test"; \
+		"./$(BUILD_DIR)/ops-leaf-test" > "$(BUILD_DIR)/ops-leaf-test.log" || { cat "$(BUILD_DIR)/ops-leaf-test.log"; exit 1; }; \
+		cat "$(BUILD_DIR)/ops-leaf-test.log"; \
+		grep -q " passed, 0 failed" "$(BUILD_DIR)/ops-leaf-test.log" || { echo "[FAIL] ops-leaf-test did not report its tests"; exit 1; }; \
+		"$(ALIEN)" -O1 --lib-dir wasm --lib-dir "$(ALIEN_STDLIB)" \
+			--file tests/story_graph_cli.aln --bin "$(BUILD_DIR)/story-graph-cli"; \
 	else \
 		echo "[SKIP] alien compiler not installed locally; verifying precompiled 0-import WASM ABI via Node"; \
 	fi
 	node scripts/verify_contracts_and_redteam.mjs
 	node tests/cloudflare_r2_worker_test.mjs
 	node tests/floorplan_compiler_test.mjs
+	node tests/production_workspace_test.mjs
 
 check-arch:
 	$(PYTHON) tools/arcade_alien.py check --min-balanced 0.85
@@ -98,6 +105,8 @@ check-docs: sync-site check-i18n
 	test -s site/benchmarks.js
 	test -s site/studio_quick_create.js
 	test -s site/studio_quick_create.css
+	test -s site/studio_production.css
+	test -s site/vendor/agul-canvas.js
 	test -s site/.well-known/mcp/server-card.json
 	test -s docs/CHANGELOG.md
 	cmp -s contracts/openapi.yaml site/contracts/openapi.yaml
@@ -106,6 +115,7 @@ check-docs: sync-site check-i18n
 	node --check site/studio_client_lib.js
 	node --check site/benchmarks.js
 	node --check site/studio_quick_create.js
+	node --check site/studio_production.mjs
 	@echo "[DOCS] PASS | llms.txt, onboard.md, aikit-world-si.wasm, comic-studio-ops.wasm, benchmarks.{html,js}, studio_quick_create.{js,css}, server-card.json, CHANGELOG.md, and site/contracts synced"
 
 pit-scan:

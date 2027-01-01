@@ -589,6 +589,14 @@
     return { locale: loc, bubbles: boxes, sfxBox: activeSfxBox, headZones, safeZone: BUBBLE_SAFE_ZONE, warnings, warningCount: warnings.length, ok: warnings.length === 0 };
   }
 
+  /** Colours of the library look this panel is pinned to, over the episode's own cast entry. */
+  function withPinnedLook(panel, character) {
+    const look = panel.libraryRefs?.resolved?.character;
+    if (!look || look.characterId !== panel.layers?.character?.characterId) return character;
+    const own = character.characterId === look.characterId ? character : { characterId: look.characterId, name: look.name };
+    return { ...own, primaryHex: look.primaryHex || character.primaryHex, secondaryHex: look.secondaryHex || character.secondaryHex };
+  }
+
   function renderPanelSvg(ep, panel, locale, opts) {
     if (global.ProRenderer && typeof global.ProRenderer.renderProPanelSvg === "function") {
       return global.ProRenderer.renderProPanelSvg(ep, panel, locale, opts);
@@ -596,7 +604,7 @@
     const showSafe = opts && opts.showSafeZones;
     const loc = locale || ep.activeLocale || ep.defaultLocale || "vi-VN";
     const chars = ep.characters || [];
-    const primary = chars.find((c) => c.characterId === panel.layers?.character?.characterId) || chars[0] || { primaryHex: "#0f766e", secondaryHex: "#ccfbf1" };
+    const primary = withPinnedLook(panel, chars.find((c) => c.characterId === panel.layers?.character?.characterId) || chars[0] || { primaryHex: "#0f766e", secondaryHex: "#ccfbf1" });
     const secondary = chars.find((c) => c.characterId !== primary.characterId) || { primaryHex: "#d97706", secondaryHex: "#fef3c7" };
     const c1 = safeHex(primary.primaryHex, "#0f766e");
     const c2 = safeHex(secondary.primaryHex, "#d97706");

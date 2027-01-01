@@ -1,0 +1,58 @@
+/* Production workspace. Colours come from studio.css. */
+.pw { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg); color: var(--text); overflow: hidden; }
+.pw[open] { display: flex; flex-direction: column; }
+.pw::backdrop, .pw-confirm::backdrop { background: rgba(0, 0, 0, .55); }
+.pw-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .5rem 1rem; border-bottom: 1px solid var(--border); background: var(--bg-elevated); }
+.pw-tabs { display: flex; flex-wrap: wrap; gap: .25rem; }
+.pw-tabs [aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
+.pw-head input { width: 12rem; }
+.pw-body { flex: 1; min-height: 0; overflow: auto; padding: 1rem; outline: none; }
+.pw-body h2 { margin: 0 0 .5rem; font-size: 1.2rem; }
+.pw-body h3 { margin: 0 0 .5rem; font-size: 1rem; }
+.pw-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+.pw-cols-3 { grid-template-columns: minmax(12rem, 1fr) minmax(0, 2fr) minmax(0, 1.5fr); }
+.pw-side { position: sticky; top: 0; display: grid; gap: 1rem; }
+.pw-list { list-style: none; margin: .5rem 0; padding: 0; display: grid; gap: .5rem; }
+.pw-list li { overflow-wrap: anywhere; }
+.pw-list input { width: min(100%, 20rem); }
+.pw-scroll { max-height: 14rem; overflow: auto; }
+.pw-tall { max-height: 26rem; overflow: auto; }
+.pw-chapter { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.pw-chapter > input { flex: 1 1 10rem; min-width: 0; width: auto; }
+.pw-stack { display: grid; gap: 1rem; }
+.pw-quote { display: block; width: 100%; margin-top: .25rem; padding: .35rem .6rem; border: 0; border-left: 3px solid var(--accent); background: var(--bg-subtle); color: var(--text-muted); font: inherit; font-size: .84rem; text-align: left; cursor: pointer; }
+.pw-source { margin: 0 0 .75rem; white-space: pre-wrap; max-height: 50vh; overflow: auto; }
+.pw-source mark { background: var(--amber-soft); color: inherit; outline: 1px solid var(--amber); }
+.pw-check { display: inline-flex; align-items: center; gap: .4rem; min-height: 28px; font-size: .84rem; }
+.pw-check input { width: auto; }
+.pw .row > select { width: auto; max-width: 16rem; }
+.pw input.pw-num { width: 6rem; }
+.pw .field { margin-bottom: .6rem; }
+.pw-body > .grid-2 { margin-bottom: 1rem; }
+.pw-swatch { display: inline-block; width: .8rem; height: .8rem; margin-right: .4rem; border-radius: 50%; border: 1px solid var(--border-strong); }
+.pw-ref { margin: 0; display: grid; gap: .25rem; }
+.pw-ref img { width: 88px; height: 88px; object-fit: cover; border-radius: 8px; }
+.pw-panels { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: .15rem .5rem; max-height: 16rem; overflow: auto; margin: .6rem 0; }
+.pw-placeholder { min-height: 8rem; padding: 1rem; border: 1px dashed var(--border-strong); border-radius: 10px; white-space: pre-wrap; }
+.pw-strip { display: flex; gap: .5rem; overflow-x: auto; }
+.pw-strip .pw-shot { width: 16rem; flex: none; }
+.pw-choices { display: grid; gap: .5rem; margin: .75rem 0; }
+.pw-shot { display: block; width: 100%; border-radius: 6px; }
+.pw-confirm { width: min(44rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--bg-card); color: var(--text); }
+.pw-confirm figure { margin: 0; }
+.pw-end { justify-content: flex-end; margin-top: 1rem; }
+.pw-tools { margin-bottom: .6rem; }
+.pw-tools select { width: auto; max-width: 14rem; }
+.pw-canvas { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 1rem; flex: 1; min-height: 26rem; }
+.pw-body:has(> .pw-canvas) { display: flex; flex-direction: column; }
+.pw-stage { min-width: 0; min-height: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; --agul-board-bg: var(--bg); --agul-board-fg: var(--text); --agul-board-card: var(--bg-card); --agul-board-line: var(--border-strong); --agul-board-accent: var(--accent); }
+.pw-inspect { overflow: auto; }
+.pw-card-head { padding: .4rem .5rem; font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pw-card-text { margin: 0; padding: .3rem .6rem; font-size: .84rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .pw-cols, .pw-cols-3, .pw-canvas { grid-template-columns: minmax(0, 1fr); }
+  .pw-side { position: static; }
+  .pw-canvas { flex: none; }
+  .pw-stage { height: 60dvh; }
+  .pw-head input { width: 9rem; }
+}

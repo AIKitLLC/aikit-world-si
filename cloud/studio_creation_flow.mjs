@@ -185,7 +185,7 @@ function extractBeatFields(rawBeat) {
   const colonIdx = text.indexOf(":");
   if (colonIdx > 0 && colonIdx <= 24) {
     const head = text.slice(0, colonIdx).trim();
-    const isSpeaker = /^[A-Z0-9_ -]{2,22}$/.test(head) && !/^(SETUP|TWIST|PUNCHLINE|PANEL|BEAT|SCENE|CLIFFHANGER|KHUNG)$/i.test(head);
+    const isSpeaker = /^[\p{Lu}\p{M}0-9_ -]{2,22}$/u.test(head.normalize("NFC")) && !/^(SETUP|TWIST|PUNCHLINE|PANEL|BEAT|SCENE|CLIFFHANGER|KHUNG)$/i.test(head);
     if (isSpeaker) {
       speaker = head.slice(0, 20);
       dialogue = stripCtrl(text.slice(colonIdx + 1), 240);
@@ -463,6 +463,48 @@ export function normalizeLayerStack(rawStack) {
   return out;
 }
 
+/**
+ * Finds the character of a panel. With a given cast, a named speaker is matched to it, and an unknown
+ * one gives null so nobody is drawn in their place. Panels without a speaker show the lead.
+ */
+function panelCharacterFinder(chars, castGiven) {
+  const key = (n) => String(n).normalize("NFC").toLowerCase().slice(0, 20).trim();
+  return (speaker) => (!castGiven || !speaker ? chars[0] : chars.find((c) => key(c.name) === key(speaker)) || null);
+}
+
+function buildQuickPanels({ split, chars, castGiven, tpl, locale, layerStack, recipe }) {
+  const whoIs = panelCharacterFinder(chars, castGiven);
+  const unresolvedSpeakers = [];
+  const panels = split.panels.map((sp, idx) => {
+    const who = whoIs(sp.speaker);
+    if (!who) unresolvedSpeakers.push({ panelIndex: sp.panelIndex, speaker: sp.speaker });
+    const bubbles = { "vi-VN": [], "en-US": [], "ja-JP": [], "ko-KR": [] };
+    bubbles[locale] = [{
+      bubbleId: `p${sp.panelIndex}-b1-${locale}`,
+      speaker: (sp.speaker || chars[0].name).toUpperCase().slice(0, 20),
+      style: idx === 0 ? "caption" : "ellipse",
+      text: sp.dialogue || sp.action.slice(0, 120),
+      sfx: sp.sfx,
+      x: 14, y: 10, width: 248, readingOrder: 1
+    }];
+    return {
+      panelIndex: sp.panelIndex, title: sp.title, camera: sp.camera, lens: sp.lens,
+      description: sp.action, blocking: `${who ? who.name : sp.speaker} ${sp.pose} (${sp.pacing})`,
+      innerMonologue: "", backendSlug: "svg-vector-native", consistencyBps: 9200,
+      layers: {
+        background: { visible: true, kind: "svg", content: "", assetUrl: "", skyColor: tpl.swatches[2] || "#0e1c24", groundColor: "#142934", note: tpl.setting },
+        character: { visible: Boolean(who), kind: "svg", content: "", assetUrl: "", characterId: who ? who.characterId : "", pose: sp.pose, note: `${who ? who.name : sp.speaker} (${sp.pose})` },
+        prop: { visible: true, kind: "svg", content: "", assetUrl: "", propType: idx % 2 === 0 ? "console" : "tower", note: "Story prop anchor" },
+        fx: { visible: true, kind: "svg", content: "", assetUrl: "", fxType: tpl.speedlines ? "burst" : "rain", note: tpl.screentone }
+      },
+      layerStack,
+      bubbles,
+      recipe: { fingerprint: recipe.fingerprint, seed: recipe.variantSeeds[idx % 4] }
+    };
+  });
+  return { panels, unresolvedSpeakers };
+}
+
 export function buildQuickCreateEpisode(rawInput = {}, nowMs = Date.now()) {
   const inp = cleanPlainObj(rawInput) || {};
   const tplId = inp.templateId !== undefined ? slug(inp.templateId, "") : "cyberpunk-webtoon";
@@ -519,31 +561,7 @@ export function buildQuickCreateEpisode(rawInput = {}, nowMs = Date.now()) {
 
   const layerStack = normalizeLayerStack(inp.layerStack);
   const layCfg = LAYER_MAP[tpl.layout] || LAYER_MAP.webtoon_vertical;
-  const panels = split.panels.map((sp, idx) => {
-    const bubbles = { "vi-VN": [], "en-US": [], "ja-JP": [], "ko-KR": [] };
-    bubbles[locale] = [{
-      bubbleId: `p${sp.panelIndex}-b1-${locale}`,
-      speaker: (sp.speaker || chars[0].name).toUpperCase().slice(0, 20),
-      style: idx === 0 ? "caption" : "ellipse",
-      text: sp.dialogue || sp.action.slice(0, 120),
-      sfx: sp.sfx,
-      x: 14, y: 10, width: 248, readingOrder: 1
-    }];
-    return {
-      panelIndex: sp.panelIndex, title: sp.title, camera: sp.camera, lens: sp.lens,
-      description: sp.action, blocking: `${chars[0].name} ${sp.pose} (${sp.pacing})`,
-      innerMonologue: "", backendSlug: "svg-vector-native", consistencyBps: 9200,
-      layers: {
-        background: { visible: true, kind: "svg", content: "", assetUrl: "", skyColor: tpl.swatches[2] || "#0e1c24", groundColor: "#142934", note: tpl.setting },
-        character: { visible: true, kind: "svg", content: "", assetUrl: "", characterId: chars[0].characterId, pose: sp.pose, note: `${chars[0].name} (${sp.pose})` },
-        prop: { visible: true, kind: "svg", content: "", assetUrl: "", propType: idx % 2 === 0 ? "console" : "tower", note: "Story prop anchor" },
-        fx: { visible: true, kind: "svg", content: "", assetUrl: "", fxType: tpl.speedlines ? "burst" : "rain", note: tpl.screentone }
-      },
-      layerStack,
-      bubbles,
-      recipe: { fingerprint: recipe.fingerprint, seed: recipe.variantSeeds[idx % 4] }
-    };
-  });
+  const { panels, unresolvedSpeakers } = buildQuickPanels({ split, chars, castGiven: Array.isArray(inp.characters) && inp.characters.length > 0, tpl, locale, layerStack, recipe });
 
   const makeQuadOpts = (step) => ["A", "B", "C", "D"].map((slot, i) => ({
     optionId: `s${step}-opt-${slot.toLowerCase()}`,
@@ -575,7 +593,7 @@ export function buildQuickCreateEpisode(rawInput = {}, nowMs = Date.now()) {
       tensionCurve: split.panels.map((p) => p.tension)
     },
     layout: { ...layCfg, showSafeZones: true },
-    stages, panels, releases: [],
+    stages, panels, releases: [], ...(unresolvedSpeakers.length ? { unresolvedSpeakers } : {}),
     lww: { writeMs: ts, hlcCounter: 0, writerTier: 3, updatedAt: nowIso },
     createdAt: nowIso
   };

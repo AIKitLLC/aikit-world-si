@@ -28,6 +28,8 @@ tags:
     description: Universal Content Graph anchor reads and Suggestion-First surgical patches.
   - name: ComicStudio
     description: 7-Stage Async Multi-Option Comic production DAG, O(1) option switching, and L4 release publishing.
+  - name: ProductionWorkspace
+    description: Manuscript import, series library, reader-steered story graphs and the idea canvas.
   - name: AlienDBR2
     description: Pure-Alien MVCC AlienDB (`ADBW` v3 + Castagnoli CRC32C) checkpoints, WAL streams, and FastCDC CAS on Cloudflare R2.
 
@@ -730,6 +732,451 @@ paths:
               schema:
                 type: object
                 required: [schema, digestSha256, pipe_dsl, room_graph, camera_rail, preview_svg, detailInventory]
+
+  /v1/studio/manuscripts:
+    get:
+      tags: [ProductionWorkspace]
+      operationId: listManuscripts
+      summary: "List imported manuscripts"
+      responses:
+        "200":
+          description: Done
+    post:
+      tags: [ProductionWorkspace]
+      operationId: importManuscript
+      summary: "Import a UTF-8 manuscript (text/plain, up to 2 MiB); query seriesSlug and title"
+      responses:
+        "200":
+          description: Done
+        "409":
+          description: Changed since it was read, or not ready
+
+  /v1/studio/manuscripts/{manuscriptId}:
+    parameters:
+      - name: manuscriptId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [ProductionWorkspace]
+      operationId: getManuscript
+      summary: "Chapters, extraction progress, found items with source quotes and open name questions"
+      responses:
+        "200":
+          description: Done
+
+  /v1/studio/manuscripts/{manuscriptId}/text:
+    parameters:
+      - name: manuscriptId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [ProductionWorkspace]
+      operationId: readManuscriptText
+      summary: "Read up to 20000 characters of the unchanged source; query start and end"
+      responses:
+        "200":
+          description: Done
+
+  /v1/studio/manuscripts/{manuscriptId}/chapters:
+    parameters:
+      - name: manuscriptId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags: [ProductionWorkspace]
+      operationId: setManuscriptChapters
+      summary: "Replace the chapter boundaries; the chapters always join back into the original"
+      responses:
+        "200":
+          description: Done
+        "409":
+          description: Changed since it was read, or not ready
+
+  /v1/studio/manuscripts/{manuscriptId}/chunks/{chunkId}:
+    parameters:
+      - name: manuscriptId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: chunkId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [ProductionWorkspace]
+      operationId: getManuscriptChunkPrompt
+      summary: "Extraction prompt and a name scan for one part"
+      responses:
+        "200":
+          description: Done
+
+  /v1/studio/manuscripts/{manuscriptId}/chunks/{chunkId}/result:
+    parameters:
+      - name: manuscriptId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: chunkId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [ProductionWorkspace]
+      operationId: saveManuscriptChunkResult
+      summary: "Save the engine reply for one part; items whose quote is not in the source are dropped"
+      responses:
+        "200":
+          description: Done
+        "409":
+          description: Changed since it was read, or not ready
+
+  /v1/studio/manuscripts/{manuscriptId}/merge:
+    parameters:
+      - name: manuscriptId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [ProductionWorkspace]
+      operationId: answerManuscriptMerge
+      summary: "Say whether two names are the same"
+      responses:
+        "200":
+          description: Done
+        "409":
+          description: Changed since it was read, or not ready
+
+  /v1/studio/manuscripts/{manuscriptId}/review:
+    parameters:
+      - name: manuscriptId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [ProductionWorkspace]
+      operationId: reviewManuscriptItems
+      summary: "Accept or reject found items"
+      responses:
+        "200":
+          description: Done
+        "409":
+          description: Changed since it was read, or not ready
+
+  /v1/studio/manuscripts/{manuscriptId}/commit-library:
+    parameters:
+      - name: manuscriptId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [ProductionWorkspace]
+      operationId: commitManuscriptLibrary
+      summary: "Write accepted items to the series library"
+      responses:
+        "200":
+          description: Done
+        "409":
+          description: Changed since it was read, or not ready
+
+  /v1/studio/manuscripts/{manuscriptId}/chapters/{chapterIndex}/commit:
+    parameters:
+      - name: manuscriptId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: chapterIndex
+        in: path
+        required: true
+        schema:
+          type: integer
+    post:
+      tags: [ProductionWorkspace]
+      operationId: commitManuscriptChapter
+      summary: "Write one 24-panel part of a chapter as a draft episode"
+      responses:
+        "200":
+          description: Done
+        "409":
+          description: Changed since it was read, or not ready
+
+  /v1/studio/series/{seriesSlug}/library:
+    parameters:
+      - name: seriesSlug
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [ProductionWorkspace]
+      operationId: getSeriesLibrary
+      summary: "Characters with looks, scenes and props of a series"
+      responses:
+        "200":
+          description: Done
+
+  /v1/studio/series/{seriesSlug}/library/preview:
+    parameters:
+      - name: seriesSlug
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [ProductionWorkspace]
+      operationId: previewSeriesLibraryChange
+      summary: "List the panels a change would affect, without changing anything"
+      responses:
+        "200":
+          description: Done
+        "409":
+          description: Changed since it was read, or not ready
+
+  /v1/studio/series/{seriesSlug}/library/apply:
+    parameters:
+      - name: seriesSlug
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [ProductionWorkspace]
+      operationId: applySeriesLibraryChange
+      summary: "Apply a previewed change to draft panels; needs the preview token; published episodes stay pinned"
+      responses:
+        "200":
+          description: Done
+        "409":
+          description: Changed since it was read, or not ready
+
+  /v1/studio/series/{seriesSlug}/library/attach:
+    parameters:
+      - name: seriesSlug
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [ProductionWorkspace]
+      operationId: attachSeriesLibraryItems
+      summary: "Pin a character look, scene and props to panels"
+      responses:
+        "200":
+          description: Done
+        "409":
+          description: Changed since it was read, or not ready
+
+  /v1/studio/series/{seriesSlug}/library/acknowledge:
+    parameters:
+      - name: seriesSlug
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [ProductionWorkspace]
+      operationId: acknowledgeSeriesLibraryChange
+      summary: "Clear the redraw mark of panels"
+      responses:
+        "200":
+          description: Done
+        "409":
+          description: Changed since it was read, or not ready
+
+  /v1/studio/story-graphs:
+    get:
+      tags: [ProductionWorkspace]
+      operationId: listStoryGraphs
+      summary: "List branching stories"
+      responses:
+        "200":
+          description: Done
+
+  /v1/studio/story-graphs/check:
+    post:
+      tags: [ProductionWorkspace]
+      operationId: checkStoryGraph
+      summary: "Check a story for dead ends, missing targets, endless automatic moves and unreachable parts"
+      responses:
+        "200":
+          description: Done
+        "409":
+          description: Changed since it was read, or not ready
+
+  /v1/studio/story-graphs/{graphId}:
+    parameters:
+      - name: graphId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [ProductionWorkspace]
+      operationId: getStoryGraph
+      summary: "Read a branching story"
+      responses:
+        "200":
+          description: Done
+    put:
+      tags: [ProductionWorkspace]
+      operationId: putStoryGraph
+      summary: "Save a branching story; needs the revision that was read"
+      responses:
+        "200":
+          description: Done
+        "409":
+          description: Changed since it was read, or not ready
+
+  /v1/studio/story-graphs/{graphId}/export:
+    parameters:
+      - name: graphId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [ProductionWorkspace]
+      operationId: exportStoryGraph
+      summary: "Reader copy (story_graph.json); refused until the check passes"
+      responses:
+        "200":
+          description: Done
+
+  /v1/studio/story-graphs/{graphId}/segments/{segmentId}/draft:
+    parameters:
+      - name: graphId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: segmentId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [ProductionWorkspace]
+      operationId: draftStorySegment
+      summary: "Turn a segment script into draft episodes"
+      responses:
+        "200":
+          description: Done
+        "409":
+          description: Changed since it was read, or not ready
+
+  /v1/studio/canvases:
+    get:
+      tags: [ProductionWorkspace]
+      operationId: listCanvases
+      summary: "List idea canvases"
+      responses:
+        "200":
+          description: Done
+
+  /v1/studio/canvases/{canvasId}:
+    parameters:
+      - name: canvasId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [ProductionWorkspace]
+      operationId: getCanvas
+      summary: "Read a canvas"
+      responses:
+        "200":
+          description: Done
+    put:
+      tags: [ProductionWorkspace]
+      operationId: putCanvas
+      summary: "Save a canvas; needs the revision that was read"
+      responses:
+        "200":
+          description: Done
+        "409":
+          description: Changed since it was read, or not ready
+
+  /v1/studio/canvases/{canvasId}/preview:
+    parameters:
+      - name: canvasId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [ProductionWorkspace]
+      operationId: previewCanvasCommit
+      summary: "The panel before and after, without changing the episode"
+      responses:
+        "200":
+          description: Done
+        "409":
+          description: Changed since it was read, or not ready
+
+  /v1/studio/canvases/{canvasId}/commit:
+    parameters:
+      - name: canvasId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [ProductionWorkspace]
+      operationId: commitCanvasCard
+      summary: "Put a card into one panel; needs the preview token; the old version is kept"
+      responses:
+        "200":
+          description: Done
+        "409":
+          description: Changed since it was read, or not ready
+
+  /v1/studio/canvases/{canvasId}/undo:
+    parameters:
+      - name: canvasId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [ProductionWorkspace]
+      operationId: undoCanvasCommit
+      summary: "Reverse a commit when the panel was not edited since"
+      responses:
+        "200":
+          description: Done
+        "409":
+          description: Changed since it was read, or not ready
+
+  /v1/studio/canvases/{canvasId}/drop-version:
+    parameters:
+      - name: canvasId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [ProductionWorkspace]
+      operationId: dropPanelVersion
+      summary: "Remove one kept version of a panel"
+      responses:
+        "200":
+          description: Done
+        "409":
+          description: Changed since it was read, or not ready
 
 components:
   parameters:
