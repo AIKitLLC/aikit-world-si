@@ -106,12 +106,24 @@ export function pipePoseFor(pose) {
   return `hips=(0, 0, 14), spine=(4, 0, 0), arm_l=(0, -22, 0), forearm_l=(20, -30, 0), arm_r=(0, 18, 0), forearm_r=(10, 12, 0)`;
 }
 
-export function projectStageKeypoints2d(stage3d, panelIndex = 1, width = STAGE3D_VIEWBOX_W, height = STAGE3D_VIEWBOX_H) {
+const isFiniteVec3 = (v) =>
+  Array.isArray(v) && v.length === 3 &&
+  typeof v[0] === "number" && Number.isFinite(v[0]) &&
+  typeof v[1] === "number" && Number.isFinite(v[1]) &&
+  typeof v[2] === "number" && Number.isFinite(v[2]);
+
+export function projectStageKeypoints2d(stage3d, panelIndex = 1, width = STAGE3D_VIEWBOX_W, height = STAGE3D_VIEWBOX_H, options = {}) {
   const w = Math.max(64, Math.min(2048, Math.round(Number(width) || STAGE3D_VIEWBOX_W)));
   const h = Math.max(64, Math.min(2048, Math.round(Number(height) || STAGE3D_VIEWBOX_H)));
   const panels = Array.isArray(stage3d?.panels) ? stage3d.panels : [];
   const p = panels.find((x) => Number(x.panelIndex) === Number(panelIndex)) || panels[0];
-  if (!p) return { width: w, height: h, actors: [], safeBubbleBands: [{ x: 10, y: 10, w: Math.round(w * 0.6), h: 48, score: 9600 }] };
+  if (!p) return { width: w, height: h, actors: [], propBboxes: [], safeBubbleBands: [{ x: 10, y: 10, w: Math.round(w * 0.6), h: 48, score: 9600 }] };
+
+  const poseTrack = options?.poseTrack || p.poseTrack || null;
+  const frameIdx = Math.max(0, Math.trunc(Number(options?.frameIndex ?? 0) || 0));
+  const trackFrame = poseTrack && Array.isArray(poseTrack.frames) && poseTrack.frames.length > 0
+    ? poseTrack.frames[Math.min(frameIdx, poseTrack.frames.length - 1)]
+    : null;
 
   const camPos = p.camera?.pos || [0, -4.3, 1.42];
   const target = p.camera?.target || [0, 0, 1.2];
@@ -130,20 +142,28 @@ export function projectStageKeypoints2d(stage3d, panelIndex = 1, width = STAGE3D
 
   const srcActors = p.actors || [];
   const actors = new Array(srcActors.length);
+  const propBboxes = [];
   for (let ai = 0; ai < srcActors.length; ai++) {
     const a = srcActors[ai];
     const yaw = (Number(a.yawDeg || 0) * Math.PI) / 180, cy = Math.cos(yaw), sy = Math.sin(yaw);
-    const sc = clampNum(a.scale, 0.4, 2.5, 1), ap = a.pos || [0, 0, 0], over = posedJointOffsets(a.pose);
+    const sc = clampNum(a.scale, 0.4, 2.5, 1), ap = a.pos || [0, 0, 0];
+    const actorPoseFrame = a.poseFrame || (ai === 0 ? trackFrame : null);
+    const over = actorPoseFrame?.bones ? actorPoseFrame.bones : posedJointOffsets(a.pose);
     const apx = ap[0], apy = ap[1], apz = ap[2];
     const bones = {};
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (let bi = 0; bi < BASE_RIG_ENTRIES.length; bi++) {
       const entry = BASE_RIG_ENTRIES[bi];
       const bName = entry[0];
-      const lp = over[bName] || entry[1];
-      const dx = (lp[0] * cy - lp[1] * sy) * sc + apx - cx;
-      const dy = (lp[0] * sy + lp[1] * cy) * sc + apy - cy0;
-      const dz = lp[2] * sc + apz - cz;
+      const rawBone = over && typeof over === "object" ? over[bName] : null;
+      const validPoseBone = Boolean(actorPoseFrame?.bones && isFiniteVec3(rawBone));
+      const lp = validPoseBone
+        ? [clampNum(rawBone[0], -50, 50, entry[1][0]), clampNum(rawBone[1], -50, 50, entry[1][1]), clampNum(rawBone[2], -50, 50, entry[1][2])]
+        : (isFiniteVec3(rawBone) ? rawBone : entry[1]);
+      const useSc = validPoseBone ? 1 : sc;
+      const dx = (lp[0] * cy - lp[1] * sy) * useSc + apx - cx;
+      const dy = (lp[0] * sy + lp[1] * cy) * useSc + apy - cy0;
+      const dz = lp[2] * useSc + apz - cz;
       const zCam = Math.max(0.1, dx * fx + dy * fy0 + dz * fz);
       const px = Math.round(halfW + ((dx * rx + dy * ry + dz * rz) / zCam) * fy);
       const py = Math.round(halfH - ((dx * ux + dy * uy + dz * uz) / zCam) * fy);
@@ -152,6 +172,25 @@ export function projectStageKeypoints2d(stage3d, panelIndex = 1, width = STAGE3D
       if (px > maxX) maxX = px;
       if (py < minY) minY = py;
       if (py > maxY) maxY = py;
+    }
+    let propBbox = null;
+    const rawBob = actorPoseFrame?.prop_pendulum?.bob_pos;
+    if (isFiniteVec3(rawBob)) {
+      const bp = [clampNum(rawBob[0], -50, 50, 0), clampNum(rawBob[1], -50, 50, 0), clampNum(rawBob[2], -50, 50, 0)];
+      const dx = (bp[0] * cy - bp[1] * sy) + apx - cx;
+      const dy = (bp[0] * sy + bp[1] * cy) + apy - cy0;
+      const dz = bp[2] + apz - cz;
+      const zCam = Math.max(0.1, dx * fx + dy * fy0 + dz * fz);
+      const px = Math.round(halfW + ((dx * rx + dy * ry + dz * rz) / zCam) * fy);
+      const py = Math.round(halfH - ((dx * ux + dy * uy + dz * uz) / zCam) * fy);
+      const pr = Math.max(10, Math.round((0.14 * sc / zCam) * fy));
+      propBbox = {
+        x: Math.max(0, Math.min(w - pr * 2, px - pr)),
+        y: Math.max(0, Math.min(h - pr * 2, py - pr)),
+        w: Math.round(pr * 2),
+        h: Math.round(pr * 2)
+      };
+      propBboxes.push(propBbox);
     }
     const hh = Math.max(12, Math.round((0.17 * sc / bones.head[2]) * fy));
     const hx = Math.max(0, Math.min(w - hh * 2, bones.head[0] - hh));
@@ -163,6 +202,7 @@ export function projectStageKeypoints2d(stage3d, panelIndex = 1, width = STAGE3D
       characterId: a.characterId, name: a.name, primaryHex: hexOrFallback(a.primaryHex, "#0f766e"),
       headBbox: { x: Math.round(hx), y: Math.round(hy), w: Math.round(hh * 2), h: Math.round(hh * 2) },
       bodyBbox: { x: Math.round(bx), y: Math.round(by), w: Math.round(Math.max(12, Math.min(w - bx, maxX - minX + 20))), h: Math.round(Math.max(16, Math.min(h - by, maxY - by + 10))) },
+      ...(propBbox ? { propBbox } : {}),
       bones, edges
     };
   }
@@ -180,14 +220,17 @@ export function projectStageKeypoints2d(stage3d, panelIndex = 1, width = STAGE3D
   for (let si = 0; si < slots.length; si++) {
     const s = slots[si];
     const area = Math.max(1, s.w * s.h);
-    let headP = 0, bodyP = 0;
+    let headP = 0, bodyP = 0, propP = 0;
     for (let ai = 0; ai < actors.length; ai++) {
       headP += overlapArea(s, actors[ai].headBbox) / area;
       bodyP += overlapArea(s, actors[ai].bodyBbox) / area;
     }
+    for (let pi = 0; pi < propBboxes.length; pi++) {
+      propP += overlapArea(s, propBboxes[pi]) / area;
+    }
     const sfxP = overlapArea(s, sfxScaled) / area;
-    safeBubbleBands[si] = { x: s.x, y: s.y, w: s.w, h: s.h, score: Math.max(0, Math.min(10000, Math.round(s.bias - headP * 9000 - bodyP * 2200 - sfxP * 5000))) };
+    safeBubbleBands[si] = { x: s.x, y: s.y, w: s.w, h: s.h, score: Math.max(0, Math.min(10000, Math.round(s.bias - headP * 9000 - bodyP * 2200 - propP * 7500 - sfxP * 5000))) };
   }
   safeBubbleBands.sort((a, b) => b.score - a.score);
-  return { width: w, height: h, actors, safeBubbleBands };
+  return { width: w, height: h, actors, ...(propBboxes.length > 0 ? { propBboxes } : {}), safeBubbleBands };
 }

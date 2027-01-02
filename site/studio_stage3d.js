@@ -2007,15 +2007,32 @@
     void runLocalTwoPassEnhance(" (preview)");
   }
 
+  const POSE14_PRESETS = Object.freeze(["walk_cycle", "lantern_swing", "front_kick_impact", "idle_breathe"]);
+
+  async function solvePose14Track(workerBase, spec) {
+    const base = String(workerBase || "").replace(/\/+$/, "");
+    const payload = spec && typeof spec === "object" ? spec : { preset: "walk_cycle", fps: 30, duration_s: 2.0, loop: true };
+    const res = await fetch(`${base}/v1/stage3d/pose-solve`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+    return data;
+  }
+
   global.StudioStage3D = {
     LENS_PRESETS,
     LIGHTING_PRESETS,
     POSES,
+    POSE14_PRESETS,
     BONE_EDGES,
     buildDefaultScene,
     normalizeScene,
     projectPoint,
     drawPassToCanvas,
+    solvePose14Track,
     mountStep4StageDirector,
     mountStep5Enhancer
   };

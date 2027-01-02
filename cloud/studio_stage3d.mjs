@@ -193,15 +193,35 @@ export async function putStage3d(r2Bucket, epId, body, episode) {
   return { source: r2Bucket ? "r2" : "memory", key: stage3dKey(safeId), stage3d };
 }
 
-export function compileBobPipeScript(episode, stage3d, panelIndex = 1) {
+const isFiniteVec3 = (v) =>
+  Array.isArray(v) && v.length === 3 &&
+  typeof v[0] === "number" && Number.isFinite(v[0]) &&
+  typeof v[1] === "number" && Number.isFinite(v[1]) &&
+  typeof v[2] === "number" && Number.isFinite(v[2]);
+
+const safePoseAngle = (angles, bone, axis) => {
+  const raw = angles && typeof angles === "object" && angles[bone] && typeof angles[bone] === "object"
+    ? angles[bone][axis] : undefined;
+  return typeof raw === "number" && Number.isFinite(raw) ? r3(clampNum(raw, -180, 180, 0)) : 0;
+};
+
+export function compileBobPipeScript(episode, stage3d, panelIndex = 1, options = {}) {
   const panels = Array.isArray(stage3d?.panels) ? stage3d.panels : [];
   const p = panels.find((x) => Number(x.panelIndex) === Number(panelIndex)) || panels[0];
   if (!p) throw httpError(`Stage-3D panel ${panelIndex} not found`, 404);
   const envPreset = ENV_PRESETS.includes(stage3d.envPreset) ? stage3d.envPreset : "cyber-sector-9";
   const lgt = stage3d.lighting || ENV_DEFAULTS[envPreset];
   const fog = clampNum(lgt.fogDensity, 0, 0.25, 0.025);
+  const poseTrack = options?.poseTrack || p.poseTrack || null;
+  const frameIdx = Math.max(0, Math.min(360, Math.trunc(clampNum(options?.frameIndex, 0, 360, 0))));
+  const rawTrackFrame = poseTrack && Array.isArray(poseTrack.frames) && poseTrack.frames.length > 0
+    ? poseTrack.frames[Math.min(frameIdx, poseTrack.frames.length - 1)]
+    : null;
+  const trackFrame = rawTrackFrame && typeof rawTrackFrame === "object" && !Array.isArray(rawTrackFrame) ? rawTrackFrame : null;
+  const safeFrameNum = trackFrame ? Math.max(0, Math.min(360, Math.trunc(clampNum(trackFrame.frame, 0, 360, frameIdx)))) : 0;
+  const safeFrameT = trackFrame ? r3(clampNum(trackFrame.t_s, 0, 3600, 0)) : 0;
   const lines = [
-    `# AIKit Stage-3D -> bob-alien 1.3.1 .pipe (ep=${episode?.episodeId || stage3d.episodeId}, panel=${p.panelIndex}, env=${envPreset})`,
+    `# AIKit Stage-3D -> bob-alien 1.3.1 .pipe (ep=${episode?.episodeId || stage3d.episodeId}, panel=${p.panelIndex}, env=${envPreset}${trackFrame ? `, pose14_frame=${safeFrameNum}, t=${safeFrameT}s` : ""})`,
     `units("m")`,
     `ground_deck = box(22, 22, 0.08, z0=-0.085) | mat("concrete", color="${safeHex(lgt.ambientHex, "#18202c")}", roughness=0.45, wear=0.35)`,
     `stage_wall = box(18, 0.4, 6.2, at=(0, 6.8, 3.1)) | mat("concrete", color="#121826", roughness=0.88)`,
@@ -212,12 +232,27 @@ export function compileBobPipeScript(episode, stage3d, panelIndex = 1) {
     const id = pipeIdent(`actor_${i}_${a.characterId}`, `actor_${i}`), sc = r3(clampNum(a.scale, 0.4, 2.5, 1));
     const [ax, ay, az] = a.pos || [0, 0, 0], yaw = r3(clampNum(a.yawDeg, -180, 180, 0));
     const pri = safeHex(a.primaryHex, "#00e5ff"), sec = safeHex(a.secondaryHex, "#ff3d81");
+    const pf = (a.poseFrame && typeof a.poseFrame === "object" && !Array.isArray(a.poseFrame)) ? a.poseFrame : (i === 0 ? trackFrame : null);
+    const hasAngles = Boolean(pf?.angles && typeof pf.angles === "object" && !Array.isArray(pf.angles));
+    const poseExpr = hasAngles
+      ? `hips=(${safePoseAngle(pf.angles, "hips", "pitch")}, ${safePoseAngle(pf.angles, "hips", "roll")}, ${safePoseAngle(pf.angles, "hips", "yaw")}), spine=(${safePoseAngle(pf.angles, "chest", "pitch")}, ${safePoseAngle(pf.angles, "chest", "roll")}, ${safePoseAngle(pf.angles, "chest", "yaw")}), arm_l=(${safePoseAngle(pf.angles, "l_shoulder", "pitch")}, ${safePoseAngle(pf.angles, "l_shoulder", "roll")}, ${safePoseAngle(pf.angles, "l_shoulder", "yaw")}), forearm_l=(${safePoseAngle(pf.angles, "l_elbow", "pitch")}, 0, 0), arm_r=(${safePoseAngle(pf.angles, "r_shoulder", "pitch")}, ${safePoseAngle(pf.angles, "r_shoulder", "roll")}, ${safePoseAngle(pf.angles, "r_shoulder", "yaw")}), forearm_r=(${safePoseAngle(pf.angles, "r_elbow", "pitch")}, 0, 0), shin_l=(${safePoseAngle(pf.angles, "l_knee", "pitch")}, 0, 0), shin_r=(${safePoseAngle(pf.angles, "r_knee", "pitch")}, 0, 0)`
+      : pipePoseFor(a.pose);
     lines.push(
       `_rig_${i} = skeleton("biped", ${r3(1.72 * sc)})`,
-      `_pose_${i} = pose(_rig_${i}, ${pipePoseFor(a.pose)}, head=(0, 0, ${r3(clampNum(yaw * 0.25, -35, 35, 0))}), move=(${r3(ax)}, ${r3(ay)}, ${r3(az)}))`,
+      `_pose_${i} = pose(_rig_${i}, ${poseExpr}, head=(0, 0, ${r3(clampNum(yaw * 0.25, -35, 35, 0))}), move=(${r3(ax)}, ${r3(ay)}, ${r3(az)}))`,
       `${id} = _biped | bind(_pose_${i}) | smooth(45) | mat("fabric", color="${pri}", roughness=0.48)`,
       `${id}_visor = box(${r3(0.15 * sc)}, ${r3(0.036 * sc)}, ${r3(0.042 * sc)}, at=(0, ${r3(-0.148 * sc)}, ${r3(1.62 * sc)})) | bind(_pose_${i}, "head") | mat("neon", color="${sec}", emissive="${sec}", emission=5.0)`
     );
+    const rawAnchor = pf?.prop_pendulum?.anchor_pos;
+    const rawBob = pf?.prop_pendulum?.bob_pos;
+    if (isFiniteVec3(rawAnchor) && isFiniteVec3(rawBob)) {
+      const [px0, py0, pz0] = cleanVec3(rawAnchor, [0, 0, 0], -50, 50);
+      const [bx0, by0, bz0] = cleanVec3(rawBob, [0, 0, 0], -50, 50);
+      lines.push(
+        `${id}_prop_cord = tube([(${r3(ax + px0)},${r3(ay + py0)},${r3(az + pz0)}),(${r3(ax + bx0)},${r3(ay + by0)},${r3(az + bz0)})], [0.008,0.008]) | mat("steel", color="#94a3b8", roughness=0.4)`,
+        `${id}_prop_pendulum = sphere(${r3(0.085 * sc)}, at=(${r3(ax + bx0)},${r3(ay + by0)},${r3(az + bz0)})) | mat("neon", color="${sec}", emissive="${sec}", emission=4.5)`
+      );
+    }
   });
   (p.props || []).forEach((pr, i) => {
     const id = pipeIdent(`prop_${i}_${pr.kind}`, `prop_${i}`), sc = r3(clampNum(pr.scale, 0.25, 4.0, 1));
@@ -310,7 +345,7 @@ export function buildAdxManifest(origin = "") {
   const base = origin ? origin.replace(/\/+$/, "") : "", u = base || "http://127.0.0.1:8787";
   return {
     schema: "aikit.adx.manifest.v1", version: "1.0.0", name: "AIKit-WORLD SI — Stage-3D & Comic Studio ADX", origin: base,
-    mcp: { endpoint: `${base}/mcp/v2`, serverCard: `${base}/.well-known/mcp/server-card.json`, protocolVersion: "2026-07-28", toolCount: 23, stateless: true },
+    mcp: { endpoint: `${base}/mcp/v2`, serverCard: `${base}/.well-known/mcp/server-card.json`, protocolVersion: "2026-07-28", toolCount: 24, stateless: true },
     stage3d: { schema: STAGE3D_SCHEMA, r2KeyPattern: "studio/stage3d/{episodeId}.json", envPresets: ENV_PRESETS, lensMmOptions: LENS_MM_OPTIONS, transitionStyles: TRANSITION_STYLES, rigBones: Object.keys(BASE_RIG_LOCAL) },
     bridges: { bobAlienLive: "http://127.0.0.1:8420", bobMultipassBridge: "http://127.0.0.1:8421", enhancementBackends: ["liteca-wasm", "liteca-http", "comfyui-flux", "byo-diffusion"] },
     enhancePlanSchema: "aikit.enhance-plan.v1",
@@ -323,6 +358,7 @@ export function buildAdxManifest(origin = "") {
       { method: "POST", path: "/v1/studio/episodes/:id/stage3d/compile", description: "Compile bob-alien .pipe script, 2D keypoints, and 2-pass enhance plan" },
       { method: "POST", path: "/v1/studio/episodes/:id/stage3d/capture-panel", description: "Capture Stage-3D keyframe, projected keypoints, and optional render onto panel" },
       { method: "POST", path: "/v1/stage3d/floorplan-compile", description: "Compile FloorPlanGraphV1 (or osm_footprint_v1) into extruded bob-alien .pipe, collision-free walkthrough rail, 2D SVG preview & #41 detailInventory" },
+      { method: "POST", path: "/v1/stage3d/pose-solve", description: "Solve physics-constrained 14-bone pose track (ROM clamps, 2-bone IK foot pinning, hip counter-rotation, pendulum prop lag, 4-check motion audit & .pipe snippets)" },
       { method: "GET", path: "/v1/studio/episodes/:id/scorecard", description: "3-level 16-axis comic quality scorecard" },
       { method: "POST", path: "/v1/studio/episodes/:id/refine-step", description: "Strict monotone auto-refinement step" },
       { method: "GET", path: "/v1/studio/episodes/:id/qc", description: "WASM OODA continuity QC evaluation" },
@@ -363,8 +399,9 @@ export async function handleStage3dRoute(request, url, env, helpers) {
     const panelIndex = Math.max(1, Math.min(24, Math.trunc(Number(body?.panelIndex) || 1)));
     const { getAdminConfig } = await loadAdminConfig();
     const { config: adminConfig } = await getAdminConfig(env.ALIENDB_R2);
-    const bobPipeScript = compileBobPipeScript(ep, stage3d, panelIndex);
-    const keypoints2d = projectStageKeypoints2d(stage3d, panelIndex, body?.width || SVG_VIEWBOX_W, body?.height || SVG_VIEWBOX_H);
+    const poseOpts = body?.poseTrack ? { poseTrack: body.poseTrack, frameIndex: body.frameIndex } : {};
+    const bobPipeScript = compileBobPipeScript(ep, stage3d, panelIndex, poseOpts);
+    const keypoints2d = projectStageKeypoints2d(stage3d, panelIndex, body?.width || SVG_VIEWBOX_W, body?.height || SVG_VIEWBOX_H, poseOpts);
     return jsonResponse({
       traceId, episodeId: epId, panelIndex,
       bobPipeScript, pipeScript: bobPipeScript,

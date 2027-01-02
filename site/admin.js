@@ -389,7 +389,7 @@
     const wb = R.detectWorkerBase() || "http://127.0.0.1:8787";
     const bridge = String(state.config.stack?.bobBridgeUrl || "http://127.0.0.1:8421").replace(/\/+$/, "");
     el.textContent = [
-      `# 1. Inspect full Agentic DX schema (Stage-3D, Enhancer, Bridge, MCP 23 tools)`,
+      `# 1. Inspect full Agentic DX schema (Stage-3D, Enhancer, Bridge, MCP 24 tools)`,
       `curl -s ${wb}/v1/studio/adx/schema | jq '.version, .routes | keys'`,
       ``,
       `# 2. Fetch Stage-3D Scene IR and compile Panel 1 -> keypoints2d + bob-alien .pipe`,

@@ -298,6 +298,29 @@ export function createDefaultSkills() {
         "Use music and sound only with a recorded license and credit."
       ],
       outputFormat: "JSON object { aspectRatio, fps, shots: [{ move: 'stagger'|'rewrite'|'slot'|'count', text, from, to, seconds }] }"
+    },
+    {
+      id: "pose14-physics-solver",
+      name: "14-Bone Physics Pose & Prop Solver",
+      category: "spatial-3d",
+      version: "1.0.0",
+      steps: [4, 5],
+      enabled: true,
+      priority: 92,
+      description: "Solves deterministic zero-GPU 14-bone poses with anatomical ROM limits, 2-bone IK foot pinning, hip-led chest counter-rotation, damped pendulum prop lag, and 4-check motion QA (Core Principles v1.0 AIKitLLC/lumilink-be#8033).",
+      systemDirectives: "Invoke stage3d.pose14.solve (or POST /v1/stage3d/pose-solve) before blocking dynamic 3D keyframes. Enforce zero planted-foot slide (<= 0.005 m), 100% anatomical ROM compliance, hip-led chest counter-rotation with delayed arm follow-through, and damped pendulum inertia for hanging props.",
+      rubric: [
+        "Planted foot slide stays <= 0.005 m across all stance frames.",
+        "100% of 14 bone Euler angles remain inside ROM_LIMITS_14.",
+        "Hanging prop pendulum peak lags hand reversal by >= 2 frames.",
+        "Looping tracks satisfy loop_seam_delta_m <= 0.01 m with zero clipping pairs."
+      ],
+      constraints: [
+        "Cap fps <= 60 and frameCount <= 360 for Edge Worker budgets.",
+        "Never suppress or bypass auditMotionTrack failure codes.",
+        "Record exact SHA-256 digest and Pure-Alien leaf parity telemetry."
+      ],
+      outputFormat: "JSON object { schema: 'stage3d.pose14.v1', preset, fps, frameCount, impact_frame, prop_peak_lag_frames, audit, pipe_snippets, digestSha256, corePrinciples }"
     }
   ];
 }

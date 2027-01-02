@@ -28,6 +28,7 @@ const loadScorer = lazyMod(() => import("./studio_multilevel_scorer.mjs"));
 const loadMcpServer = lazyMod(() => import("./studio_mcp_server.mjs"));
 const loadStage3d = lazyMod(() => import("./studio_stage3d.mjs"));
 const loadFloorplan = lazyMod(() => import("./studio_floorplan.mjs"));
+const loadPoseSolver = lazyMod(() => import("./studio_pose_solver.mjs"));
 const loadCreationFlow = lazyMod(() => import("./studio_creation_flow.mjs"));
 const loadProduction = lazyMod(() => import("./studio_production.mjs"));
 const PRODUCTION_PATH = /^\/v1\/studio\/(?:manuscripts|series|story-graphs|canvases)(?:\/|$)/;
@@ -255,6 +256,12 @@ export async function routeWorldRequest(request, env, ctx, wasmSource, helpers) 
       const body = await readJsonBounded(request);
       const { compileFloorPlanToPipe } = await loadFloorplan();
       return jsonResponse({ traceId, ...compileFloorPlanToPipe(body, { aspectRatio: body.aspectRatio, eyeHeight_m: body.eyeHeight_m }) }, 200, h);
+    }
+    if (url.pathname === "/v1/stage3d/pose-solve") {
+      if (method !== "POST") return methodNotAllowed("POST, OPTIONS", traceId);
+      const body = await readJsonBounded(request);
+      const { evaluatePoseTrack } = await loadPoseSolver();
+      return jsonResponse({ traceId, ...evaluatePoseTrack(body) }, 200, h);
     }
     if (url.pathname === "/v1/studio/adx/schema" || url.pathname.includes("/stage3d")) {
       const { handleStage3dRoute } = await loadStage3d();
