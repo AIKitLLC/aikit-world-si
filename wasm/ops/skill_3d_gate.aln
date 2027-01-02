@@ -1,0 +1,184 @@
+;;; wasm/ops/skill_3d_gate.aln -- [LEAF] Pure-Alien (--caps none --strict-types)
+;;; Deterministic 3D `.pipe` skill verification gate (advances AIKitLLC/aikit-world-si#41).
+;;; Zero internal world.* or sibling imports. Pure exact i64 integer math (no floats).
+;;; Enforces 4 blocking gates:
+;;;   1) framing         (safe-zone bounds, bubble/SFX overlap rejection, coverage bps)
+;;;   2) multi-angle     (minimum viewpoint count + circular pairwise angular spread)
+;;;   3) detailInventory (matched/required, zero unverified, primitive count & diversity popcount)
+;;;   4) asset           (watertight mesh, 0 non-manifold, 0 open edges, Z-up convention)
+
+(module ops.skill_3d_gate
+  (export framing-coverage-bps
+          check-framing-gate
+          check-multi-angle-gate
+          popcount8
+          check-detail-inventory-gate
+          check-asset-watertight-gate
+          skill-3d-gate-verdict-json)
+
+  ;; Returns subject-to-frame area coverage in integer bps (0..10000), or -1 on invalid inputs.
+  (def framing-coverage-bps ((subj-w i64) (subj-h i64) (frame-w i64) (frame-h i64)) -> i64
+    (if (or (fx<= subj-w 0) (fx<= subj-h 0) (fx<= frame-w 0) (fx<= frame-h 0))
+      -1
+      (let* ((sa (fx* subj-w subj-h))
+             (fa (fx* frame-w frame-h))
+             (bps (fx/ (fx* sa 10000) fa)))
+        (if (fx> bps 10000) 10000 bps))))
+
+  ;; Returns true iff axis-aligned rectangles [ax1,ay1,ax2,ay2) and [bx1,by1,bx2,by2) overlap.
+  (def- rect-overlap? ((ax1 i64) (ay1 i64) (ax2 i64) (ay2 i64)
+                       (bx1 i64) (by1 i64) (bx2 i64) (by2 i64)) -> bool
+    (and (fx< ax1 bx2) (fx> ax2 bx1) (fx< ay1 by2) (fx> ay2 by1)))
+
+  ;; Validates framing gate for subject bbox against safe zone, bubble forbidden box, and coverage bps.
+  ;; Pass empty bubble box (bubble-x2 <= bubble-x1 or bubble-y2 <= bubble-y1) when no bubble exists.
+  ;; Error codes:
+  ;;   -1 invalid dimensions/bounds
+  ;;   -2 subject outside safe zone
+  ;;   -3 subject overlaps speech-bubble / SFX band
+  ;;   -4 coverage below min-cov-bps
+  ;;   -5 coverage above max-cov-bps
+  (def check-framing-gate ((subj-x1 i64) (subj-y1 i64) (subj-x2 i64) (subj-y2 i64)
+                           (frame-w i64) (frame-h i64)
+                           (safe-mx i64) (safe-my i64)
+                           (bub-x1 i64) (bub-y1 i64) (bub-x2 i64) (bub-y2 i64)
+                           (min-cov-bps i64) (max-cov-bps i64)) -> i64
+    (cond
+      ((or (fx<= frame-w 0) (fx<= frame-h 0)
+           (fx< safe-mx 0) (fx< safe-my 0)
+           (fx>= (fx* safe-mx 2) frame-w)
+           (fx>= (fx* safe-my 2) frame-h)
+           (fx<= subj-x2 subj-x1) (fx<= subj-y2 subj-y1)
+           (fx< min-cov-bps 0) (fx> max-cov-bps 10000)
+           (fx> min-cov-bps max-cov-bps))
+       -1)
+      ((or (fx< subj-x1 safe-mx) (fx< subj-y1 safe-my)
+           (fx> subj-x2 (fx- frame-w safe-mx))
+           (fx> subj-y2 (fx- frame-h safe-my)))
+       -2)
+      ((and (fx> bub-x2 bub-x1) (fx> bub-y2 bub-y1)
+            (rect-overlap? subj-x1 subj-y1 subj-x2 subj-y2 bub-x1 bub-y1 bub-x2 bub-y2))
+       -3)
+      (t
+       (let ((cov (framing-coverage-bps (fx- subj-x2 subj-x1) (fx- subj-y2 subj-y1) frame-w frame-h)))
+         (cond
+           ((fx< cov min-cov-bps) -4)
+           ((fx> cov max-cov-bps) -5)
+           (t 0))))))
+
+  ;; Normalizes angle into [0..359] branchlessly.
+  (def- norm-deg360 ((d i64)) -> i64
+    (fxmod (fx+ (fxmod d 360) 360) 360))
+
+  ;; Circular angular separation in [0..180].
+  (def- circ-sep-deg ((a i64) (b i64)) -> i64
+    (let* ((na (norm-deg360 a))
+           (nb (norm-deg360 b))
+           (diff (if (fx>= na nb) (fx- na nb) (fx- nb na))))
+      (if (fx> diff 180) (fx- 360 diff) diff)))
+
+  (def- check-pair-inner ((angles (pvec i64)) (i i64) (j i64) (n i64) (min-sep i64)) -> bool
+    (cond
+      ((fx>= j n) t)
+      ((fx< (circ-sep-deg (pvec-ref angles i) (pvec-ref angles j)) min-sep) nil)
+      (t (check-pair-inner angles i (fx+ j 1) n min-sep))))
+
+  (def- check-pair-outer ((angles (pvec i64)) (i i64) (n i64) (min-sep i64)) -> bool
+    (cond
+      ((fx>= i (fx- n 1)) t)
+      ((not (check-pair-inner angles i (fx+ i 1) n min-sep)) nil)
+      (t (check-pair-outer angles (fx+ i 1) n min-sep))))
+
+  ;; Validates multi-angle turntable coverage.
+  ;; Error codes: -1 invalid params, -2 fewer than min-count angles, -3 pairwise spread too small.
+  (def check-multi-angle-gate ((angles (pvec i64)) (min-count i64) (min-spread-deg i64)) -> i64
+    (let ((n (pvec-len angles)))
+      (cond
+        ((or (fx< min-count 1) (fx< min-spread-deg 1) (fx> min-spread-deg 180)) -1)
+        ((fx< n min-count) -2)
+        ((fx= n 1) 0)
+        ((check-pair-outer angles 0 n min-spread-deg) 0)
+        (t -3))))
+
+  ;; Counts set bits in 8-bit primitive diversity mask (0..255); returns -1 if out of range.
+  (def- popcount-loop ((mask i64) (bit i64) (acc i64)) -> i64
+    (if (fx>= bit 8)
+      acc
+      (popcount-loop mask (fx+ bit 1)
+                     (if (fx= (fxand (fxshr mask bit) 1) 0) acc (fx+ acc 1)))))
+
+  (def popcount8 ((mask i64)) -> i64
+    (if (or (fx< mask 0) (fx> mask 255))
+      -1
+      (popcount-loop mask 0 0)))
+
+  ;; Validates #41 detailInventory gate:
+  ;;   -1 invalid counts or mask
+  ;;   -2 unverified items remain (> 0; NEVER counts as pass)
+  ;;   -3 matched-count < required-count
+  ;;   -4 primitive-count < min-primitives
+  ;;   -5 primitive diversity popcount < min-diversity
+  (def check-detail-inventory-gate ((required-count i64) (matched-count i64)
+                                    (unverified-count i64) (primitive-count i64)
+                                    (min-primitives i64) (diversity-mask i64)
+                                    (min-diversity i64)) -> i64
+    (cond
+      ((or (fx< required-count 0) (fx< matched-count 0) (fx< unverified-count 0)
+           (fx< primitive-count 0) (fx< min-primitives 1)
+           (fx< diversity-mask 0) (fx> diversity-mask 255)
+           (fx< min-diversity 1) (fx> min-diversity 8))
+       -1)
+      ((fx> unverified-count 0) -2)
+      ((fx< matched-count required-count) -3)
+      ((fx< primitive-count min-primitives) -4)
+      ((fx< (popcount8 diversity-mask) min-diversity) -5)
+      (t 0)))
+
+  ;; Validates watertightness, manifoldness, minimum vertex budget & Z-up convention.
+  ;; Error codes:
+  ;;   -1 invalid counts/flags or min-verts < 4
+  ;;   -2 vert-count < min-verts
+  ;;   -3 z-up-flag != 1
+  ;;   -4 non-manifold-edges > 0
+  ;;   -5 open-edges > 0 or watertight-flag != 1
+  (def check-asset-watertight-gate ((non-manifold-edges i64) (open-edges i64)
+                                    (watertight-flag i64) (z-up-flag i64)
+                                    (min-verts i64) (vert-count i64)) -> i64
+    (cond
+      ((or (fx< non-manifold-edges 0) (fx< open-edges 0)
+           (fx< vert-count 0) (fx< min-verts 4)
+           (and (not (fx= watertight-flag 0)) (not (fx= watertight-flag 1)))
+           (and (not (fx= z-up-flag 0)) (not (fx= z-up-flag 1))))
+       -1)
+      ((fx< vert-count min-verts) -2)
+      ((not (fx= z-up-flag 1)) -3)
+      ((fx> non-manifold-edges 0) -4)
+      ((or (fx> open-edges 0) (not (fx= watertight-flag 1))) -5)
+      (t 0)))
+
+  (def- count-failures ((a i64) (b i64) (c i64) (d i64)) -> i64
+    (fx+ (fx+ (if (fx= a 0) 0 1) (if (fx= b 0) 0 1))
+         (fx+ (if (fx= c 0) 0 1) (if (fx= d 0) 0 1))))
+
+  ;; Emits deterministic bilingual VI/EN verdict JSON for all 4 blocking 3D skill gates (#41).
+  (def skill-3d-gate-verdict-json ((framing-rc i64) (angle-rc i64) (inv-rc i64) (asset-rc i64)
+                                   (cov-bps i64) (diversity i64)) -> str
+    (let* ((fails (count-failures framing-rc angle-rc inv-rc asset-rc))
+           (pass (fx= fails 0))
+           (msg-en (if pass
+                     "all 3D skill gates passed"
+                     "blocking 3D skill gate failed"))
+           (msg-vi (if pass
+                     "tat ca cong kiem dinh skill 3D da dat"
+                     "co cong kiem dinh skill 3D bi truot")))
+      (cat "{\"verdict\":\"" (if pass "pass" "fail")
+           "\",\"blocking_failures\":" (number-to-string fails)
+           ",\"framing_rc\":" (number-to-string framing-rc)
+           ",\"multi_angle_rc\":" (number-to-string angle-rc)
+           ",\"detail_inventory_rc\":" (number-to-string inv-rc)
+           ",\"asset_rc\":" (number-to-string asset-rc)
+           ",\"coverage_bps\":" (number-to-string cov-bps)
+           ",\"primitive_diversity\":" (number-to-string diversity)
+           ",\"reason_en\":\"" msg-en
+           "\",\"reason_vi\":\"" msg-vi
+           "\",\"engine\":\"alien-skill-3d-gate\"}"))))
