@@ -1,0 +1,477 @@
+;;; wasm/ops/swept120.aln -- [LEAF] Pure-Alien (--caps none --strict-types)
+;;; Deterministic Fixed-120 Hz Continuous-Collision (Swept TOI) Physics & Ghost Replay Leaf (#75 / #8033):
+;;; - Fixed dt = 1/120 s (8333 us) integer fixed-point (mm, mm/s, mrad, mrad/s, per-mille 0..1000)
+;;; - Analytic Minkowski-slab swept circle-vs-AABB & quadratic swept circle-vs-circle TOI (0 tunneling)
+;;; - Glancing-slide vs rear-transfer impulse decomposition, off-center angular impulse & contact debounce
+;;; - Non-zero-normalized xorshift32 PRNG (blocks seed=0 fixed-point trap), ghost ring & state interpolation
+;;; - Zero sibling imports, zero FFI; mirrorable to AIKitLLC/alien-libs/swept120/.
+
+(module ops.swept120
+  (export Body2D make-body2d body2d-x body2d-y body2d-vx body2d-vy
+          body2d-yaw body2d-omega body2d-mass-g body2d-radius-mm
+          body2d-rest-pm body2d-debounce body2d-damage
+          Aabb2D make-aabb2d aabb2d-min-x aabb2d-min-y aabb2d-max-x aabb2d-max-y
+          ToiHit make-toihit toihit-hit toihit-toi-pm toihit-nx-pm toihit-ny-pm
+          InputImpulse make-inputimpulse inputimpulse-tick inputimpulse-ax inputimpulse-ay
+          GhostSample make-ghostsample ghostsample-tick ghostsample-x ghostsample-y
+          ghostsample-vx ghostsample-vy ghostsample-yaw ghostsample-damage
+          SweptReport make-sweptreport sweptreport-valid sweptreport-ticks-run
+          sweptreport-hits-count sweptreport-damage-events sweptreport-max-speed-mms
+          sweptreport-final-x sweptreport-final-y sweptreport-final-vx sweptreport-final-vy
+          sweptreport-final-yaw sweptreport-final-omega sweptreport-seed-state
+          sweptreport-receipt-u32
+          fixed-dt-us max-substeps max-ticks max-bodies max-obstacles
+          f64-finite? canonicalize-f64
+          clamp-i64 isqrt-i64
+          valid-sim-params? valid-body? valid-aabb? valid-alpha-pm?
+          normalize-seed xorshift32-next
+          swept-circle-aabb-toi swept-circle-circle-toi
+          resolve-contact-impulse interp-i64 interp-ghost
+          step-body-tick simulate-swept120 simulate-swept120-ghosts)
+
+  ;; 2D rigid disk state in integer fixed-point (mm, mm/s, mrad, mrad/s, grams, per-mille).
+  (struct Body2D
+    (x i64)
+    (y i64)
+    (vx i64)
+    (vy i64)
+    (yaw i64)
+    (omega i64)
+    (mass-g i64)
+    (radius-mm i64)
+    (rest-pm i64)
+    (debounce i64)
+    (damage i64))
+
+  ;; Axis-aligned obstacle box in millimeters (requires min-x < max-x and min-y < max-y).
+  (struct Aabb2D
+    (min-x i64)
+    (min-y i64)
+    (max-x i64)
+    (max-y i64))
+
+  ;; Analytic swept Time-of-Impact hit record (toi-pm in [0, 1000], normal scaled by 1000).
+  (struct ToiHit
+    (hit bool)
+    (toi-pm i64)
+    (nx-pm i64)
+    (ny-pm i64))
+
+  ;; Sparse deterministic steering/impulse command applied at an exact 120 Hz tick.
+  (struct InputImpulse
+    (tick i64)
+    (ax i64)
+    (ay i64))
+
+  ;; Per-tick deterministic ghost replay sample.
+  (struct GhostSample
+    (tick i64)
+    (x i64)
+    (y i64)
+    (vx i64)
+    (vy i64)
+    (yaw i64)
+    (damage i64))
+
+  ;; Aggregated deterministic simulation report with FNV-1a 32-bit trajectory receipt.
+  (struct SweptReport
+    (valid bool)
+    (ticks-run i64)
+    (hits-count i64)
+    (damage-events i64)
+    (max-speed-mms i64)
+    (final-x i64)
+    (final-y i64)
+    (final-vx i64)
+    (final-vy i64)
+    (final-yaw i64)
+    (final-omega i64)
+    (seed-state i64)
+    (receipt-u32 i64))
+
+  ;; Canonical fixed-120 Hz constants and DoS caps.
+  (def fixed-dt-us () -> i64 8333)
+  (def max-substeps () -> i64 8)
+  (def max-ticks () -> i64 1200)
+  (def max-bodies () -> i64 16)
+  (def max-obstacles () -> i64 64)
+
+  ;; True iff x is a finite IEEE-754 f64 (rejects NaN and +/-Infinity without stdlib imports).
+  (def f64-finite? ((x f64)) -> bool
+    (and (f64= x x) (f64= (f64- x x) 0.0)))
+
+  ;; Canonicalizes finite f64 so -0.0 becomes +0.0; maps non-finite NaN/+Inf/-Inf to 0.0.
+  (def canonicalize-f64 ((x f64)) -> f64
+    (cond
+      ((not (f64-finite? x)) 0.0)
+      ((f64= x 0.0) 0.0)
+      (t x)))
+
+  ;; Clamps v strictly into [lo, hi].
+  (def clamp-i64 ((v i64) (lo i64) (hi i64)) -> i64
+    (cond
+      ((fx< v lo) lo)
+      ((fx> v hi) hi)
+      (t v)))
+
+  (def- i-abs ((v i64)) -> i64
+    (if (fx< v 0) (fx- 0 v) v))
+
+  ;; Integer floor square root via binary search (returns 0 for n <= 0; avoids overflow up to 10^14).
+  (def- isqrt-loop ((n i64) (lo i64) (hi i64) (ans i64)) -> i64
+    (if (fx> lo hi)
+      ans
+      (let* ((mid (fx+ lo (fx/ (fx- hi lo) 2)))
+             (sq (fx* mid mid)))
+        (if (fx<= sq n)
+          (isqrt-loop n (fx+ mid 1) hi mid)
+          (isqrt-loop n lo (fx- mid 1) ans)))))
+
+  (def isqrt-i64 ((n i64)) -> i64
+    (cond
+      ((fx<= n 0) 0)
+      ((fx= n 1) 1)
+      (t (isqrt-loop n 1 100000000 1))))
+
+  ;; Validates simulation DoS & timestep parameters (blocks dt <= 0 and oversized workloads).
+  (def valid-sim-params? ((dt-us i64) (substeps i64) (ticks i64)
+                          (bodies i64) (obstacles i64)) -> bool
+    (and (fx>= dt-us 1000)
+         (fx<= dt-us 16667)
+         (fx>= substeps 1)
+         (fx<= substeps 8)
+         (fx>= ticks 1)
+         (fx<= ticks 1200)
+         (fx>= bodies 1)
+         (fx<= bodies 16)
+         (fx>= obstacles 0)
+         (fx<= obstacles 64)))
+
+  ;; Validates rigid body physical invariants (mass > 0, radius > 0, restitution in [0, 1]).
+  (def valid-body? ((mass-g i64) (radius-mm i64) (rest-pm i64)) -> bool
+    (and (fx>= mass-g 1)
+         (fx<= mass-g 10000000)
+         (fx>= radius-mm 1)
+         (fx<= radius-mm 10000)
+         (fx>= rest-pm 0)
+         (fx<= rest-pm 1000)))
+
+  ;; Validates non-degenerate AABB (strictly min < max and within world bounds).
+  (def valid-aabb? ((min-x i64) (min-y i64) (max-x i64) (max-y i64)) -> bool
+    (and (fx< min-x max-x)
+         (fx< min-y max-y)
+         (fx>= min-x -500000)
+         (fx<= max-x 500000)
+         (fx>= min-y -500000)
+         (fx<= max-y 500000)))
+
+  ;; Validates interpolation alpha in [0, 1000] per-mille.
+  (def valid-alpha-pm? ((alpha-pm i64)) -> bool
+    (and (fx>= alpha-pm 0) (fx<= alpha-pm 1000)))
+
+  ;; Normalizes arbitrary i64 seed into a non-zero u32 state (eliminates xorshift32(0) trap).
+  (def normalize-seed ((seed i64)) -> i64
+    (let ((s (fxand seed 4294967295)))
+      (if (fx= s 0) 2463534242 s)))
+
+  ;; Deterministic Marsaglia xorshift32 step masked to u32 (always non-zero).
+  (def xorshift32-next ((state i64)) -> i64
+    (let* ((x0 (normalize-seed state))
+           (x1 (fxxor x0 (fxand (fxshl x0 13) 4294967295)))
+           (x2 (fxxor x1 (fxshr x1 17)))
+           (x3 (fxxor x2 (fxand (fxshl x2 5) 4294967295))))
+      (fxand x3 4294967295)))
+
+  ;; Analytic 1D slab entry/exit in per-mille [0, 1000] along one axis; returns (pair t-enter t-exit).
+  ;; Uses sentinel (cons 2000 -1) when ray misses the expanded slab.
+  (def- slab-axis-pm ((p i64) (d i64) (lo i64) (hi i64)) -> (pair i64 i64)
+    (if (fx= d 0)
+      (if (and (fx>= p lo) (fx<= p hi))
+        (cons 0 1000)
+        (cons 2000 -1))
+      (let* ((t1 (fx/ (fx* (fx- lo p) 1000) d))
+             (t2 (fx/ (fx* (fx- hi p) 1000) d)))
+        (if (fx<= t1 t2) (cons t1 t2) (cons t2 t1)))))
+
+  ;; Analytic swept circle-vs-AABB TOI via Minkowski-expanded slab intersection (zero tunneling).
+  (def swept-circle-aabb-toi ((x i64) (y i64) (dx i64) (dy i64) (r i64) (box Aabb2D)) -> ToiHit
+    (if (or (fx<= r 0)
+            (not (valid-aabb? (aabb2d-min-x box) (aabb2d-min-y box)
+                              (aabb2d-max-x box) (aabb2d-max-y box))))
+      (make-toihit nil 1001 0 0)
+      (let* ((sx (slab-axis-pm x dx (fx- (aabb2d-min-x box) r) (fx+ (aabb2d-max-x box) r)))
+             (sy (slab-axis-pm y dy (fx- (aabb2d-min-y box) r) (fx+ (aabb2d-max-y box) r)))
+             (tx0 (car sx))
+             (tx1 (cdr sx))
+             (ty0 (car sy))
+             (ty1 (cdr sy))
+             (t-enter (if (fx>= tx0 ty0) tx0 ty0))
+             (t-exit (if (fx<= tx1 ty1) tx1 ty1)))
+        (if (or (fx> t-enter t-exit) (fx< t-exit 0) (fx> t-enter 1000))
+          (make-toihit nil 1001 0 0)
+          (let ((toi (clamp-i64 t-enter 0 1000)))
+            (if (fx>= tx0 ty0)
+              (make-toihit t toi (if (fx>= dx 0) -1000 1000) 0)
+              (make-toihit t toi 0 (if (fx>= dy 0) -1000 1000))))))))
+
+  ;; Analytic swept circle-vs-circle TOI (coincident-safe: dist==0 emits deterministic (1000,0) normal).
+  (def swept-circle-circle-toi ((x1 i64) (y1 i64) (dx1 i64) (dy1 i64) (r1 i64)
+                                (x2 i64) (y2 i64) (dx2 i64) (dy2 i64) (r2 i64)) -> ToiHit
+    (if (or (fx<= r1 0) (fx<= r2 0))
+      (make-toihit nil 1001 0 0)
+      (let* ((rx (fx- x1 x2))
+             (ry (fx- y1 y2))
+             (rvx (fx- dx1 dx2))
+             (rvy (fx- dy1 dy2))
+             (rsum (fx+ r1 r2))
+             (c (fx- (fx+ (fx* rx rx) (fx* ry ry)) (fx* rsum rsum))))
+        (if (fx<= c 0)
+          ;; Already overlapping or coincident at t=0
+          (let ((d0 (isqrt-i64 (fx+ (fx* rx rx) (fx* ry ry)))))
+            (if (fx= d0 0)
+              (make-toihit t 0 1000 0)
+              (make-toihit t 0 (fx/ (fx* rx 1000) d0) (fx/ (fx* ry 1000) d0))))
+          (let* ((a (fx+ (fx* rvx rvx) (fx* rvy rvy)))
+                 (b (fx+ (fx* rx rvx) (fx* ry rvy))))
+            (if (or (fx= a 0) (fx>= b 0))
+              (make-toihit nil 1001 0 0)
+              (let ((disc (fx- (fx* b b) (fx* a c))))
+                (if (fx< disc 0)
+                  (make-toihit nil 1001 0 0)
+                  (let* ((sd (isqrt-i64 disc))
+                         (num (fx- (fx- 0 b) sd))
+                         (toi (fx/ (fx* num 1000) a)))
+                    (if (or (fx< toi 0) (fx> toi 1000))
+                      (make-toihit nil 1001 0 0)
+                      (let* ((cx (fx+ rx (fx/ (fx* rvx toi) 1000)))
+                             (cy (fx+ ry (fx/ (fx* rvy toi) 1000)))
+                             (cd (isqrt-i64 (fx+ (fx* cx cx) (fx* cy cy)))))
+                        (if (fx= cd 0)
+                          (make-toihit t toi 1000 0)
+                          (make-toihit t toi (fx/ (fx* cx 1000) cd) (fx/ (fx* cy 1000) cd))))))))))))))
+
+  ;; Normal-based impulse decomposition: glancing slide vs rear-transfer + off-center spin + debounce.
+  (def resolve-contact-impulse ((b Body2D) (nx-pm i64) (ny-pm i64)
+                                (hit-offset-mm i64) (cooldown-ticks i64)) -> Body2D
+    (let* ((vx (body2d-vx b))
+           (vy (body2d-vy b))
+           (vn (fx/ (fx+ (fx* vx nx-pm) (fx* vy ny-pm)) 1000))
+           (tx-pm (fx- 0 ny-pm))
+           (ty-pm nx-pm)
+           (vt (fx/ (fx+ (fx* vx tx-pm) (fx* vy ty-pm)) 1000)))
+      (if (fx>= vn 0)
+        b
+        (let* ((impact-speed (fx- 0 vn))
+               (glancing (fx< (fx* impact-speed 2) (i-abs vt)))
+               (rest (body2d-rest-pm b))
+               (vn-new (fx/ (fx* impact-speed rest) 1000))
+               (vt-new (if glancing
+                         (fx/ (fx* vt 950) 1000)
+                         (fx/ (fx* vt 850) 1000)))
+               (vx1 (clamp-i64 (fx+ (fx/ (fx* vn-new nx-pm) 1000)
+                                    (fx/ (fx* vt-new tx-pm) 1000))
+                               -250000 250000))
+               (vy1 (clamp-i64 (fx+ (fx/ (fx* vn-new ny-pm) 1000)
+                                    (fx/ (fx* vt-new ty-pm) 1000))
+                               -250000 250000))
+               (rad (let ((r (body2d-radius-mm b))) (if (fx> r 0) r 1)))
+               (d-omega (fx/ (fx* hit-offset-mm impact-speed) (fx* rad 10)))
+               (om1 (clamp-i64 (fx+ (body2d-omega b) d-omega) -50000 50000))
+               (deb (body2d-debounce b))
+               (trigger-dmg (and (fx= deb 0) (fx>= impact-speed 500)))
+               (dmg1 (if trigger-dmg (fx+ (body2d-damage b) 1) (body2d-damage b)))
+               (deb1 (if trigger-dmg
+                       (if (fx> cooldown-ticks 0) cooldown-ticks 1)
+                       deb)))
+          (make-body2d (body2d-x b) (body2d-y b) vx1 vy1
+                       (body2d-yaw b) om1 (body2d-mass-g b)
+                       (body2d-radius-mm b) rest deb1 dmg1)))))
+
+  ;; Linear integer fixed-point interpolation (alpha-pm clamped to [0, 1000]).
+  (def interp-i64 ((a i64) (b i64) (alpha-pm i64)) -> i64
+    (let ((al (clamp-i64 alpha-pm 0 1000)))
+      (fx+ a (fx/ (fx* (fx- b a) al) 1000))))
+
+  ;; Interpolates two GhostSamples at normalized alpha-pm in [0, 1000] for slow-motion replay.
+  (def interp-ghost ((g0 GhostSample) (g1 GhostSample) (alpha-pm i64)) -> GhostSample
+    (let ((al (clamp-i64 alpha-pm 0 1000)))
+      (make-ghostsample
+        (ghostsample-tick g0)
+        (interp-i64 (ghostsample-x g0) (ghostsample-x g1) al)
+        (interp-i64 (ghostsample-y g0) (ghostsample-y g1) al)
+        (interp-i64 (ghostsample-vx g0) (ghostsample-vx g1) al)
+        (interp-i64 (ghostsample-vy g0) (ghostsample-vy g1) al)
+        (interp-i64 (ghostsample-yaw g0) (ghostsample-yaw g1) al)
+        (if (fx>= al 500) (ghostsample-damage g1) (ghostsample-damage g0)))))
+
+  ;; Finds earliest swept TOI across all AABB obstacles for motion (dx, dy).
+  (def- earliest-aabb-loop ((x i64) (y i64) (dx i64) (dy i64) (r i64)
+                            (obs (pvec Aabb2D)) (idx i64) (n i64) (best ToiHit)) -> ToiHit
+    (if (fx>= idx n)
+      best
+      (let ((cand (swept-circle-aabb-toi x y dx dy r (pvec-ref obs idx))))
+        (if (and (toihit-hit cand)
+                 (or (not (toihit-hit best))
+                     (fx< (toihit-toi-pm cand) (toihit-toi-pm best))))
+          (earliest-aabb-loop x y dx dy r obs (fx+ idx 1) n cand)
+          (earliest-aabb-loop x y dx dy r obs (fx+ idx 1) n best)))))
+
+  ;; Accumulates sparse input acceleration (ax, ay) scheduled for exact tick.
+  (def- input-accel-loop ((imps (pvec InputImpulse)) (tick i64) (idx i64) (n i64)
+                          (ax i64) (ay i64)) -> (pair i64 i64)
+    (if (fx>= idx n)
+      (cons ax ay)
+      (let ((im (pvec-ref imps idx)))
+        (if (fx= (inputimpulse-tick im) tick)
+          (input-accel-loop imps tick (fx+ idx 1) n
+                            (fx+ ax (inputimpulse-ax im))
+                            (fx+ ay (inputimpulse-ay im)))
+          (input-accel-loop imps tick (fx+ idx 1) n ax ay)))))
+
+  ;; Advances one substep with swept TOI resolution; returns (pair Body2D hit-count).
+  (def- step-substep ((b Body2D) (obs (pvec Aabb2D)) (sub-dt-us i64)
+                      (cooldown i64)) -> (pair Body2D i64)
+    (let* ((dx (fx/ (fx* (body2d-vx b) sub-dt-us) 1000000))
+           (dy (fx/ (fx* (body2d-vy b) sub-dt-us) 1000000))
+           (dyaw (fx/ (fx* (body2d-omega b) sub-dt-us) 1000000))
+           (yaw1 (fx+ (body2d-yaw b) dyaw))
+           (hit (earliest-aabb-loop (body2d-x b) (body2d-y b) dx dy
+                                    (body2d-radius-mm b) obs 0 (pvec-len obs)
+                                    (make-toihit nil 1001 0 0))))
+      (if (not (toihit-hit hit))
+        (cons (make-body2d (clamp-i64 (fx+ (body2d-x b) dx) -500000 500000)
+                           (clamp-i64 (fx+ (body2d-y b) dy) -500000 500000)
+                           (body2d-vx b) (body2d-vy b) yaw1 (body2d-omega b)
+                           (body2d-mass-g b) (body2d-radius-mm b)
+                           (body2d-rest-pm b) (body2d-debounce b) (body2d-damage b))
+              0)
+        (let* ((toi (toihit-toi-pm hit))
+               (nx (toihit-nx-pm hit))
+               (ny (toihit-ny-pm hit))
+               ;; Advance to contact point with 1 mm separation push along normal
+               (cx (clamp-i64 (fx+ (fx+ (body2d-x b) (fx/ (fx* dx toi) 1000)) (fx/ nx 1000))
+                              -500000 500000))
+               (cy (clamp-i64 (fx+ (fx+ (body2d-y b) (fx/ (fx* dy toi) 1000)) (fx/ ny 1000))
+                              -500000 500000))
+               (at-c (make-body2d cx cy (body2d-vx b) (body2d-vy b) yaw1 (body2d-omega b)
+                                  (body2d-mass-g b) (body2d-radius-mm b)
+                                  (body2d-rest-pm b) (body2d-debounce b) (body2d-damage b)))
+               (off-mm (fx/ (body2d-radius-mm b) 4))
+               (bounced (resolve-contact-impulse at-c nx ny off-mm cooldown))
+               (rem-us (fx/ (fx* sub-dt-us (fx- 1000 toi)) 1000))
+               (rx (clamp-i64 (fx+ (body2d-x bounced)
+                                   (fx/ (fx* (body2d-vx bounced) rem-us) 1000000))
+                              -500000 500000))
+               (ry (clamp-i64 (fx+ (body2d-y bounced)
+                                   (fx/ (fx* (body2d-vy bounced) rem-us) 1000000))
+                              -500000 500000)))
+          (cons (make-body2d rx ry (body2d-vx bounced) (body2d-vy bounced)
+                             (body2d-yaw bounced) (body2d-omega bounced)
+                             (body2d-mass-g bounced) (body2d-radius-mm bounced)
+                             (body2d-rest-pm bounced) (body2d-debounce bounced)
+                             (body2d-damage bounced))
+                1)))))
+
+  (def- substeps-loop ((s i64) (substeps i64) (b Body2D) (obs (pvec Aabb2D))
+                       (sub-dt-us i64) (cooldown i64) (hits i64)) -> (pair Body2D i64)
+    (if (fx>= s substeps)
+      (cons b hits)
+      (let ((res (step-substep b obs sub-dt-us cooldown)))
+        (substeps-loop (fx+ s 1) substeps (car res) obs sub-dt-us cooldown (fx+ hits (cdr res))))))
+
+  ;; Advances body by 1 full fixed tick with substeps, input acceleration, jitter, and debounce decay.
+  ;; Returns (pair Body2D (pair hit-count next-seed)).
+  (def step-body-tick ((b Body2D) (obs (pvec Aabb2D)) (imps (pvec InputImpulse))
+                       (tick i64) (dt-us i64) (substeps i64)
+                       (cooldown i64) (seed i64) (jitter-mms i64)) -> (pair Body2D (pair i64 i64))
+    (let* ((deb0 (let ((d (body2d-debounce b))) (if (fx> d 0) (fx- d 1) 0)))
+           (acc (input-accel-loop imps tick 0 (pvec-len imps) 0 0))
+           (s1 (xorshift32-next seed))
+           (jx (if (fx> jitter-mms 0)
+                 (fx- (fxmod s1 (fx+ (fx* jitter-mms 2) 1)) jitter-mms)
+                 0))
+           (vx0 (clamp-i64 (fx+ (fx+ (body2d-vx b) (fx/ (fx* (car acc) dt-us) 1000000)) jx)
+                           -250000 250000))
+           (vy0 (clamp-i64 (fx+ (body2d-vy b) (fx/ (fx* (cdr acc) dt-us) 1000000))
+                           -250000 250000))
+           (b0 (make-body2d (body2d-x b) (body2d-y b) vx0 vy0
+                            (body2d-yaw b) (body2d-omega b)
+                            (body2d-mass-g b) (body2d-radius-mm b)
+                            (body2d-rest-pm b) deb0 (body2d-damage b)))
+           (sub-dt (fx/ dt-us substeps))
+           (sr (substeps-loop 0 substeps b0 obs sub-dt cooldown 0)))
+      (cons (car sr) (cons (cdr sr) s1))))
+
+  ;; Mixes one i64 field into running FNV-1a 32-bit trajectory receipt.
+  (def- fnv-mix-i64 ((h i64) (v i64)) -> i64
+    (let* ((h1 (fxand (fx* (fxxor h (fxand v 255)) 16777619) 4294967295))
+           (h2 (fxand (fx* (fxxor h1 (fxand (fxshr v 8) 255)) 16777619) 4294967295))
+           (h3 (fxand (fx* (fxxor h2 (fxand (fxshr v 16) 255)) 16777619) 4294967295)))
+      (fxand (fx* (fxxor h3 (fxand (fxshr v 24) 255)) 16777619) 4294967295)))
+
+  (def- body-speed-linf ((b Body2D)) -> i64
+    (let ((ax (i-abs (body2d-vx b)))
+          (ay (i-abs (body2d-vy b))))
+      (if (fx>= ax ay) ax ay)))
+
+  ;; Validates all AABB obstacles in obs.
+  (def- obs-valid-loop? ((obs (pvec Aabb2D)) (idx i64) (n i64)) -> bool
+    (if (fx>= idx n)
+      t
+      (let ((o (pvec-ref obs idx)))
+        (if (valid-aabb? (aabb2d-min-x o) (aabb2d-min-y o) (aabb2d-max-x o) (aabb2d-max-y o))
+          (obs-valid-loop? obs (fx+ idx 1) n)
+          nil))))
+
+  ;; Core multi-tick loop recording ghost samples & running trajectory FNV-1a receipt.
+  (def- sim-loop ((t-idx i64) (ticks i64) (b Body2D) (obs (pvec Aabb2D)) (imps (pvec InputImpulse))
+                  (dt-us i64) (substeps i64) (cooldown i64) (seed i64) (jitter i64)
+                  (hits i64) (max-sp i64) (h i64) (record-ghosts bool)
+                  (ghosts (pvec GhostSample))) -> (pair SweptReport (pvec GhostSample))
+    (if (fx>= t-idx ticks)
+      (cons (make-sweptreport t ticks hits (body2d-damage b) max-sp
+                              (body2d-x b) (body2d-y b) (body2d-vx b) (body2d-vy b)
+                              (body2d-yaw b) (body2d-omega b) seed h)
+            ghosts)
+      (let* ((res (step-body-tick b obs imps t-idx dt-us substeps cooldown seed jitter))
+             (b1 (car res))
+             (thits (car (cdr res)))
+             (s1 (cdr (cdr res)))
+             (sp (body-speed-linf b1))
+             (mx (if (fx> sp max-sp) sp max-sp))
+             (h1 (fnv-mix-i64 (fnv-mix-i64 (fnv-mix-i64 (fnv-mix-i64 h (body2d-x b1))
+                                                        (body2d-y b1))
+                                           (body2d-vx b1))
+                              (body2d-damage b1)))
+             (g1 (if record-ghosts
+                   (pvec-push ghosts
+                              (make-ghostsample t-idx (body2d-x b1) (body2d-y b1)
+                                                (body2d-vx b1) (body2d-vy b1)
+                                                (body2d-yaw b1) (body2d-damage b1)))
+                   ghosts)))
+        (sim-loop (fx+ t-idx 1) ticks b1 obs imps dt-us substeps cooldown s1 jitter
+                  (fx+ hits thits) mx h1 record-ghosts g1))))
+
+  ;; Runs deterministic swept-120 Hz simulation and returns (pair SweptReport (pvec GhostSample)).
+  (def simulate-swept120-ghosts ((b Body2D) (obs (pvec Aabb2D)) (imps (pvec InputImpulse))
+                                 (ticks i64) (dt-us i64) (substeps i64)
+                                 (cooldown i64) (seed i64) (jitter i64)
+                                 (record-ghosts bool)) -> (pair SweptReport (pvec GhostSample))
+    (let ((n-obs (pvec-len obs)))
+      (if (or (not (valid-sim-params? dt-us substeps ticks 1 n-obs))
+              (not (valid-body? (body2d-mass-g b) (body2d-radius-mm b) (body2d-rest-pm b)))
+              (not (obs-valid-loop? obs 0 n-obs))
+              (fx< cooldown 0)
+              (fx> cooldown 240)
+              (fx< jitter 0)
+              (fx> jitter 5000))
+        (cons (make-sweptreport nil 0 0 0 0 0 0 0 0 0 0 0 0) (pvec-empty))
+        (let ((s0 (normalize-seed seed)))
+          (sim-loop 0 ticks b obs imps dt-us substeps cooldown s0 jitter
+                    0 (body-speed-linf b) 2166136261 record-ghosts (pvec-empty))))))
+
+  ;; Convenience entry returning SweptReport directly (without ghost vector allocation).
+  (def simulate-swept120 ((b Body2D) (obs (pvec Aabb2D)) (imps (pvec InputImpulse))
+                          (ticks i64) (dt-us i64) (substeps i64)
+                          (cooldown i64) (seed i64) (jitter i64)) -> SweptReport
+    (car (simulate-swept120-ghosts b obs imps ticks dt-us substeps cooldown seed jitter nil))))

@@ -8,6 +8,7 @@
 (import ops.pose14_solver :as p14)
 (import ops.springpolicy :as sp)
 (import ops.hybridbridge :as hb)
+(import ops.swept120 :as s120)
 
 ;; Returns single-source Edge WASM ABI version (1).
 (def edge-kernels-abi-version () -> i64
@@ -229,11 +230,152 @@
                     (write-fit out-ptr out-cap
                                (eka/encode-receipt-envelope 3 (hb/bridgeverdict-ok v) pay))))))))))))
 
-;; --- 4. Tamper-evident receipt verifier export ---
+;; --- 4. ops.swept120 exports (fixed-120 Hz continuous collision & ghost replay) ---
+
+(def- parse-aabb-tuple ((seg str)) -> (? s120/Aabb2D)
+  (if (not (fx= (eka/field-count seg 44) 4))
+    nil
+    (let* ((p0 (parse-i64-checked (eka/nth-field seg 44 0)))
+           (p1 (parse-i64-checked (eka/nth-field seg 44 1)))
+           (p2 (parse-i64-checked (eka/nth-field seg 44 2)))
+           (p3 (parse-i64-checked (eka/nth-field seg 44 3))))
+      (if (and (car p0) (car p1) (car p2) (car p3))
+        (s120/make-aabb2d (cdr p0) (cdr p1) (cdr p2) (cdr p3))
+        nil))))
+
+(def- parse-obs-loop ((raw str) (idx i64) (cnt i64) (acc (pvec s120/Aabb2D))) -> (? (pvec s120/Aabb2D))
+  (if (fx>= idx cnt)
+    acc
+    (let ((o (parse-aabb-tuple (eka/nth-field raw 59 idx))))
+      (if (null o) nil (parse-obs-loop raw (fx+ idx 1) cnt (pvec-push acc o))))))
+
+(def- parse-imp-tuple ((seg str)) -> (? s120/InputImpulse)
+  (if (not (fx= (eka/field-count seg 44) 3))
+    nil
+    (let* ((p0 (parse-i64-checked (eka/nth-field seg 44 0)))
+           (p1 (parse-i64-checked (eka/nth-field seg 44 1)))
+           (p2 (parse-i64-checked (eka/nth-field seg 44 2))))
+      (if (and (car p0) (car p1) (car p2))
+        (s120/make-inputimpulse (cdr p0) (cdr p1) (cdr p2))
+        nil))))
+
+(def- parse-imps-loop ((raw str) (idx i64) (cnt i64) (acc (pvec s120/InputImpulse))) -> (? (pvec s120/InputImpulse))
+  (if (fx>= idx cnt)
+    acc
+    (let ((im (parse-imp-tuple (eka/nth-field raw 59 idx))))
+      (if (null im) nil (parse-imps-loop raw (fx+ idx 1) cnt (pvec-push acc im))))))
+
+(def- format-ghost ((g s120/GhostSample)) -> str
+  (cat (str (s120/ghostsample-tick g)) ","
+       (str (s120/ghostsample-x g)) ","
+       (str (s120/ghostsample-y g)) ","
+       (str (s120/ghostsample-vx g)) ","
+       (str (s120/ghostsample-vy g)) ","
+       (str (s120/ghostsample-yaw g)) ","
+       (str (s120/ghostsample-damage g))))
+
+;; O(N log N) divide-and-conquer join for up to 1,200 ghost samples.
+(def- join-ghosts ((gs (pvec s120/GhostSample)) (lo i64) (hi i64)) -> str
+  (let ((span (fx- hi lo)))
+    (cond
+      ((fx<= span 0) "")
+      ((fx= span 1) (format-ghost (pvec-ref gs lo)))
+      (t
+       (let ((mid (fx+ lo (fx/ span 2))))
+         (cat (join-ghosts gs lo mid) ";" (join-ghosts gs mid hi)))))))
+
+;; Simulates fixed-120 Hz swept-TOI physics directly inside Pure-Alien WASM.
+;; Wire input:  seed,ticks,dt_us,substeps,cooldown,jitter,include_traj|x,y,vx,vy,yaw,omega,mass,r,rest|obs|imps
+;; Wire output: EK1|swept120|<1|0>|<rcpt>|<ticks>|<hits>|<dmg>|<max_sp>|<fx>|<fy>|<fvx>|<fvy>|<fyaw>|<fom>|<seed>|<rcpt32>|<traj>
+(def edge-wasm-swept120-simulate ((in-ptr int) (in-len i64)
+                                  (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (let ((wire (read-bounded in-ptr in-len 4096)))
+    (if (or (null wire) (not (eka/valid-wire-size? (len wire)))
+            (not (fx= (eka/field-count wire 124) 4)))
+      (write-fit out-ptr out-cap (eka/encode-receipt-envelope 4 nil "SWEPT_BAD_WIRE"))
+      (let* ((hdr (eka/nth-field wire 124 0))
+             (braw (eka/nth-field wire 124 1))
+             (oraw (eka/nth-field wire 124 2))
+             (iraw (eka/nth-field wire 124 3)))
+        (if (or (not (fx= (eka/field-count hdr 44) 7))
+                (not (fx= (eka/field-count braw 44) 9)))
+          (write-fit out-ptr out-cap (eka/encode-receipt-envelope 4 nil "SWEPT_BAD_HEADER"))
+          (let* ((h0 (parse-i64-checked (eka/nth-field hdr 44 0)))
+                 (h1 (parse-i64-checked (eka/nth-field hdr 44 1)))
+                 (h2 (parse-i64-checked (eka/nth-field hdr 44 2)))
+                 (h3 (parse-i64-checked (eka/nth-field hdr 44 3)))
+                 (h4 (parse-i64-checked (eka/nth-field hdr 44 4)))
+                 (h5 (parse-i64-checked (eka/nth-field hdr 44 5)))
+                 (h6 (parse-i64-checked (eka/nth-field hdr 44 6)))
+                 (b0 (parse-i64-checked (eka/nth-field braw 44 0)))
+                 (b1 (parse-i64-checked (eka/nth-field braw 44 1)))
+                 (b2 (parse-i64-checked (eka/nth-field braw 44 2)))
+                 (b3 (parse-i64-checked (eka/nth-field braw 44 3)))
+                 (b4 (parse-i64-checked (eka/nth-field braw 44 4)))
+                 (b5 (parse-i64-checked (eka/nth-field braw 44 5)))
+                 (b6 (parse-i64-checked (eka/nth-field braw 44 6)))
+                 (b7 (parse-i64-checked (eka/nth-field braw 44 7)))
+                 (b8 (parse-i64-checked (eka/nth-field braw 44 8))))
+            (if (not (and (car h0) (car h1) (car h2) (car h3) (car h4) (car h5) (car h6)
+                          (car b0) (car b1) (car b2) (car b3) (car b4) (car b5) (car b6) (car b7) (car b8)))
+              (write-fit out-ptr out-cap (eka/encode-receipt-envelope 4 nil "SWEPT_BAD_HEADER"))
+              (let* ((ocnt (if (fx= (len oraw) 0) 0 (eka/field-count oraw 59)))
+                     (icnt (if (fx= (len iraw) 0) 0 (eka/field-count iraw 59))))
+                (if (or (fx> ocnt 64) (fx> icnt 64))
+                  (write-fit out-ptr out-cap (eka/encode-receipt-envelope 4 nil "SWEPT_DOS_CAP"))
+                  (let* ((obs (if (fx= ocnt 0) (pvec-empty) (parse-obs-loop oraw 0 ocnt (pvec-empty))))
+                         (imps (if (fx= icnt 0) (pvec-empty) (parse-imps-loop iraw 0 icnt (pvec-empty)))))
+                    (if (or (null obs) (null imps))
+                      (write-fit out-ptr out-cap (eka/encode-receipt-envelope 4 nil "SWEPT_BAD_LIST"))
+                      (let* ((body (s120/make-body2d (cdr b0) (cdr b1) (cdr b2) (cdr b3)
+                                                     (cdr b4) (cdr b5) (cdr b6) (cdr b7)
+                                                     (cdr b8) 0 0))
+                             (rec-g (fx= (cdr h6) 1))
+                             (res (s120/simulate-swept120-ghosts body obs imps
+                                                                 (cdr h1) (cdr h2) (cdr h3)
+                                                                 (cdr h4) (cdr h0) (cdr h5) rec-g))
+                             (rep (car res))
+                             (gs (cdr res)))
+                        (if (not (s120/sweptreport-valid rep))
+                          (write-fit out-ptr out-cap (eka/encode-receipt-envelope 4 nil "SWEPT_INVALID_PARAMS"))
+                          (let* ((traj (if rec-g (join-ghosts gs 0 (pvec-len gs)) ""))
+                                 (pay (cat (str (s120/sweptreport-ticks-run rep)) "|"
+                                           (str (s120/sweptreport-hits-count rep)) "|"
+                                           (str (s120/sweptreport-damage-events rep)) "|"
+                                           (str (s120/sweptreport-max-speed-mms rep)) "|"
+                                           (str (s120/sweptreport-final-x rep)) "|"
+                                           (str (s120/sweptreport-final-y rep)) "|"
+                                           (str (s120/sweptreport-final-vx rep)) "|"
+                                           (str (s120/sweptreport-final-vy rep)) "|"
+                                           (str (s120/sweptreport-final-yaw rep)) "|"
+                                           (str (s120/sweptreport-final-omega rep)) "|"
+                                           (str (s120/sweptreport-seed-state rep)) "|"
+                                           (str (s120/sweptreport-receipt-u32 rep)) "|"
+                                           traj)))
+                            (write-fit out-ptr out-cap (eka/encode-receipt-envelope 4 t pay))))))))))))))))
+
+;; Interpolates two ghost frames directly inside Pure-Alien WASM for slow-motion replay.
+(def edge-wasm-swept120-interp ((x0 i64) (y0 i64) (vx0 i64) (vy0 i64) (yaw0 i64) (dmg0 i64)
+                                (x1 i64) (y1 i64) (vx1 i64) (vy1 i64) (yaw1 i64) (dmg1 i64)
+                                (alpha-pm i64) (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (if (not (s120/valid-alpha-pm? alpha-pm))
+    (write-fit out-ptr out-cap (eka/encode-receipt-envelope 4 nil "SWEPT_INVALID_ALPHA"))
+    (let* ((g0 (s120/make-ghostsample 0 x0 y0 vx0 vy0 yaw0 dmg0))
+           (g1 (s120/make-ghostsample 1 x1 y1 vx1 vy1 yaw1 dmg1))
+           (gi (s120/interp-ghost g0 g1 alpha-pm))
+           (pay (cat (str (s120/ghostsample-x gi)) "|"
+                     (str (s120/ghostsample-y gi)) "|"
+                     (str (s120/ghostsample-vx gi)) "|"
+                     (str (s120/ghostsample-vy gi)) "|"
+                     (str (s120/ghostsample-yaw gi)) "|"
+                     (str (s120/ghostsample-damage gi)))))
+      (write-fit out-ptr out-cap (eka/encode-receipt-envelope 4 t pay)))))
+
+;; --- 5. Tamper-evident receipt verifier export ---
 
 ;; Returns 1 if EK1|... wire envelope passes receipt verification, 0 if invalid/tampered, -1 on bounds error.
 (def edge-wasm-receipt-verify ((in-ptr int) (in-len i64)) -> i64 !ffi
-  (let ((env (read-bounded in-ptr in-len 4096)))
+  (let ((env (read-bounded in-ptr in-len 65536)))
     (cond
       ((null env) -1)
       ((eka/verify-receipt-envelope? env) 1)
@@ -256,6 +398,14 @@
           -> i32 :on-error -1)
 (export-c "edge_wasm_hybridbridge_verify" edge-wasm-hybridbridge-verify
           ((in-ptr c-ptr) (in-len i32) (out-ptr c-ptr) (out-cap i32))
+          -> i32 :on-error -1)
+(export-c "edge_wasm_swept120_simulate" edge-wasm-swept120-simulate
+          ((in-ptr c-ptr) (in-len i32) (out-ptr c-ptr) (out-cap i32))
+          -> i32 :on-error -1)
+(export-c "edge_wasm_swept120_interp" edge-wasm-swept120-interp
+          ((x0 i32) (y0 i32) (vx0 i32) (vy0 i32) (yaw0 i32) (dmg0 i32)
+           (x1 i32) (y1 i32) (vx1 i32) (vy1 i32) (yaw1 i32) (dmg1 i32)
+           (alpha-pm i32) (out-ptr c-ptr) (out-cap i32))
           -> i32 :on-error -1)
 (export-c "edge_wasm_receipt_verify" edge-wasm-receipt-verify
           ((in-ptr c-ptr) (in-len i32)) -> i32 :on-error -1)

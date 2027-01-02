@@ -142,7 +142,7 @@ assert.equal(cardRes.status, 200);
 const card = await cardRes.json();
 assert.equal(card.stateless, true);
 assert.equal(card.supportedVersions[0], "2026-07-28");
-assert.equal(card.toolCount, 26);
+assert.equal(card.toolCount, 27);
 
 const badMcpRes = await handleWorldRequest(
   new Request("https://api.world.ai-kit.net/mcp/v2", {
@@ -168,7 +168,7 @@ const discover = await discoverRes.json();
 assert.equal(discover.result.resultType, "complete");
 assert.equal(discover.result.cacheScope, "public");
 assert.equal(discover.result.ttlMs, 60000);
-assert.equal(discover.result.tools.length, 26);
+assert.equal(discover.result.tools.length, 27);
 
 // ping removed in 2026-07-28 (-32601); initialize fallback kept for 2025-11-25
 const pingRes = await handleWorldRequest(

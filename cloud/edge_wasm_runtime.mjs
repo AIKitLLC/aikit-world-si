@@ -7,12 +7,15 @@
 
 export const EDGE_WASM_ABI_VERSION = 1;
 export const EDGE_WASM_EXECUTION_ENGINE = "pure-alien-wasm";
-export const EDGE_WASM_SHA256 = "70ea8eb3057579bd2dc08ceb885b270a7519171c5a36e8eb040451d0a50b3fb7";
+export const EDGE_WASM_SHA256 = "b8d143548090ea3a4c63326faf474afe87760f1db0f5de1cf89da0c7a114f153";
 export const CORE_PRINCIPLES_REF = "AIKitLLC/lumilink-be#8033";
+export const SWEPT120_UNTESTED_CAVEAT = "Headless fixed-120 Hz Pure-Alien WASM physics only; not comparable to GPU-rendered frame times (e.g. RTX 3070 2560x1440) and untested on dedicated GPU/console targets.";
 
 const TE = new TextEncoder();
 const TD = new TextDecoder("utf-8", { fatal: true });
 const IO_BUF_CAP = 4096;
+const OUT_BUF_CAP = 65536;
+const UNSAFE_META_RE = /["\\\r\n|:\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069\u2028\u2029]/;
 
 const REQUIRED_EXPORTS = Object.freeze([
   "memory",
@@ -25,6 +28,8 @@ const REQUIRED_EXPORTS = Object.freeze([
   "edge_wasm_pose14_pendulum",
   "edge_wasm_springpolicy_run",
   "edge_wasm_hybridbridge_verify",
+  "edge_wasm_swept120_simulate",
+  "edge_wasm_swept120_interp",
   "edge_wasm_receipt_verify"
 ]);
 
@@ -123,9 +128,9 @@ export async function instantiateEdgeKernels(wasmSource = null) {
     throw edgeErr("EDGE_WASM_ABI_MISMATCH", `Unsupported Edge WASM ABI v${abiVersion}`, `Expected ABI v${EDGE_WASM_ABI_VERSION}.`, 500);
   }
   const inPtr = Number(e.alien_wasm_alloc(IO_BUF_CAP)) >>> 0;
-  const outPtr = Number(e.alien_wasm_alloc(IO_BUF_CAP)) >>> 0;
+  const outPtr = Number(e.alien_wasm_alloc(OUT_BUF_CAP)) >>> 0;
   if (!inPtr || !outPtr) {
-    throw edgeErr("EDGE_WASM_ALLOC_FAILED", "Failed to allocate Edge WASM I/O spans", "Ensure --wasm-min-pages 18.", 500);
+    throw edgeErr("EDGE_WASM_ALLOC_FAILED", "Failed to allocate Edge WASM I/O spans", "Ensure --wasm-min-pages 32.", 500);
   }
   const initialPages = e.memory.buffer.byteLength / 65536;
   const rt = { mod, instance, exports: e, inPtr, outPtr, abiVersion, wasmSha256, initialPages };
@@ -153,7 +158,7 @@ function parseEk1Envelope(raw) {
 }
 
 function readOutEnvelope(rt, outLen) {
-  if (outLen < 0 || outLen > IO_BUF_CAP) {
+  if (outLen < 0 || outLen > OUT_BUF_CAP) {
     throw edgeErr("EDGE_WASM_OUTPUT_BOUNDS", `Edge WASM output length out of bounds: ${outLen}`, "Keep request within ABI caps.", 500);
   }
   const raw = TD.decode(new Uint8Array(rt.exports.memory.buffer, rt.outPtr, outLen));
@@ -480,14 +485,177 @@ export async function stepPose14PendulumInWasm(spec = {}, wasmSource = null) {
   return { theta: th1 / 1000, omega: om1 / 1000, receipt_hash: env.receiptHash, wasm_sha256: rt.wasmSha256 };
 }
 
+/**
+ * Executes fixed-120 Hz continuous-collision (swept TOI) physics & ghost replay strictly inside
+ * Pure-Alien WASM (`wasm/aikit_edge_kernels.wasm`, ZERO duplicated JS physics math, #75 / #8033).
+ */
+export async function simulateSwept120InWasm(spec = {}, wasmSource = null) {
+  if (!spec || typeof spec !== "object" || Array.isArray(spec)) {
+    throw edgeErr("SWEPT_INVALID_BODY", "swept120 request must be a JSON object", "Pass { seed, ticks, dt_us, substeps, body, obstacles, impulses }.");
+  }
+  if (spec.label !== undefined) {
+    if (typeof spec.label !== "string" || spec.label.length > 64 || UNSAFE_META_RE.test(spec.label)) {
+      throw edgeErr("SWEPT_UNSAFE_STRING", "label contains forbidden quotes, delimiters, control bytes, or BiDi characters", "Use plain printable ASCII/UTF-8 without quotes, backslashes, |, :, or BiDi controls.");
+    }
+  }
+  const reqInt = (v, lo, hi, code, name) => {
+    if (!isInt(v) || v < lo || v > hi) {
+      throw edgeErr(code, `${name} must be an integer in ${lo}..${hi}`, `Keep ${name} strictly within [${lo}, ${hi}].`);
+    }
+    return v;
+  };
+  const seedRaw = spec.seed ?? 42;
+  if (!isInt(seedRaw) || seedRaw < 0 || seedRaw > 4294967295) {
+    throw edgeErr("SWEPT_INVALID_SEED", "seed must be an integer in 0..4294967295", "Pass a non-negative 32-bit integer seed (seed=0 is normalized non-zero).");
+  }
+  const seedNorm = seedRaw === 0 ? 2463534242 : seedRaw;
+  const ticks = reqInt(spec.ticks ?? 120, 1, 1200, "SWEPT_DOS_CAP", "ticks");
+  const dtUs = reqInt(spec.dt_us ?? 8333, 1000, 16667, "SWEPT_INVALID_DT", "dt_us");
+  const substeps = reqInt(spec.substeps ?? 2, 1, 8, "SWEPT_DOS_CAP", "substeps");
+  const cooldown = reqInt(spec.cooldown_ticks ?? 12, 0, 240, "SWEPT_INVALID_PARAMS", "cooldown_ticks");
+  const jitter = reqInt(spec.jitter_mms ?? 0, 0, 5000, "SWEPT_INVALID_PARAMS", "jitter_mms");
+  if (spec.bodies !== undefined) reqInt(spec.bodies, 1, 16, "SWEPT_DOS_CAP", "bodies");
+  const includeTraj = spec.summaryOnly !== true && spec.includeTrajectory === true ? 1 : 0;
+
+  const rb = spec.body && typeof spec.body === "object" && !Array.isArray(spec.body) ? spec.body : {};
+  const bx = reqInt(rb.x_mm ?? 0, -500000, 500000, "SWEPT_INVALID_BODY", "body.x_mm");
+  const by = reqInt(rb.y_mm ?? 0, -500000, 500000, "SWEPT_INVALID_BODY", "body.y_mm");
+  const bvx = reqInt(rb.vx_mms ?? 60000, -250000, 250000, "SWEPT_INVALID_BODY", "body.vx_mms");
+  const bvy = reqInt(rb.vy_mms ?? 18000, -250000, 250000, "SWEPT_INVALID_BODY", "body.vy_mms");
+  const byaw = reqInt(rb.yaw_mrad ?? 0, -1000000, 1000000, "SWEPT_INVALID_BODY", "body.yaw_mrad");
+  const bom = reqInt(rb.omega_mrads ?? 0, -50000, 50000, "SWEPT_INVALID_BODY", "body.omega_mrads");
+  const bmass = reqInt(rb.mass_g ?? 500, 1, 10000000, "SWEPT_INVALID_BODY", "body.mass_g");
+  const brad = reqInt(rb.radius_mm ?? 25, 1, 10000, "SWEPT_INVALID_BODY", "body.radius_mm");
+  const brest = reqInt(rb.rest_pm ?? 850, 0, 1000, "SWEPT_INVALID_BODY", "body.rest_pm");
+
+  const defaultObs = [
+    { min_x: 2000, min_y: -2000, max_x: 2020, max_y: 2000 },
+    { min_x: -2020, min_y: -2000, max_x: -2000, max_y: 2000 },
+    { min_x: -2000, min_y: 2000, max_x: 2000, max_y: 2020 },
+    { min_x: -2000, min_y: -2020, max_x: 2000, max_y: -2000 }
+  ];
+  const rawObs = spec.obstacles === undefined ? defaultObs : spec.obstacles;
+  if (!Array.isArray(rawObs) || rawObs.length > 64) {
+    throw edgeErr("SWEPT_DOS_CAP", "obstacles must be an array of 0..64 AABB boxes", "Keep obstacles.length <= 64.");
+  }
+  const obsParts = [];
+  for (let i = 0; i < rawObs.length; i++) {
+    const o = rawObs[i];
+    if (!o || typeof o !== "object" || Array.isArray(o)) throw edgeErr("SWEPT_INVALID_AABB", `obstacles[${i}] must be an object`, "Provide { min_x, min_y, max_x, max_y }.");
+    const minX = reqInt(o.min_x, -500000, 500000, "SWEPT_INVALID_AABB", `obstacles[${i}].min_x`);
+    const minY = reqInt(o.min_y, -500000, 500000, "SWEPT_INVALID_AABB", `obstacles[${i}].min_y`);
+    const maxX = reqInt(o.max_x, -500000, 500000, "SWEPT_INVALID_AABB", `obstacles[${i}].max_x`);
+    const maxY = reqInt(o.max_y, -500000, 500000, "SWEPT_INVALID_AABB", `obstacles[${i}].max_y`);
+    if (minX >= maxX || minY >= maxY) {
+      throw edgeErr("SWEPT_INVALID_AABB", `obstacles[${i}] is inverted or degenerate (min >= max)`, "Ensure min_x < max_x and min_y < max_y.");
+    }
+    obsParts.push(`${minX},${minY},${maxX},${maxY}`);
+  }
+
+  const rawImps = spec.impulses === undefined ? [] : spec.impulses;
+  if (!Array.isArray(rawImps) || rawImps.length > 64) {
+    throw edgeErr("SWEPT_DOS_CAP", "impulses must be an array of 0..64 sparse commands", "Keep impulses.length <= 64.");
+  }
+  const impParts = [];
+  for (let i = 0; i < rawImps.length; i++) {
+    const im = rawImps[i];
+    if (!im || typeof im !== "object" || Array.isArray(im)) throw edgeErr("SWEPT_INVALID_IMPULSE", `impulses[${i}] must be an object`, "Provide { tick, ax, ay }.");
+    const tk = reqInt(im.tick, 0, 1199, "SWEPT_INVALID_IMPULSE", `impulses[${i}].tick`);
+    const ax = reqInt(im.ax ?? 0, -500000, 500000, "SWEPT_INVALID_IMPULSE", `impulses[${i}].ax`);
+    const ay = reqInt(im.ay ?? 0, -500000, 500000, "SWEPT_INVALID_IMPULSE", `impulses[${i}].ay`);
+    impParts.push(`${tk},${ax},${ay}`);
+  }
+
+  const rt = await instantiateEdgeKernels(wasmSource);
+  const wireStr = `${seedNorm},${ticks},${dtUs},${substeps},${cooldown},${jitter},${includeTraj}|${bx},${by},${bvx},${bvy},${byaw},${bom},${bmass},${brad},${brest}|${obsParts.join(";")}|${impParts.join(";")}`;
+  const wireBytes = TE.encode(wireStr);
+  writeWireInput(rt, wireBytes);
+  const outLen = Number(rt.exports.edge_wasm_swept120_simulate(rt.inPtr, wireBytes.byteLength, rt.outPtr, OUT_BUF_CAP));
+  const env = readOutEnvelope(rt, outLen);
+  if (!env.ok) {
+    throw edgeErr(env.payload || "SWEPT_WASM_ERROR", `Pure-Alien WASM rejected swept120 (${env.payload})`, "Verify bounds and retry.");
+  }
+  const p = env.payload.split("|");
+  const trajRaw = p[12] || "";
+  const trajectory = includeTraj && trajRaw
+    ? trajRaw.split(";").map((row) => {
+        const c = row.split(",");
+        return { tick: Number(c[0]), x_mm: Number(c[1]), y_mm: Number(c[2]), vx_mms: Number(c[3]), vy_mms: Number(c[4]), yaw_mrad: Number(c[5]), damage: Number(c[6]) };
+      })
+    : undefined;
+  return {
+    schema: "aikit.world.swept120.v1",
+    valid: true,
+    ...(spec.label !== undefined ? { label: spec.label } : {}),
+    seed_input: seedRaw,
+    seed_normalized: seedRaw === 0,
+    ticks_run: Number(p[0]),
+    hits_count: Number(p[1]),
+    damage_events: Number(p[2]),
+    max_speed_mm_s: Number(p[3]),
+    final_state: {
+      x_mm: Number(p[4]),
+      y_mm: Number(p[5]),
+      vx_mms: Number(p[6]),
+      vy_mms: Number(p[7]),
+      yaw_mrad: Number(p[8]),
+      omega_mrads: Number(p[9]),
+      seed_state: Number(p[10])
+    },
+    trajectory_receipt_u32: Number(p[11]),
+    ...(trajectory ? { trajectory } : {}),
+    executionEngine: EDGE_WASM_EXECUTION_ENGINE,
+    wasm_abi_version: rt.abiVersion,
+    wasm_sha256: rt.wasmSha256,
+    receipt_hash: env.receiptHash,
+    receipt_envelope: env.envelope,
+    untested_hardware_caveat: SWEPT120_UNTESTED_CAVEAT,
+    corePrinciples: {
+      ref: CORE_PRINCIPLES_REF,
+      doctrine: "WHY-First + SKY",
+      deterministic: true,
+      pureAlienLeaf: "wasm/ops/swept120.aln",
+      edgeWasm: "wasm/aikit_edge_kernels.wasm"
+    }
+  };
+}
+
+/** Interpolates two swept120 ghost samples directly inside Pure-Alien WASM (`alpha_pm` in [0, 1000]). */
+export async function interpSwept120GhostInWasm(g0, g1, alphaPm, wasmSource = null) {
+  if (!g0 || !g1 || typeof g0 !== "object" || typeof g1 !== "object" || !isInt(alphaPm) || alphaPm < 0 || alphaPm > 1000) {
+    throw edgeErr("SWEPT_INVALID_ALPHA", "interpSwept120GhostInWasm requires valid g0, g1, and integer alpha_pm in 0..1000", "Pass alpha_pm in [0, 1000].");
+  }
+  const chk = (v, lo, hi, nm) => {
+    if (!isInt(v) || v < lo || v > hi) throw edgeErr("SWEPT_INVALID_GHOST", `${nm} out of bounds`, `Keep ${nm} in [${lo}, ${hi}].`);
+    return v;
+  };
+  const rt = await instantiateEdgeKernels(wasmSource);
+  const outLen = Number(
+    rt.exports.edge_wasm_swept120_interp(
+      chk(g0.x_mm, -500000, 500000, "g0.x_mm"), chk(g0.y_mm, -500000, 500000, "g0.y_mm"),
+      chk(g0.vx_mms, -250000, 250000, "g0.vx_mms"), chk(g0.vy_mms, -250000, 250000, "g0.vy_mms"),
+      chk(g0.yaw_mrad, -1000000, 1000000, "g0.yaw_mrad"), chk(g0.damage ?? 0, 0, 100000, "g0.damage"),
+      chk(g1.x_mm, -500000, 500000, "g1.x_mm"), chk(g1.y_mm, -500000, 500000, "g1.y_mm"),
+      chk(g1.vx_mms, -250000, 250000, "g1.vx_mms"), chk(g1.vy_mms, -250000, 250000, "g1.vy_mms"),
+      chk(g1.yaw_mrad, -1000000, 1000000, "g1.yaw_mrad"), chk(g1.damage ?? 0, 0, 100000, "g1.damage"),
+      alphaPm, rt.outPtr, OUT_BUF_CAP
+    )
+  );
+  const env = readOutEnvelope(rt, outLen);
+  if (!env.ok) throw edgeErr("SWEPT_INVALID_ALPHA", "Pure-Alien WASM rejected ghost interpolation", "Ensure alpha_pm in 0..1000.");
+  const p = env.payload.split("|").map(Number);
+  return { x_mm: p[0], y_mm: p[1], vx_mms: p[2], vy_mms: p[3], yaw_mrad: p[4], damage: p[5], receipt_hash: env.receiptHash, wasm_sha256: rt.wasmSha256 };
+}
+
 /** Verifies a tamper-evident EK1 wire envelope directly inside Pure-Alien WASM (`ops.edge_kernels_abi`). */
 export async function verifyEdgeReceiptInWasm(envelope, wasmSource = null) {
   if (typeof envelope !== "string" || envelope.length === 0) return false;
   const rt = await instantiateEdgeKernels(wasmSource);
   const bytes = TE.encode(envelope);
-  if (bytes.byteLength > IO_BUF_CAP) return false;
-  writeWireInput(rt, bytes);
-  return Number(rt.exports.edge_wasm_receipt_verify(rt.inPtr, bytes.byteLength)) === 1;
+  if (bytes.byteLength > OUT_BUF_CAP) return false;
+  const ptr = bytes.byteLength <= IO_BUF_CAP ? rt.inPtr : rt.outPtr;
+  new Uint8Array(rt.exports.memory.buffer, ptr, bytes.byteLength).set(bytes);
+  return Number(rt.exports.edge_wasm_receipt_verify(ptr, bytes.byteLength)) === 1;
 }
 
 /** Returns live Edge WASM linear memory page count, growth delta, and verified SHA-256 digest. */

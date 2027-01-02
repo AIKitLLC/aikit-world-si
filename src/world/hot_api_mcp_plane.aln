@@ -130,9 +130,11 @@
            (c24 (pvec-push c23 (make-mcptoolentry "stage3d.pose14.solve" "solveStage3dPose14" t
                                                   "Solve physics-constrained 14-bone pose track with IK foot pinning and 4-check audit")))
            (c25 (pvec-push c24 (make-mcptoolentry "stage3d.springpolicy.compile" "compileStage3dSpringPolicy" t
-                                                  "Compile 16-keyframe choreography and spring-damper chain into <=1024B SP1 policy"))))
-      (pvec-push c25 (make-mcptoolentry "stage3d.hybridbridge.verify" "verifyStage3dHybridAsset" t
-                                        "Fail-closed 3-layer external partner-node asset manifest verification"))))
+                                                  "Compile 16-keyframe choreography and spring-damper chain into <=1024B SP1 policy")))
+           (c26 (pvec-push c25 (make-mcptoolentry "stage3d.hybridbridge.verify" "verifyStage3dHybridAsset" t
+                                                  "Fail-closed 3-layer external partner-node asset manifest verification"))))
+      (pvec-push c26 (make-mcptoolentry "stage3d.swept120.simulate" "simulateStage3dSwept120" t
+                                        "Fixed-120Hz swept TOI physics & deterministic ghost replay in 0-import WASM"))))
 
   ;; Builds the 10 declarative OpenAPI 3.1 -> AGUL / A2UI v0.8 surface bindings.
   (def- default-a2ui-surfaces () -> (pvec A2UiSurfaceDescriptor)

@@ -1,4 +1,4 @@
-;;; tests/ops_leaf_test.aln -- Zero-orphan native test suite for ALL 19 Pure-Alien leaf libraries under wasm/ops/.
+;;; tests/ops_leaf_test.aln -- Zero-orphan native test suite for ALL 20 Pure-Alien leaf libraries under wasm/ops/.
 ;;; Covers positive paths, off-by-one boundaries, sign/comparison flips, overflow guards, and invalid packets.
 
 (import result :as res)
@@ -21,6 +21,7 @@
 (import ops.springpolicy :as sp)
 (import ops.hybridbridge :as hb)
 (import ops.edge_kernels_abi :as eka)
+(import ops.swept120 :as s120)
 
 (def- check ((label str) (ok bool) (pf (pair i64 i64))) -> (pair i64 i64) !io
   (if ok
@@ -570,9 +571,16 @@
                              (eka/verify-receipt-envelope? env)
                              (not (eka/verify-receipt-envelope? (cat env "!")))))
                       pf68))
-         (passed (car pf69))
-         (failed (cdr pf69)))
-    (print (cat "[OPS-LEAF-TEST] 19 Pure-Alien leaf libraries: "
+         (pf70 (check "swept120-zero-tunnel-and-seed0"
+                      (let* ((wall (s120/make-aabb2d 200 -200 210 200))
+                             (hit (s120/swept-circle-aabb-toi 0 0 500 0 25 wall)))
+                        (and (s120/toihit-hit hit)
+                             (fx= (s120/toihit-toi-pm hit) 350)
+                             (fx= (s120/normalize-seed 0) 2463534242)))
+                      pf69))
+         (passed (car pf70))
+         (failed (cdr pf70)))
+    (print (cat "[OPS-LEAF-TEST] 20 Pure-Alien leaf libraries: "
                 (number-to-string passed) " passed, "
                 (number-to-string failed) " failed"))
     (if (fx= failed 0) 0 1)))

@@ -121,7 +121,7 @@ const serverCard = JSON.parse(
 );
 check(serverCard.supportedVersions[0] === "2026-07-28", "MCP server card must put 2026-07-28 first");
 check(serverCard.stateless === true && serverCard.sessionManagement === "none", "MCP server card must be stateless");
-check(serverCard.toolCount === 26, "MCP server card must declare 26 executable tools");
+check(serverCard.toolCount === 27, "MCP server card must declare 27 executable tools");
 
 const openapiRaw = fs.readFileSync(path.join(ROOT, "contracts", "openapi.yaml"), "utf8");
 const hotMcpSrc = fs.readFileSync(path.join(ROOT, "src", "world", "hot_api_mcp_plane.aln"), "utf8");
@@ -152,6 +152,7 @@ for (const opId of [
   "solveStage3dPose14",
   "compileStage3dSpringPolicy",
   "verifyStage3dHybridAsset",
+  "simulateStage3dSwept120",
   "getUcgAnchorNode"
 ]) {
   check(openapiRaw.includes(`operationId: ${opId}`), `OpenAPI 3.1 missing operationId ${opId}`);

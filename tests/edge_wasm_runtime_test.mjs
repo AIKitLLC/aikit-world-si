@@ -240,8 +240,8 @@ for (let i = 0; i < 10000; i++) {
   else await compileSpringPolicyInWasm({ nodeCount: 16, frameCount: 120 });
 }
 const telAfter = await getEdgeWasmTelemetry();
-assert.equal(telBefore.initialPages, 18, `Expected 18 initial WASM pages, got ${telBefore.initialPages}`);
-assert.equal(telAfter.currentPages, 18, `Expected 18 WASM pages after 10,000 calls, got ${telAfter.currentPages}`);
+assert.equal(telBefore.initialPages, 32, `Expected 32 initial WASM pages, got ${telBefore.initialPages}`);
+assert.equal(telAfter.currentPages, 32, `Expected 32 WASM pages after 10,000 calls, got ${telAfter.currentPages}`);
 assert.equal(telAfter.pageGrowth, 0, "Linear memory page growth over 10,000 calls must be 0");
 
 // 8. Side-by-side Edge WASM vs Legacy JS benchmarks (main-thread CPU bounded)

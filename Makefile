@@ -39,7 +39,7 @@ build-wasm:
 			--lib-dir wasm --lib-dir "$(ALIEN_STDLIB)" \
 			--file wasm/comic_raster_wasm.aln --out-obj site/runtimes/raster/comic-raster.wasm; \
 		"$(ALIEN)" --target wasm32 --strict-types --strict-c-abi -O2 --lib \
-			--wasm-strip --wasm-no-eh --wasm-compact --wasm-min-pages 18 \
+			--wasm-strip --wasm-no-eh --wasm-compact --wasm-min-pages 32 \
 			--lib-dir wasm --lib-dir "$(ALIEN_STDLIB)" \
 			--file wasm/aikit_edge_kernels_wasm.aln --out-obj wasm/aikit_edge_kernels.wasm; \
 	else \
@@ -49,7 +49,7 @@ build-wasm:
 test-fast: build-wasm
 	@if [ -n "$(ALIEN)" ] && [ -n "$(ALIEN_STDLIB)" ]; then \
 		mkdir -p "$(BUILD_DIR)"; \
-		for f in src/world/*.aln tests/world_test.aln wasm/world_wasm.aln wasm/ops/*.aln wasm/comic_studio_ops_wasm.aln wasm/aikit_edge_kernels_wasm.aln tests/ops_leaf_test.aln tests/pit_world_extra_test.aln tests/pit_ops_extra_test.aln tests/pit_pose14_test.aln tests/pit_springpolicy_test.aln tests/pit_hybridbridge_test.aln tests/pit_edge_kernels_abi_test.aln tests/story_graph_cli.aln; do \
+		for f in src/world/*.aln tests/world_test.aln wasm/world_wasm.aln wasm/ops/*.aln wasm/comic_studio_ops_wasm.aln wasm/aikit_edge_kernels_wasm.aln tests/ops_leaf_test.aln tests/pit_world_extra_test.aln tests/pit_ops_extra_test.aln tests/pit_pose14_test.aln tests/pit_springpolicy_test.aln tests/pit_hybridbridge_test.aln tests/pit_edge_kernels_abi_test.aln tests/pit_swept120_test.aln tests/story_graph_cli.aln; do \
 			"$(ALIEN)" --fmt-check --file "$$f"; \
 		done; \
 		for f in src/world/*.aln; do \
@@ -81,6 +81,7 @@ test-fast: build-wasm
 	node tests/pose_kinematics_test.mjs
 	node tests/spring_bridge_test.mjs
 	node tests/edge_wasm_runtime_test.mjs
+	node tests/swept120_edge_test.mjs
 	node tests/production_workspace_test.mjs
 
 check-arch:

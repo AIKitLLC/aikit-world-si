@@ -1,5 +1,5 @@
 /**
- * Declarative tool catalog (26 stateless MCP 2026-07-28 tools) with crisp descriptions,
+ * Declarative tool catalog (27 stateless MCP 2026-07-28 tools) with crisp descriptions,
  * per-property descriptions/constraints/enums, accurate annotations, and outputSchema.
  */
 
@@ -8,10 +8,10 @@ import {
   PROP_TYPES, RENDER_BACKENDS, SECURITY_TIERS, STUDIO_LOCALES
 } from "./studio_validators.mjs";
 
-const EP_ID_PROP = { type: "string", description: "Episode slug ID (no traversal sequences, max 96 chars).", minLength: 1, maxLength: 96 };
-const PANEL_IDX_PROP = { type: "integer", minimum: 1, maximum: 24, description: "1-based panel index (1..24)." };
-const STEP_PROP = { type: "integer", minimum: 1, maximum: 7, description: "Workflow step number (1..7)." };
-const LOCALE_PROP = { type: "string", enum: STUDIO_LOCALES, description: "Parallel locale branch: vi-VN, en-US, ja-JP, or ko-KR." };
+const EP_ID_PROP = { type: "string", description: "Episode slug ID.", minLength: 1, maxLength: 96 };
+const PANEL_IDX_PROP = { type: "integer", minimum: 1, maximum: 24, description: "Panel 1..24." };
+const STEP_PROP = { type: "integer", minimum: 1, maximum: 7, description: "Step 1..7." };
+const LOCALE_PROP = { type: "string", enum: STUDIO_LOCALES, description: "Locale branch." };
 
 const READ_ANN = Object.freeze({ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
 const WRITE_ANN = Object.freeze({ readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false });
@@ -516,6 +516,31 @@ export const MCP_TOOLS = Object.freeze([
       type: "object",
       properties: { ok: { type: "boolean" }, errorCode: { type: "string" }, providerId: { type: "integer" }, riskFlags: { type: "integer" }, wasm_sha256: { type: "string" }, receipt_hash: { type: "string" } },
       required: ["ok", "errorCode", "providerId", "riskFlags"]
+    }
+  },
+  {
+    name: "stage3d.swept120.simulate",
+    title: "Swept-120Hz Physics",
+    description: "0-import WASM fixed-120Hz swept TOI physics & ghost replay (0 tunneling, debounce, EK1 receipt; #75/#8033).",
+    annotations: READ_ANN,
+    inputSchema: {
+      type: "object",
+      properties: {
+        seed: { type: "integer", minimum: 0, maximum: 4294967295 },
+        ticks: { type: "integer", minimum: 1, maximum: 1200 },
+        dt_us: { type: "integer", minimum: 1000, maximum: 16667 },
+        substeps: { type: "integer", minimum: 1, maximum: 8 },
+        body: { type: "object" },
+        obstacles: { type: "array", maxItems: 64 },
+        impulses: { type: "array", maxItems: 64 },
+        includeTrajectory: { type: "boolean" },
+        summaryOnly: { type: "boolean" }
+      }
+    },
+    outputSchema: {
+      type: "object",
+      properties: { valid: { type: "boolean" }, ticks_run: { type: "integer" }, hits_count: { type: "integer" }, damage_events: { type: "integer" }, trajectory_receipt_u32: { type: "integer" }, wasm_sha256: { type: "string" }, receipt_hash: { type: "string" } },
+      required: ["valid", "ticks_run", "hits_count", "wasm_sha256", "receipt_hash"]
     }
   }
 ]);
