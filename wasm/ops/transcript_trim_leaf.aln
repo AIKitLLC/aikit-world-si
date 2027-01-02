@@ -1,0 +1,216 @@
+;;; wasm/ops/transcript_trim_leaf.aln -- [LEAF] Pure-Alien (--caps none --strict-types)
+;;; Implements Issue #57 + ElevenLabs/Descript deterministic VI/EN filler-word & dead-air
+;;; silence-span trimmer plus bidirectional transcript-to-panel timestamp mapper.
+;;; Zero internal world.* or sibling imports. Non-destructive (never mutates raw source).
+
+(module ops.transcript_trim_leaf
+  (export is-filler-word?
+          dead-air-trim-ms
+          trim-plan-json
+          ms-to-panel-idx
+          panel-to-span-ms
+          remap-ts-after-trim)
+
+  ;; Lowercases ASCII uppercase bytes A..Z (65..90). Leaves UTF-8 bytes untouched.
+  (def- ascii-lower ((b i64)) -> i64
+    (if (and (fx>= b 65) (fx<= b 90)) (fx+ b 32) b))
+
+  ;; Case-insensitive ASCII / exact UTF-8 byte equality against literal token.
+  (def- token-eq-lit? ((s str) (start i64) (end i64) (lit str) (k i64)) -> bool
+    (let ((tok-len (fx- end start))
+          (lit-len (len lit)))
+      (cond
+        ((not (fx= tok-len lit-len)) nil)
+        ((fx>= k lit-len) t)
+        ((fx= (ascii-lower (byte s (fx+ start k))) (byte lit k))
+         (token-eq-lit? s start end lit (fx+ k 1)))
+        (t nil))))
+
+  ;; Strips trailing ASCII punctuation (.,!?;:) from token end boundary.
+  (def- trim-punct-end ((s str) (start i64) (end i64)) -> i64
+    (if (fx<= end start)
+      end
+      (let ((b (byte s (fx- end 1))))
+        (if (or (fx= b 46) (fx= b 44) (fx= b 33) (fx= b 63) (fx= b 59) (fx= b 58))
+          (trim-punct-end s start (fx- end 1))
+          end))))
+
+  ;; Checks whether byte slice [start..end) matches known EN/VI filler tokens.
+  (def- slice-filler? ((s str) (start i64) (raw-end i64)) -> bool
+    (let ((end (trim-punct-end s start raw-end)))
+      (if (fx<= end start)
+        nil
+        (or (token-eq-lit? s start end "um" 0)
+            (token-eq-lit? s start end "uh" 0)
+            (token-eq-lit? s start end "er" 0)
+            (token-eq-lit? s start end "ah" 0)
+            (token-eq-lit? s start end "uhm" 0)
+            (token-eq-lit? s start end "like" 0)
+            (token-eq-lit? s start end "basically" 0)
+            (token-eq-lit? s start end "actually" 0)
+            (token-eq-lit? s start end "literally" 0)
+            (token-eq-lit? s start end "ờ" 0)
+            (token-eq-lit? s start end "ừ" 0)
+            (token-eq-lit? s start end "à" 0)
+            (token-eq-lit? s start end "ờm" 0)
+            (token-eq-lit? s start end "ừm" 0)))))
+
+  ;; Public filler predicate for a single token string (EN/VI, case-insensitive ASCII).
+  (def is-filler-word? ((token str)) -> bool
+    (slice-filler? token 0 (len token)))
+
+  ;; Dead-air silence trimmer (Descript/ElevenLabs style):
+  ;;   gap-ms <= max-gap-ms -> keep untouched (trimmed 0 ms).
+  ;;   gap-ms >  max-gap-ms -> keep pad-ms room tone, trim (gap-ms - pad-ms).
+  ;; Error codes: -1 negative parameter, -2 pad-ms > max-gap-ms.
+  (def dead-air-trim-ms ((gap-ms i64) (max-gap-ms i64) (pad-ms i64)) -> i64
+    (cond
+      ((or (fx< gap-ms 0) (fx< max-gap-ms 0) (fx< pad-ms 0)) -1)
+      ((fx> pad-ms max-gap-ms) -2)
+      ((fx<= gap-ms max-gap-ms) 0)
+      (t (fx- gap-ms pad-ms))))
+
+  ;; Returns t for ASCII whitespace (space, tab, LF, CR).
+  (def- ws-byte? ((b i64)) -> bool
+    (or (fx= b 32) (fx= b 9) (fx= b 10) (fx= b 13)))
+
+  ;; Escapes JSON special chars inside a byte slice [start..end).
+  (def- json-esc-slice ((s str) (i i64) (end i64) (span-start i64) (acc str)) -> str
+    (if (fx>= i end)
+      (if (fx< span-start end) (cat acc (sub s span-start end)) acc)
+      (let* ((b (byte s i))
+             (esc (cond ((fx= b 34) "\\\"") ((fx= b 92) "\\\\") (t ""))))
+        (if (fx= (len esc) 0)
+          (json-esc-slice s (fx+ i 1) end span-start acc)
+          (json-esc-slice s (fx+ i 1) end (fx+ i 1)
+                          (cat acc (sub s span-start i) esc))))))
+
+  ;; Accumulates silence trim count and total trimmed ms across gap-ms-list.
+  (def- sum-silence-loop ((gaps (pvec i64)) (i i64) (n i64) (max-gap i64) (pad i64)
+                          (trimmed-count i64) (trimmed-ms i64)) -> (pair i64 i64)
+    (if (fx>= i n)
+      (cons trimmed-count trimmed-ms)
+      (let ((cut (dead-air-trim-ms (pvec-ref gaps i) max-gap pad)))
+        (if (fx< cut 0)
+          (cons cut -1)
+          (let ((is-cut (if (fx> cut 0) 1 0)))
+            (sum-silence-loop gaps (fx+ i 1) n max-gap pad
+                              (fx+ trimmed-count is-cut)
+                              (fx+ trimmed-ms cut)))))))
+
+  ;; Scans whitespace-delimited tokens, skipping fillers while building kept_text.
+  (def- scan-words-loop ((s str) (n i64) (i i64) (tok-start i64)
+                         (total i64) (fillers i64) (kept str)) -> str
+    (cond
+      ((fx>= i n)
+       (if (fx< tok-start 0)
+         (cat "{\"total\":" (number-to-string total)
+              ",\"fillers\":" (number-to-string fillers)
+              ",\"kept\":\"" kept "\"}")
+         (let ((is-f (slice-filler? s tok-start n)))
+           (if is-f
+             (cat "{\"total\":" (number-to-string (fx+ total 1))
+                  ",\"fillers\":" (number-to-string (fx+ fillers 1))
+                  ",\"kept\":\"" kept "\"}")
+             (let ((sep (if (fx= (len kept) 0) "" " "))
+                   (esc (json-esc-slice s tok-start n tok-start "")))
+               (cat "{\"total\":" (number-to-string (fx+ total 1))
+                    ",\"fillers\":" (number-to-string fillers)
+                    ",\"kept\":\"" (cat kept sep esc) "\"}"))))))
+      ((ws-byte? (byte s i))
+       (if (fx< tok-start 0)
+         (scan-words-loop s n (fx+ i 1) -1 total fillers kept)
+         (let ((is-f (slice-filler? s tok-start i)))
+           (if is-f
+             (scan-words-loop s n (fx+ i 1) -1 (fx+ total 1) (fx+ fillers 1) kept)
+             (let ((sep (if (fx= (len kept) 0) "" " "))
+                   (esc (json-esc-slice s tok-start i tok-start "")))
+               (scan-words-loop s n (fx+ i 1) -1 (fx+ total 1) fillers
+                                (cat kept sep esc)))))))
+      (t
+       (let ((next-start (if (fx< tok-start 0) i tok-start)))
+         (scan-words-loop s n (fx+ i 1) next-start total fillers kept)))))
+
+  ;; Public non-destructive trim plan JSON combining VI/EN filler scan + silence cuts.
+  (def trim-plan-json ((raw-text str) (gap-ms-list (pvec i64))
+                       (max-gap-ms i64) (pad-ms i64)) -> str
+    (if (or (fx< max-gap-ms 0) (fx< pad-ms 0) (fx> pad-ms max-gap-ms))
+      (cat "{\"valid\":false,\"error_code\":"
+           (number-to-string (if (or (fx< max-gap-ms 0) (fx< pad-ms 0)) -1 -2))
+           ",\"engine\":\"alien-transcript-trim\"}")
+      (let* ((sil (sum-silence-loop gap-ms-list 0 (pvec-len gap-ms-list) max-gap-ms pad-ms 0 0))
+             (scnt (car sil))
+             (sms (cdr sil)))
+        (if (fx< scnt 0)
+          (cat "{\"valid\":false,\"error_code\":" (number-to-string scnt)
+               ",\"engine\":\"alien-transcript-trim\"}")
+          (let ((wjson (scan-words-loop raw-text (len raw-text) 0 -1 0 0 "")))
+            (cat "{\"valid\":true,\"silence_spans_trimmed\":" (number-to-string scnt)
+                 ",\"total_trimmed_ms\":" (number-to-string sms)
+                 ",\"word_plan\":" wjson
+                 ",\"engine\":\"alien-transcript-trim\"}"))))))
+
+  ;; Verifies panel end timestamps are non-empty and strictly increasing (> 0).
+  (def- panel-ends-valid? ((ends (pvec i64)) (i i64) (n i64) (prev i64)) -> bool
+    (if (fx>= i n)
+      (fx> n 0)
+      (let ((cur (pvec-ref ends i)))
+        (if (fx<= cur prev)
+          nil
+          (panel-ends-valid? ends (fx+ i 1) n cur)))))
+
+  (def- find-panel-loop ((ts-ms i64) (ends (pvec i64)) (i i64) (n i64)) -> i64
+    (cond
+      ((fx>= i n) -2)
+      ((fx< ts-ms (pvec-ref ends i)) i)
+      (t (find-panel-loop ts-ms ends (fx+ i 1) n))))
+
+  ;; Maps timestamp ms to 0-based panel index.
+  ;; Returns -1 for negative ts-ms or invalid/empty panel-ends, -2 when ts-ms >= timeline end.
+  (def ms-to-panel-idx ((ts-ms i64) (panel-ends-ms (pvec i64))) -> i64
+    (let ((n (pvec-len panel-ends-ms)))
+      (if (or (fx< ts-ms 0) (not (panel-ends-valid? panel-ends-ms 0 n 0)))
+        -1
+        (find-panel-loop ts-ms panel-ends-ms 0 n))))
+
+  ;; Maps 0-based panel index to (start_ms . end_ms), or (-1 . -1) if invalid.
+  (def panel-to-span-ms ((panel-idx i64) (panel-ends-ms (pvec i64))) -> (pair i64 i64)
+    (let ((n (pvec-len panel-ends-ms)))
+      (if (or (fx< panel-idx 0) (fx>= panel-idx n)
+              (not (panel-ends-valid? panel-ends-ms 0 n 0)))
+        (cons -1 -1)
+        (let ((start-ms (if (fx= panel-idx 0) 0 (pvec-ref panel-ends-ms (fx- panel-idx 1))))
+              (end-ms (pvec-ref panel-ends-ms panel-idx)))
+          (cons start-ms end-ms)))))
+
+  ;; Validates sorted, non-overlapping trim cut intervals [start, end) with start >= 0 and end > start.
+  (def- cuts-valid? ((starts (pvec i64)) (ends (pvec i64)) (i i64) (n i64) (prev-end i64)) -> bool
+    (if (fx>= i n)
+      t
+      (let ((st (pvec-ref starts i))
+            (en (pvec-ref ends i)))
+        (if (or (fx< st prev-end) (fx<= en st))
+          nil
+          (cuts-valid? starts ends (fx+ i 1) n en)))))
+
+  (def- remap-loop ((ts-ms i64) (starts (pvec i64)) (ends (pvec i64))
+                    (i i64) (n i64) (removed i64)) -> i64
+    (if (fx>= i n)
+      (fx- ts-ms removed)
+      (let ((st (pvec-ref starts i))
+            (en (pvec-ref ends i)))
+        (cond
+          ((fx<= en ts-ms)
+           (remap-loop ts-ms starts ends (fx+ i 1) n (fx+ removed (fx- en st))))
+          ((fx<= st ts-ms)
+           (fx- st removed))
+          (t (fx- ts-ms removed))))))
+
+  ;; Remaps an original transcript timestamp through sorted non-overlapping trim cuts.
+  ;; Returns -1 on negative ts-ms or length mismatch; -2 on invalid/overlapping cuts.
+  (def remap-ts-after-trim ((ts-ms i64) (cut-starts (pvec i64)) (cut-ends (pvec i64))) -> i64
+    (let ((n (pvec-len cut-starts)))
+      (cond
+        ((or (fx< ts-ms 0) (not (fx= n (pvec-len cut-ends)))) -1)
+        ((not (cuts-valid? cut-starts cut-ends 0 n 0)) -2)
+        (t (remap-loop ts-ms cut-starts cut-ends 0 n 0))))))

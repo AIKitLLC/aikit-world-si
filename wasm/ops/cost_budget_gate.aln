@@ -1,0 +1,172 @@
+;;; wasm/ops/cost_budget_gate.aln -- [LEAF] Pure-Alien (--caps none --strict-types)
+;;; Implements:
+;;;   1. Issue #56 / #8033 Owner-boundary pre-render metered cost estimator & budget gate.
+;;;   2. Exact i64 #8033 I*C*100/E add-on scorer (1..5 scale).
+;;;   3. Exact i64 30-axis Red-Team weighted scorer & anti-inflation rank assertion
+;;;      (bit-exact parity target for scripts/score_competitors_wave5_redteam_30axes.mjs).
+;;; Zero internal world.* or sibling imports. Pure integer arithmetic (no floats).
+
+(module ops.cost_budget_gate
+  (export estimate-cost-micro-usd
+          budget-gate-verdict
+          budget-gate-json
+          ice-score-x100
+          validate-redteam-weights-bps
+          redteam-total-x100
+          redteam-level-x100
+          redteam-rank-ok?)
+
+  ;; Ceiling integer division for non-negative num and positive den.
+  (def- ceil-div ((num i64) (den i64)) -> i64
+    (fx/ (fx+ num (fx- den 1)) den))
+
+  ;; Metered per-second API spend estimator in integer micro-USD (1 USD = 1,000,000 micro-USD).
+  ;; Error codes:
+  ;;   -1: duration-ms <= 0 or rate-micro-usd-per-s < 0 or min-billable-ms < 0
+  ;;   -2: retry-factor-x100 outside [100..1000] (1.00x .. 10.00x)
+  ;;   -3: hdr-mult-x100 outside [100..500] (1.00x .. 5.00x; e.g. SDR=100, HDR=200, EXR=300)
+  ;;   -4: overflow guard (duration-ms > 3600000 or min-billable-ms > 3600000 or rate > 100000000)
+  (def estimate-cost-micro-usd ((duration-ms i64) (rate-micro-usd-per-s i64)
+                                (min-billable-ms i64) (retry-factor-x100 i64)
+                                (hdr-mult-x100 i64)) -> i64
+    (cond
+      ((or (fx<= duration-ms 0) (fx< rate-micro-usd-per-s 0) (fx< min-billable-ms 0)) -1)
+      ((or (fx< retry-factor-x100 100) (fx> retry-factor-x100 1000)) -2)
+      ((or (fx< hdr-mult-x100 100) (fx> hdr-mult-x100 500)) -3)
+      ((or (fx> duration-ms 3600000) (fx> min-billable-ms 3600000)
+           (fx> rate-micro-usd-per-s 100000000)) -4)
+      (t
+       (let* ((billable-ms (if (fx< duration-ms min-billable-ms) min-billable-ms duration-ms))
+              (base-micro (ceil-div (fx* billable-ms rate-micro-usd-per-s) 1000))
+              (retry-micro (ceil-div (fx* base-micro retry-factor-x100) 100)))
+         (ceil-div (fx* retry-micro hdr-mult-x100) 100)))))
+
+  ;; Owner-boundary spend gate verdict (#8033 2-Tier Reflective Symbiosis):
+  ;;   -1: invalid bounds (est < 0 or auto-cap < 0 or hard-cap < auto-cap)
+  ;;    0: AUTO_ALLOW              (est <= auto-cap)
+  ;;    1: OWNER_APPROVAL_REQUIRED (auto-cap < est <= hard-cap)
+  ;;    2: HARD_BLOCK              (est > hard-cap)
+  (def budget-gate-verdict ((est-micro i64) (auto-approve-cap i64) (hard-cap i64)) -> i64
+    (cond
+      ((or (fx< est-micro 0) (fx< auto-approve-cap 0) (fx< hard-cap auto-approve-cap)) -1)
+      ((fx<= est-micro auto-approve-cap) 0)
+      ((fx<= est-micro hard-cap) 1)
+      (t 2)))
+
+  ;; Deterministic bilingual JSON receipt for pre-render cost gate (#56 / #8033).
+  (def budget-gate-json ((duration-ms i64) (rate-micro-usd-per-s i64)
+                         (min-billable-ms i64) (retry-factor-x100 i64)
+                         (hdr-mult-x100 i64) (auto-approve-cap i64)
+                         (hard-cap i64)) -> str
+    (let ((est (estimate-cost-micro-usd duration-ms rate-micro-usd-per-s
+                                        min-billable-ms retry-factor-x100 hdr-mult-x100)))
+      (if (fx< est 0)
+        (cat "{\"valid\":false,\"error_code\":" (number-to-string est)
+             ",\"owner_approval_required\":true,\"engine\":\"alien-cost-budget-gate\"}")
+        (let ((v (budget-gate-verdict est auto-approve-cap hard-cap)))
+          (if (fx< v 0)
+            (cat "{\"valid\":false,\"error_code\":" (number-to-string v)
+                 ",\"owner_approval_required\":true,\"engine\":\"alien-cost-budget-gate\"}")
+            (let ((vname (cond ((fx= v 0) "AUTO_ALLOW")
+                               ((fx= v 1) "OWNER_APPROVAL_REQUIRED")
+                               (t "HARD_BLOCK")))
+                  (need-owner (if (fx= v 0) "false" "true"))
+                  (en (cond ((fx= v 0) "Within auto-approve budget")
+                            ((fx= v 1) "Owner approval required before paid render")
+                            (t "Blocked: exceeds hard spend cap")))
+                  (vi (cond ((fx= v 0) "Trong han muc tu duyet")
+                            ((fx= v 1) "Can Owner duyet truoc khi render tra phi")
+                            (t "Bi chan: vuot tran chi phi cung"))))
+              (cat "{\"valid\":true,\"est_micro_usd\":" (number-to-string est)
+                   ",\"verdict_code\":" (number-to-string v)
+                   ",\"verdict\":\"" vname
+                   "\",\"owner_approval_required\":" need-owner
+                   ",\"summary_en\":\"" en
+                   "\",\"summary_vi\":\"" vi
+                   "\",\"engine\":\"alien-cost-budget-gate\"}")))))))
+
+  ;; Exact #8033 Decision Doctrine score: floor((Impact * Confidence * 100) / Effort).
+  ;; Each input must lie in [1..5]. Returns -1 on invalid input.
+  (def ice-score-x100 ((impact i64) (confidence i64) (effort i64)) -> i64
+    (if (or (fx< impact 1) (fx> impact 5)
+            (fx< confidence 1) (fx> confidence 5)
+            (fx< effort 1) (fx> effort 5))
+      -1
+      (fx/ (fx* (fx* impact confidence) 100) effort)))
+
+  ;; Validates 30-axis weight vector: each in [0..10000] and sum == 10000 bps.
+  (def- check-weights-loop ((weights (pvec i64)) (i i64) (n i64) (acc i64)) -> bool
+    (if (fx>= i n)
+      (fx= acc 10000)
+      (let ((w (pvec-ref weights i)))
+        (if (or (fx< w 0) (fx> w 10000))
+          nil
+          (check-weights-loop weights (fx+ i 1) n (fx+ acc w))))))
+
+  (def validate-redteam-weights-bps ((weights (pvec i64))) -> bool
+    (let ((n (pvec-len weights)))
+      (and (fx= n 30) (check-weights-loop weights 0 n 0))))
+
+  ;; Sums score_i * weight_bps_i for 30 axes while checking score_i in [0..100].
+  (def- sum-weighted-30 ((scores (pvec i64)) (weights (pvec i64))
+                         (i i64) (n i64) (acc i64)) -> i64
+    (if (fx>= i n)
+      acc
+      (let ((sc (pvec-ref scores i))
+            (w (pvec-ref weights i)))
+        (if (or (fx< sc 0) (fx> sc 100))
+          -3
+          (sum-weighted-30 scores weights (fx+ i 1) n (fx+ acc (fx* sc w)))))))
+
+  ;; Public exact 30-axis Red-Team total scorer: floor(sum(score_i * weight_bps_i) / 100).
+  ;; Error codes: -2 len != 30 or mismatch, -3 score out of [0..100], -5 invalid weights.
+  (def redteam-total-x100 ((scores (pvec i64)) (weights (pvec i64))) -> i64
+    (cond
+      ((or (not (fx= (pvec-len scores) 30))
+           (not (fx= (pvec-len weights) 30))) -2)
+      ((not (validate-redteam-weights-bps weights)) -5)
+      (t
+       (let ((ws (sum-weighted-30 scores weights 0 30 0)))
+         (if (fx< ws 0) ws (fx/ ws 100))))))
+
+  ;; Accumulates weighted score for one target level (0..5) across 30 axes.
+  (def- sum-level-30 ((scores (pvec i64)) (weights (pvec i64)) (levels (pvec i64))
+                      (target i64) (i i64) (w-acc i64) (sw-acc i64)) -> i64
+    (if (fx>= i 30)
+      (if (fx<= w-acc 0) -7 (fx/ (fx* sw-acc 100) w-acc))
+      (let ((sc (pvec-ref scores i))
+            (w (pvec-ref weights i))
+            (lv (pvec-ref levels i)))
+        (cond
+          ((or (fx< sc 0) (fx> sc 100)) -3)
+          ((or (fx< lv 0) (fx> lv 5)) -4)
+          ((fx= lv target)
+           (sum-level-30 scores weights levels target (fx+ i 1)
+                         (fx+ w-acc w) (fx+ sw-acc (fx* sc w))))
+          (t (sum-level-30 scores weights levels target (fx+ i 1) w-acc sw-acc))))))
+
+  ;; Public exact 30-axis per-level Red-Team scorer: floor(level_ws * 100 / level_weight_bps).
+  (def redteam-level-x100 ((scores (pvec i64)) (weights (pvec i64)) (levels (pvec i64))
+                           (target-level i64)) -> i64
+    (cond
+      ((or (not (fx= (pvec-len scores) 30))
+           (not (fx= (pvec-len weights) 30))
+           (not (fx= (pvec-len levels) 30))) -2)
+      ((or (fx< target-level 0) (fx> target-level 5)) -4)
+      ((not (validate-redteam-weights-bps weights)) -5)
+      (t (sum-level-30 scores weights levels target-level 0 0 0))))
+
+  ;; Scans peer-totals for at least one competitor strictly higher than aikit-total-x100.
+  (def- has-higher-peer? ((aikit-total-x100 i64) (peers (pvec i64)) (i i64) (n i64)) -> bool
+    (cond
+      ((fx>= i n) nil)
+      ((fx> (pvec-ref peers i) aikit-total-x100) t)
+      (t (has-higher-peer? aikit-total-x100 peers (fx+ i 1) n))))
+
+  ;; Mandatory Red-Team anti-inflation assertion (#8033): AIKit MUST NOT rank #1 under default weights.
+  (def redteam-rank-ok? ((aikit-total-x100 i64) (peer-totals (pvec i64))) -> bool
+    (let ((n (pvec-len peer-totals)))
+      (and (fx>= n 1)
+           (fx>= aikit-total-x100 0)
+           (fx<= aikit-total-x100 10000)
+           (has-higher-peer? aikit-total-x100 peer-totals 0 n)))))

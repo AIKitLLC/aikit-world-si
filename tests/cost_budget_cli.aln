@@ -1,0 +1,89 @@
+;;; tests/cost_budget_cli.aln -- Native parity CLI for ops.cost_budget_gate.
+;;; Reads build/redteam_packet.txt (ASCII integer lines separated by spaces/newlines):
+;;;   Line 1: 30 weights_bps
+;;;   Line 2: 30 level_idx (0..5)
+;;;   Line 3: system_count (N)
+;;;   Next N lines: 30 scores (0..100) for each system (index 0 = AIKit)
+;;;   Next line: addon_count (M)
+;;;   Next M lines: impact confidence effort (each 1..5)
+;;; Prints deterministic JSON consumed by scripts/score_competitors_wave5_redteam_30axes.mjs.
+
+(import ops.cost_budget_gate :as cbg)
+
+(def- digit? ((b i64)) -> bool
+  (and (fx>= b 48) (fx<= b 57)))
+
+(def- parse-ints-loop ((s str) (n i64) (i i64) (in-num bool) (neg bool) (cur i64) (acc (pvec i64))) -> (pvec i64)
+  (if (fx>= i n)
+    (if in-num (pvec-push acc (if neg (fx- 0 cur) cur)) acc)
+    (let ((b (byte s i)))
+      (cond
+        ((and (not in-num) (fx= b 45))
+         (parse-ints-loop s n (fx+ i 1) t t 0 acc))
+        ((digit? b)
+         (parse-ints-loop s n (fx+ i 1) t neg (fx+ (fx* cur 10) (fx- b 48)) acc))
+        (in-num
+         (parse-ints-loop s n (fx+ i 1) nil nil 0 (pvec-push acc (if neg (fx- 0 cur) cur))))
+        (t (parse-ints-loop s n (fx+ i 1) nil nil 0 acc))))))
+
+(def- slice-vec ((xs (pvec i64)) (start i64) (cnt i64) (i i64) (acc (pvec i64))) -> (pvec i64)
+  (if (fx>= i cnt)
+    acc
+    (slice-vec xs start cnt (fx+ i 1) (pvec-push acc (pvec-ref xs (fx+ start i))))))
+
+(def- levels-json ((sc (pvec i64)) (w (pvec i64)) (lv (pvec i64)) (li i64) (acc str)) -> str
+  (if (fx>= li 6)
+    (cat acc "]")
+    (let ((sep (if (fx= li 0) "" ","))
+          (val (cbg/redteam-level-x100 sc w lv li)))
+      (levels-json sc w lv (fx+ li 1) (cat acc sep (number-to-string val))))))
+
+(def- systems-json ((nums (pvec i64)) (w (pvec i64)) (lv (pvec i64)) (base i64)
+                     (i i64) (count i64) (acc str)) -> (pair str (pvec i64))
+  (if (fx>= i count)
+    (cons (cat acc "]") (pvec-empty))
+    (let* ((sc (slice-vec nums (fx+ base (fx* i 30)) 30 0 (pvec-empty)))
+           (tot (cbg/redteam-total-x100 sc w))
+           (sep (if (fx= i 0) "" ","))
+           (item (cat sep "{\"total_x100\":" (number-to-string tot)
+                      ",\"levels\":" (levels-json sc w lv 0 "[") "}"))
+           (rest (systems-json nums w lv base (fx+ i 1) count (cat acc item))))
+      (cons (car rest) (pvec-push (cdr rest) tot)))))
+
+(def- addons-json ((nums (pvec i64)) (base i64) (i i64) (count i64) (acc str)) -> str
+  (if (fx>= i count)
+    (cat acc "]")
+    (let* ((off (fx+ base (fx* i 3)))
+           (imp (pvec-ref nums off))
+           (conf (pvec-ref nums (fx+ off 1)))
+           (eff (pvec-ref nums (fx+ off 2)))
+           (sep (if (fx= i 0) "" ","))
+           (sc (cbg/ice-score-x100 imp conf eff)))
+      (addons-json nums base (fx+ i 1) count (cat acc sep (number-to-string sc))))))
+
+(def- peers-only ((tots-rev (pvec i64)) (sys-count i64) (i i64) (acc (pvec i64))) -> (pvec i64)
+  ;; systems-json pushes in reverse order: index 0..count-2 are peers, index count-1 is AIKit (i=0).
+  (if (fx>= i (fx- sys-count 1))
+    acc
+    (peers-only tots-rev sys-count (fx+ i 1) (pvec-push acc (pvec-ref tots-rev i)))))
+
+(def xa-cli-main () -> i64 (!io !fs-ro)
+  (let* ((raw (read-file "build/redteam_packet.txt"))
+         (nums (parse-ints-loop raw (len raw) 0 nil nil 0 (pvec-empty)))
+         (w (slice-vec nums 0 30 0 (pvec-empty)))
+         (lv (slice-vec nums 30 30 0 (pvec-empty)))
+         (sys-count (pvec-ref nums 60))
+         (sys-res (systems-json nums w lv 61 0 sys-count "["))
+         (tots-rev (cdr sys-res))
+         (aikit-tot (pvec-ref tots-rev (fx- sys-count 1)))
+         (peers (peers-only tots-rev sys-count 0 (pvec-empty)))
+         (rank-ok (if (cbg/redteam-rank-ok? aikit-tot peers) "true" "false"))
+         (addon-base (fx+ 61 (fx* sys-count 30)))
+         (addon-count (pvec-ref nums addon-base))
+         (ajson (addons-json nums (fx+ addon-base 1) 0 addon-count "[")))
+    (progn
+      (print (cat "{\"systems\":" (car sys-res)
+                  ",\"aikit_rank_gt_1\":" rank-ok
+                  ",\"addons_ice_x100\":" ajson
+                  ",\"engine\":\"alien-cost-budget-gate\"}"))
+      0)))
