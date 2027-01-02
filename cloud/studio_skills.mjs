@@ -321,6 +321,27 @@ export function createDefaultSkills() {
         "Record exact SHA-256 digest and Pure-Alien leaf parity telemetry."
       ],
       outputFormat: "JSON object { schema: 'stage3d.pose14.v1', preset, fps, frameCount, impact_frame, prop_peak_lag_frames, audit, pipe_snippets, digestSha256, corePrinciples }"
+    },
+    {
+      id: "springpolicy-hybrid-bridge",
+      name: "SpringPolicy & Hybrid External-Asset Bridge",
+      category: "spatial-3d",
+      version: "1.0.0",
+      steps: [4, 5, 7],
+      enabled: true,
+      priority: 91,
+      description: "Compiles 16-keyframe choreography + <=32-node damped spring chains into <=1,024 B SP1 policy envelopes and fail-closed verifies ComfyUI/Runway/Meshy/BlenderMCP external assets (#61 / #8033).",
+      systemDirectives: "Compile secondary motion (cloth, hair, lantern chains) through stage3d.springpolicy.compile (<=1,024 B SP1 policy, energy-bounded fixed-point) and gate all external partner-node renders or glTF meshes through stage3d.hybridbridge.verify (SHA-256, MIME/magic-hex, SSRF, traversal, leak & budget checks).",
+      rubric: [
+        "SP1 policy envelope fits strictly <= 1,024 bytes with verified FNV-1a checksum.",
+        "Spring chain remains energy-bounded (max_speed_mm_s <= 12000) under extreme impulses.",
+        "External partner assets pass all 3 security layers with zero SSRF, traversal, or leak flags."
+      ],
+      constraints: [
+        "Never ingest unverified http://, file://, loopback, RFC1918, or metadata URIs.",
+        "Enforce max 16 keyframes, max 32 nodes, max 600 frames, max 64 MiB asset, max 250k triangles."
+      ],
+      outputFormat: "JSON object { policy_envelope, policy_bytes, checksum_u32, energy_bounded } | { ok, errorCode, providerId, riskFlags }"
     }
   ];
 }

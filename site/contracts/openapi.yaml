@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: AIKit-WORLD SI — Pure-Alien 7-Step Comic Studio on AlienDB + Cloudflare R2
   version: 0.2.0
-  summary: Stateless MCP 2026-07-28 (24 tools) & OpenAPI 3.1 contract backed by Pure-Alien AlienDB ADBW v3 on Cloudflare R2.
+  summary: Stateless MCP 2026-07-28 (26 tools) & OpenAPI 3.1 contract backed by Pure-Alien AlienDB ADBW v3 on Cloudflare R2.
   description: >
     Thin hot control plane (`hot-api-mcp-plane`) and Cloudflare Worker + Durable Object gateway (`cloud/entry.mjs`)
     orchestrating the 7-stage Async Multi-Option Comic & Webtoon Studio over the Universal Content Graph
@@ -783,6 +783,85 @@ paths:
               schema:
                 type: object
                 required: [schema, preset, fps, frameCount, frames, audit, pipe_snippets, digestSha256, corePrinciples]
+
+  /v1/stage3d/springpolicy/compile:
+    post:
+      tags: [ComicStudio]
+      operationId: compileStage3dSpringPolicy
+      summary: Compile 16-keyframe choreography + damped spring-damper chain into <=1024 B SP1 policy envelope & fixed-point simulation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                keyframes:
+                  type: array
+                  maxItems: 16
+                nodeCount:
+                  type: integer
+                  minimum: 1
+                  maximum: 32
+                frameCount:
+                  type: integer
+                  minimum: 1
+                  maximum: 600
+                params:
+                  type: object
+      responses:
+        "200":
+          description: Compiled deterministic SP1 policy envelope and energy-bounded simulation verdict
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [schema, valid, policy_envelope, policy_bytes, checksum_u32, energy_bounded]
+
+  /v1/stage3d/hybridbridge/verify:
+    post:
+      tags: [ComicStudio]
+      operationId: verifyStage3dHybridAsset
+      summary: Fail-closed 3-layer external partner-node asset manifest verification (ComfyUI, Runway, Meshy, BlenderMCP)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, uri, sha256, mime_type, magic_hex, byte_size, license_tag]
+              properties:
+                provider:
+                  type: string
+                  enum: [comfyui, runway, meshy, blender_mcp, custom_signed]
+                uri:
+                  type: string
+                  maxLength: 512
+                sha256:
+                  type: string
+                mime_type:
+                  type: string
+                  enum: [image/png, image/jpeg, image/webp, model/gltf-binary, video/mp4]
+                magic_hex:
+                  type: string
+                byte_size:
+                  type: integer
+                width:
+                  type: integer
+                height:
+                  type: integer
+                triangle_count:
+                  type: integer
+                license_tag:
+                  type: string
+      responses:
+        "200":
+          description: Verified external asset verdict
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [schema, ok, errorCode, providerId, riskFlags]
 
   /v1/studio/manuscripts:
     get:

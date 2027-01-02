@@ -103,8 +103,10 @@ Send each JSON-RPC 2.0 body to `POST /mcp/v2` with `content-type: application/js
 
 | Endpoint | Method | Purpose |
 |---|---|---|
-| `/v1/studio/adx/schema` | `GET` | Full Agentic DX discovery JSON (Stage-3D IR, Enhancer config, Bridge URLs, MCP 24 tools) |
+| `/v1/studio/adx/schema` | `GET` | Full Agentic DX discovery JSON (Stage-3D IR, Enhancer config, Bridge URLs, MCP 26 tools) |
 | `/v1/stage3d/pose-solve` | `POST` | Deterministic 14-bone physics pose solver (ROM clamps, 2-bone IK foot pinning, pendulum prop lag, 4-check audit & `.pipe` snippets) |
+| `/v1/stage3d/springpolicy/compile` | `POST` | 16-keyframe choreography + damped spring-damper chain compiler emitting `<= 1,024 B` SP1 policy envelopes |
+| `/v1/stage3d/hybridbridge/verify` | `POST` | Fail-closed 3-layer external partner-node asset verifier (ComfyUI, Runway, Meshy, BlenderMCP) |
 | `/v1/studio/episodes/:id/stage3d` | `GET` / `PUT` | Fetch or persist `stage3d.scene.v1` Scene IR (actors, 14-bone poses, lighting, camera, keyframes) on R2 |
 | `/v1/studio/episodes/:id/stage3d/compile` | `POST` | `{ panelIndex }` → `{ traceId, panelIndex, keypoints2d, safeBubbleBands, bobPipeScript, enhancePlan }` |
 | `/v1/studio/episodes/:id/stage3d/capture-panel` | `POST` | `{ panelIndex, stage3d?, enhancedAssetUrl?, renderedPngUrl? }` → updates Panel N + returns `{ panel, episode, keypoints2d }` |

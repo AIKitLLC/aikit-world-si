@@ -402,7 +402,7 @@
     "Live Tool Directory": "Danh mục công cụ trực tiếp",
     "Fetching from /mcp/v2...": "Đang tải từ /mcp/v2...",
     "Loading live tool metadata from POST /mcp/v2…": "Đang tải metadata công cụ từ POST /mcp/v2…",
-    "24 tools · stateless": "24 công cụ · phi trạng thái",
+    "26 tools · stateless": "26 công cụ · phi trạng thái",
 
     // Modals (index.html)
     "Create New Comic Episode": "Tạo tập truyện mới",
@@ -836,7 +836,7 @@
     "Projection": "Chiếu trường",
     "(comma-sep, optional)": "(phân tách dấu phẩy, tùy chọn)",
     "(omit dup text)": "(lược bỏ văn bản lặp)",
-    "Live: 24 tools from": "Trực tuyến: 24 công cụ từ",
+    "Live: 26 tools from": "Trực tuyến: 26 công cụ từ",
     "Browser Scripting Mode": "Chế độ Browser Scripting",
     "Review in Scripting Window first": "Xem trước trong Cửa sổ Scripting",
     "Auto-run in visible Scripting Window": "Tự chạy trong Cửa sổ Scripting trực quan",
@@ -861,7 +861,7 @@
     "1. Static Capability Isolation": "1. Cô lập quyền tĩnh",
     "2. Multi-Tier Verification": "2. Kiểm chứng đa tầng",
     "3. Deterministic PR Verdict": "3. Phán quyết PR tất định",
-    "11 Pure-Alien Modules · AlienDB ADBW v3 + R2 CAS · MCP 2026-07-28 (24 tools)": "11 Module Pure-Alien · AlienDB ADBW v3 + R2 CAS · MCP 2026-07-28 (24 công cụ)",
+    "11 Pure-Alien Modules · AlienDB ADBW v3 + R2 CAS · MCP 2026-07-28 (26 tools)": "11 Module Pure-Alien · AlienDB ADBW v3 + R2 CAS · MCP 2026-07-28 (26 công cụ)",
     "ARCADE 0.8966 · PASS · 0 Smells": "ARCADE 0.8966 · ĐẠT · 0 mùi kiến trúc",
     "AlienDB WASM: loading...": "AlienDB WASM: đang tải...",
     "Cold R2 Replay: verifying...": "Replay R2 nguội: đang kiểm chứng...",

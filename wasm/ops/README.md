@@ -18,6 +18,8 @@ Every file in this directory is a **focused, zero-cross-import leaf library** (`
 | `comic_recipe_graph.aln` | *(pure core)* | Deterministic AI recipe validator & canonical JSON, 32-bit FNV-1a fingerprint & variant seed (signed two's-complement `i32` in C-ABI, JS `>>> 0`), 10-field remix diff | `comic-studio-ops.wasm` (ABI v4) |
 | `comic_layer_stack.aln` | *(pure core)* | Non-destructive 16-layer stack validator (kind/blend/opacity/flags/unique ID), bounds clipping, PSD-ready flags & bottom-to-top flatten draw plan | `comic-studio-ops.wasm` (ABI v4) |
 | `pose14_solver.aln` | `raster_math` | Physics-constrained 14-bone pose solver: anatomical ROM clamps, 2-bone analytical IK foot pinning, hip-led chest counter-rotation, damped pendulum prop lag & 4 deterministic self-checks | Native / Portable Leaf (`--caps none`) |
+| `springpolicy.aln` | *(pure core, i64 fixed-point)* | 16-keyframe choreography compiler, <=32-node damped spring-damper chain integrator (energy-bounded), and <=1,024 B SP1 policy envelope codec with FNV-1a checksum | Native / Portable Leaf (`--caps none`) |
+| `hybridbridge.aln` | *(pure core)* | Fail-closed 3-layer external partner-node asset verifier (`comfyui`, `runway`, `meshy`, `blender_mcp`, `custom_signed`): SHA-256, MIME/magic-hex, SSRF, path traversal, leak & DoS budget guards | Native / Portable Leaf (`--caps none`) |
 | `comic_raster_png.aln` | `svg`, `raster`, `png_enc` | Anti-aliased SVG XML → RGBA → `89 50 4E 47` PNG rasterizer (`14 ms` small frame, capped at `1600px`) | `comic-raster.wasm` (ABI v1) |
 
 ## Architectural Split (`6-Worker Split` Rule)
