@@ -453,7 +453,11 @@ export async function executeStudioTool(name, rawArgs, { env, wasmExports, getWa
       const { verifyHybridAssetInWasm } = await import("./edge_wasm_runtime.mjs");
       return verifyHybridAssetInWasm(args);
     }
+    case "stage3d.swept120.simulate": {
+      const { simulateSwept120InWasm } = await import("./edge_wasm_runtime.mjs");
+      return simulateSwept120InWasm(args);
+    }
     default:
-      throw httpError(`Unknown MCP tool: '${name}'. Call tools/list or server/discover to inspect all 26 available tools.`, 400, -32601);
+      throw httpError(`Unknown MCP tool: '${name}'. Call tools/list or server/discover to inspect all 27 available tools.`, 400, -32601);
   }
 }

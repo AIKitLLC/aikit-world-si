@@ -301,6 +301,14 @@ export async function routeWorldRequest(request, env, ctx, wasmSource, helpers) 
       const verdict = await verifyHybridAssetInWasm(body);
       return jsonResponse({ traceId, ...verdict }, verdict.ok ? 200 : 400, h);
     }
+    if (url.pathname === "/v1/stage3d/swept120/simulate") {
+      if (method !== "POST") return methodNotAllowed("POST, OPTIONS", traceId);
+      const rawBytes = await readBytesBounded(request, 16384, "swept120 payload");
+      const body = safeJsonParse(TD_UTF8.decode(rawBytes), 16384);
+      const { simulateSwept120InWasm } = await loadEdgeWasm();
+      const out = await simulateSwept120InWasm(body);
+      return jsonResponse({ traceId, ...out }, 200, h);
+    }
     if (url.pathname === "/v1/studio/adx/schema" || url.pathname.includes("/stage3d")) {
       const { handleStage3dRoute } = await loadStage3d();
       const stage3dRes = await handleStage3dRoute(request, url, env, {

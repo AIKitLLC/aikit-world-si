@@ -17,20 +17,22 @@
   ;; Current single-source Edge WASM ABI version.
   (def edge-abi-version () -> i64 1)
 
-  ;; Maps canonical kernel slug to numeric ID (1..3), or 0 if unknown.
+  ;; Maps canonical kernel slug to numeric ID (1..4), or 0 if unknown.
   (def kernel-id ((name str)) -> i64
     (cond
       ((equal name "pose14") 1)
       ((equal name "springpolicy") 2)
       ((equal name "hybridbridge") 3)
+      ((equal name "swept120") 4)
       (t 0)))
 
-  ;; Maps numeric kernel ID (1..3) back to canonical slug.
+  ;; Maps numeric kernel ID (1..4) back to canonical slug.
   (def kernel-name ((kid i64)) -> str
     (cond
       ((fx= kid 1) "pose14")
       ((fx= kid 2) "springpolicy")
       ((fx= kid 3) "hybridbridge")
+      ((fx= kid 4) "swept120")
       (t "unknown")))
 
   ;; DoS cap for Edge WASM flat linear-memory wire requests (1..4096 bytes).
@@ -95,7 +97,7 @@
 
   ;; Computes deterministic dual-lane 64-bit (16-hex) Edge WASM receipt over EK1|<kernel>|v<abi>|<payload>.
   (def edge-receipt-hex ((kid i64) (abi-ver i64) (payload str)) -> str
-    (if (or (fx< kid 1) (fx> kid 3) (fx< abi-ver 1))
+    (if (or (fx< kid 1) (fx> kid 4) (fx< abi-ver 1))
       ""
       (let ((msg (cat "EK1|" (kernel-name kid) "|v" (str abi-ver) "|" payload)))
         (cat (hex-u32 (fnv1a-32-seed msg 2166136261))
@@ -190,7 +192,7 @@
 
   ;; Emits canonical wire envelope: EK1|<kernel>|<1|0>|<receipt_hex16>|<payload>
   (def encode-receipt-envelope ((kid i64) (ok bool) (payload str)) -> str
-    (if (or (fx< kid 1) (fx> kid 3))
+    (if (or (fx< kid 1) (fx> kid 4))
       ""
       (let* ((st (if ok "1" "0"))
              (rcpt (edge-receipt-hex kid (edge-abi-version) (cat st "|" payload))))

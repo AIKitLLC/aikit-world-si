@@ -863,6 +863,49 @@ paths:
                 type: object
                 required: [schema, ok, errorCode, providerId, riskFlags]
 
+  /v1/stage3d/swept120/simulate:
+    post:
+      tags: [ComicStudio]
+      operationId: simulateStage3dSwept120
+      summary: Deterministic fixed-120 Hz swept-TOI continuous-collision physics & ghost replay (0-import Pure-Alien WASM)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                seed:
+                  type: integer
+                ticks:
+                  type: integer
+                  minimum: 1
+                  maximum: 1200
+                dt_us:
+                  type: integer
+                substeps:
+                  type: integer
+                  minimum: 1
+                  maximum: 8
+                body:
+                  type: object
+                obstacles:
+                  type: array
+                impulses:
+                  type: array
+                includeTrajectory:
+                  type: boolean
+                summaryOnly:
+                  type: boolean
+      responses:
+        "200":
+          description: Verified swept-120 Hz physics simulation & EK1 receipt
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [schema, valid, ticks_run, hits_count, wasm_sha256, receipt_hash]
+
   /v1/studio/manuscripts:
     get:
       tags: [ProductionWorkspace]

@@ -345,7 +345,7 @@ export function buildAdxManifest(origin = "") {
   const base = origin ? origin.replace(/\/+$/, "") : "", u = base || "http://127.0.0.1:8787";
   return {
     schema: "aikit.adx.manifest.v1", version: "1.0.0", name: "AIKit-WORLD SI — Stage-3D & Comic Studio ADX", origin: base,
-    mcp: { endpoint: `${base}/mcp/v2`, serverCard: `${base}/.well-known/mcp/server-card.json`, protocolVersion: "2026-07-28", toolCount: 26, stateless: true },
+    mcp: { endpoint: `${base}/mcp/v2`, serverCard: `${base}/.well-known/mcp/server-card.json`, protocolVersion: "2026-07-28", toolCount: 27, stateless: true },
     stage3d: { schema: STAGE3D_SCHEMA, r2KeyPattern: "studio/stage3d/{episodeId}.json", envPresets: ENV_PRESETS, lensMmOptions: LENS_MM_OPTIONS, transitionStyles: TRANSITION_STYLES, rigBones: Object.keys(BASE_RIG_LOCAL) },
     bridges: { bobAlienLive: "http://127.0.0.1:8420", bobMultipassBridge: "http://127.0.0.1:8421", enhancementBackends: ["liteca-wasm", "liteca-http", "comfyui-flux", "byo-diffusion"] },
     enhancePlanSchema: "aikit.enhance-plan.v1",
@@ -361,6 +361,7 @@ export function buildAdxManifest(origin = "") {
       { method: "POST", path: "/v1/stage3d/pose-solve", description: "Solve physics-constrained 14-bone pose track (ROM clamps, 2-bone IK foot pinning, hip counter-rotation, pendulum prop lag, 4-check motion audit & .pipe snippets)" },
       { method: "POST", path: "/v1/stage3d/springpolicy/compile", description: "Compile 16-keyframe choreography + damped spring-damper chain into <=1024 B SP1 policy envelope with energy-bounded fixed-point simulation" },
       { method: "POST", path: "/v1/stage3d/hybridbridge/verify", description: "Fail-closed 3-layer external partner-node asset verifier (ComfyUI/Runway/Meshy/BlenderMCP: SHA-256, MIME/magic-hex, SSRF, traversal, leak & DoS caps)" },
+      { method: "POST", path: "/v1/stage3d/swept120/simulate", description: "Fixed-120 Hz swept-TOI continuous-collision physics & ghost replay strictly via 0-import Pure-Alien WASM (HTTP 413 capped, EK1 receipt)" },
       { method: "GET", path: "/v1/studio/episodes/:id/scorecard", description: "3-level 16-axis comic quality scorecard" },
       { method: "POST", path: "/v1/studio/episodes/:id/refine-step", description: "Strict monotone auto-refinement step" },
       { method: "GET", path: "/v1/studio/episodes/:id/qc", description: "WASM OODA continuity QC evaluation" },
