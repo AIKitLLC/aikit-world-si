@@ -135,6 +135,13 @@ assert.ok(!JSON.stringify(safeKp).includes("NaN") && !JSON.stringify(safeKp).inc
 assert.ok(Number.isFinite(safeKp.actors[0].headBbox.x) && Number.isFinite(safeKp.safeBubbleBands[0].score), "headBbox & safeBubbleBands must remain finite");
 
 // Also verify over HTTP POST /v1/studio/episodes/cyber-lotus-ep01/stage3d/compile (zero 500 crash)
+const memStore = new Map();
+const mockR2 = {
+  async get(k) { const v = memStore.get(k); return v === undefined ? null : { text: async () => v }; },
+  async put(k, v) { memStore.set(k, typeof v === "string" ? v : String(v)); },
+  async list() { return { objects: [...memStore.keys()].map((key) => ({ key })), truncated: false }; }
+};
+await handleWorldRequest(new Request("https://aikit.local/v1/studio/episodes"), { ALIENDB_R2: mockR2 }, {}, null);
 const evilHttpCompile = await handleWorldRequest(
   new Request("https://aikit.local/v1/studio/episodes/cyber-lotus-ep01/stage3d/compile", {
     method: "POST",
@@ -153,7 +160,7 @@ const evilHttpCompile = await handleWorldRequest(
       }
     })
   }),
-  { ALIENDB_R2: null }, {}, null
+  { ALIENDB_R2: mockR2 }, {}, null
 );
 assert.equal(evilHttpCompile.status, 200, "Malformed/malicious poseTrack on /stage3d/compile must return 200 sanitized, never 500");
 const evilHttpJson = await evilHttpCompile.json();
