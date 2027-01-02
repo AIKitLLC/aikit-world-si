@@ -78,7 +78,7 @@
   (def canonical-server-card () -> McpServerCard
     (make-mcpservercard "aikit-world-si-mcp" "/mcp/v2" t "none" "2026-07-28"))
 
-  ;; Builds the compact 24-verb progressive MCP 2026-07-28 tool catalog for full Comic Studio execution + AlienDB-on-R2.
+  ;; Builds the compact 26-verb progressive MCP 2026-07-28 tool catalog for full Comic Studio execution + AlienDB-on-R2.
   (def- default-tool-catalog () -> (pvec McpToolEntry)
     (let* ((c0 (pvec-empty))
            (c1 (pvec-push c0 (make-mcptoolentry "studio.projects.list" "listStudioEpisodes" t
@@ -126,9 +126,13 @@
            (c22 (pvec-push c21 (make-mcptoolentry "aliendb.r2.snapshot" "getAlienDbR2Snapshot" t
                                                   "Cold-replay verify AlienDB ADBW v3 + CRC32C on R2")))
            (c23 (pvec-push c22 (make-mcptoolentry "aliendb.lww.sync" "syncThreeTierLwwReplica" nil
-                                                  "Parallel 3-tier Last-Write-Wins sync (RAM, LocalStorage, R2)"))))
-      (pvec-push c23 (make-mcptoolentry "stage3d.pose14.solve" "solveStage3dPose14" t
-                                        "Solve physics-constrained 14-bone pose track with IK foot pinning and 4-check audit"))))
+                                                  "Parallel 3-tier Last-Write-Wins sync (RAM, LocalStorage, R2)")))
+           (c24 (pvec-push c23 (make-mcptoolentry "stage3d.pose14.solve" "solveStage3dPose14" t
+                                                  "Solve physics-constrained 14-bone pose track with IK foot pinning and 4-check audit")))
+           (c25 (pvec-push c24 (make-mcptoolentry "stage3d.springpolicy.compile" "compileStage3dSpringPolicy" t
+                                                  "Compile 16-keyframe choreography and spring-damper chain into <=1024B SP1 policy"))))
+      (pvec-push c25 (make-mcptoolentry "stage3d.hybridbridge.verify" "verifyStage3dHybridAsset" t
+                                        "Fail-closed 3-layer external partner-node asset manifest verification"))))
 
   ;; Builds the 10 declarative OpenAPI 3.1 -> AGUL / A2UI v0.8 surface bindings.
   (def- default-a2ui-surfaces () -> (pvec A2UiSurfaceDescriptor)

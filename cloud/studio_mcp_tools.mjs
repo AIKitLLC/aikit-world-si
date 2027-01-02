@@ -1,6 +1,6 @@
 /**
  * Stateless MCP 2026-07-28 tool execution handlers backed by Cloudflare R2,
- * Pure-Alien WASM, and shared validators (all 24 tools).
+ * Pure-Alien WASM, and shared validators (all 26 tools).
  */
 
 import {
@@ -420,7 +420,15 @@ export async function executeStudioTool(name, rawArgs, { env, wasmExports, getWa
       }
       return solved;
     }
+    case "stage3d.springpolicy.compile": {
+      const { compileSpringPolicy } = await import("./studio_spring_bridge.mjs");
+      return compileSpringPolicy(args);
+    }
+    case "stage3d.hybridbridge.verify": {
+      const { verifyHybridAsset } = await import("./studio_spring_bridge.mjs");
+      return verifyHybridAsset(args);
+    }
     default:
-      throw httpError(`Unknown MCP tool: '${name}'. Call tools/list or server/discover to inspect all 24 available tools.`, 400, -32601);
+      throw httpError(`Unknown MCP tool: '${name}'. Call tools/list or server/discover to inspect all 26 available tools.`, 400, -32601);
   }
 }

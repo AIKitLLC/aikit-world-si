@@ -22,6 +22,6 @@
     "cacheScope": "public",
     "ttlMs": 60000
   },
-  "toolCount": 24,
+  "toolCount": 26,
   "storageEngine": "AlienDB ADBW v3 + R2 LWW (In-Memory, LocalStorage, Server R2)"
 }

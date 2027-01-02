@@ -1,4 +1,4 @@
-;;; tests/ops_leaf_test.aln -- Zero-orphan native test suite for ALL 16 Pure-Alien leaf libraries under wasm/ops/.
+;;; tests/ops_leaf_test.aln -- Zero-orphan native test suite for ALL 18 Pure-Alien leaf libraries under wasm/ops/.
 ;;; Covers positive paths, off-by-one boundaries, sign/comparison flips, overflow guards, and invalid packets.
 
 (import result :as res)
@@ -18,6 +18,8 @@
 (import ops.comic_layer_stack :as lyr)
 (import ops.comic_story_graph :as story)
 (import ops.pose14_solver :as pose14)
+(import ops.springpolicy :as sp)
+(import ops.hybridbridge :as hb)
 
 (def- check ((label str) (ok bool) (pf (pair i64 i64))) -> (pair i64 i64) !io
   (if ok
@@ -544,9 +546,26 @@
                              (fx= (pose14/poseaudit-clips wa) 0)
                              (fx= (pose14/poseaudit-rom-errs wa) 0)))
                       pf65))
-         (passed (car pf66))
-         (failed (cdr pf66)))
-    (print (cat "[OPS-LEAF-TEST] 16 Pure-Alien leaf libraries: "
+         (pf67 (check "springpolicy-120f-bounded"
+                      (let* ((kfs (pvec-push (pvec-push (pvec-empty) (sp/make-keyframe 0 0 0 1000 400 0))
+                                             (sp/make-keyframe 1000 1 400 900 0 -200)))
+                             (p (sp/make-springparams 320 240 60 -9810 400 33))
+                             (rep (sp/run-spring-policy kfs 8 60 p)))
+                        (and (sp/policyreport-valid rep)
+                             (sp/policyreport-energy-bounded rep)
+                             (fx<= (sp/policyreport-policy-bytes rep) 1024)))
+                      pf66))
+         (pf68 (check "hybridbridge-ok-and-ssrf-block"
+                      (let* ((sha "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
+                             (v-ok (hb/verify-asset-manifest (hb/make-assetmanifest "comfyui" "https://cdn.example.com/a.png" sha "image/png" "89504e47" 4096 512 512 0 "CC-BY-4.0" "ok")))
+                             (v-no (hb/verify-asset-manifest (hb/make-assetmanifest "comfyui" "https://169.254.169.254/meta" sha "image/png" "89504e47" 4096 512 512 0 "CC-BY-4.0" "bad"))))
+                        (and (hb/bridgeverdict-ok v-ok)
+                             (not (hb/bridgeverdict-ok v-no))
+                             (equal (hb/bridgeverdict-error-code v-no) "BRIDGE_SSRF_BLOCKED")))
+                      pf67))
+         (passed (car pf68))
+         (failed (cdr pf68)))
+    (print (cat "[OPS-LEAF-TEST] 18 Pure-Alien leaf libraries: "
                 (number-to-string passed) " passed, "
                 (number-to-string failed) " failed"))
     (if (fx= failed 0) 0 1)))

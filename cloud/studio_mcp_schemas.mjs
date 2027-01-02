@@ -1,5 +1,5 @@
 /**
- * Declarative tool catalog (24 stateless MCP 2026-07-28 tools) with crisp descriptions,
+ * Declarative tool catalog (26 stateless MCP 2026-07-28 tools) with crisp descriptions,
  * per-property descriptions/constraints/enums, accurate annotations, and outputSchema.
  */
 
@@ -444,39 +444,78 @@ export const MCP_TOOLS = Object.freeze([
   },
   {
     name: "stage3d.pose14.solve",
-    title: "Solve Physics-Constrained 14-Bone Pose Track",
-    description: "Deterministic zero-GPU 14-bone pose & secondary-motion solver (anatomical ROM clamps, 2-bone IK foot pinning, hip-led chest counter-rotation, damped pendulum prop lag, 4-check motion audit & .pipe snippets). Core Principles v1.0 SKY/WHY aligned (AIKitLLC/lumilink-be#8033). Pass summaryOnly:true for compact audit + digest.",
+    title: "Solve 14-Bone Pose Track",
+    description: "Zero-GPU 14-bone pose & secondary-motion solver (ROM clamps, 2-bone IK foot pinning, counter-rotation, pendulum prop lag, 4-check audit & .pipe; #8033). Pass summaryOnly:true for compact digest.",
     annotations: READ_ANN,
     inputSchema: {
       type: "object",
       properties: {
-        preset: { type: "string", enum: ["walk_cycle", "lantern_swing", "front_kick_impact", "idle_breathe"], description: "Kinematic motion preset (default walk_cycle)." },
-        scale: { type: "number", minimum: 0.4, maximum: 2.5, description: "Actor rig scale multiplier (default 1.0)." },
-        fps: { type: "integer", minimum: 1, maximum: 60, description: "Frame rate capped at 60 fps (default 30)." },
-        duration_s: { type: "number", minimum: 0.1, maximum: 12, description: "Clip duration in seconds (default 2.0, 1.5 for front_kick_impact)." },
-        frameCount: { type: "integer", minimum: 4, maximum: 360, description: "Optional explicit frame count capped at 360." },
-        prop_length_m: { type: "number", minimum: 0.1, maximum: 2.5, description: "Hanging prop pendulum length in meters (default 0.45)." },
-        impact_t_s: { type: "number", minimum: 0, description: "Optional exact impact timestamp in seconds." },
-        loop: { type: "boolean", description: "Whether to verify seamless loop wraparound." },
-        include_pipe: { type: "boolean", description: "Include bob-alien .pipe keyframe snippets (default true)." },
-        summaryOnly: { type: "boolean", description: "Return compact audit, impact_frame, prop_peak_lag_frames & digest without full frame array." }
+        preset: { type: "string", enum: ["walk_cycle", "lantern_swing", "front_kick_impact", "idle_breathe"] },
+        scale: { type: "number", minimum: 0.4, maximum: 2.5 },
+        fps: { type: "integer", minimum: 1, maximum: 60 },
+        duration_s: { type: "number", minimum: 0.1, maximum: 12 },
+        frameCount: { type: "integer", minimum: 4, maximum: 360 },
+        prop_length_m: { type: "number", minimum: 0.1, maximum: 2.5 },
+        impact_t_s: { type: "number", minimum: 0 },
+        loop: { type: "boolean" },
+        include_pipe: { type: "boolean" },
+        summaryOnly: { type: "boolean" }
       }
     },
     outputSchema: {
       type: "object",
-      properties: {
-        schema: { type: "string" },
-        preset: { type: "string" },
-        fps: { type: "integer" },
-        frameCount: { type: "integer" },
-        impact_frame: { type: "integer" },
-        prop_peak_lag_frames: { type: "integer" },
-        audit: { type: "object" },
-        pipe_snippets: { type: "array" },
-        digestSha256: { type: "string" },
-        corePrinciples: { type: "object" }
-      },
+      properties: { schema: { type: "string" }, preset: { type: "string" }, fps: { type: "integer" }, frameCount: { type: "integer" }, impact_frame: { type: "integer" }, prop_peak_lag_frames: { type: "integer" }, audit: { type: "object" }, pipe_snippets: { type: "array" }, digestSha256: { type: "string" }, corePrinciples: { type: "object" } },
       required: ["schema", "preset", "fps", "frameCount", "audit", "digestSha256", "corePrinciples"]
+    }
+  },
+  {
+    name: "stage3d.springpolicy.compile",
+    title: "Compile Spring Policy",
+    description: "Compile 1..16 keyframes + <=32-node spring chain into <=1024 B SP1 envelope & energy-bounded sim (#8033).",
+    annotations: READ_ANN,
+    inputSchema: {
+      type: "object",
+      properties: {
+        keyframes: { type: "array", maxItems: 16 },
+        nodeCount: { type: "integer", minimum: 1, maximum: 32 },
+        frameCount: { type: "integer", minimum: 1, maximum: 600 },
+        params: { type: "object" },
+        includeTrajectory: { type: "boolean" },
+        summaryOnly: { type: "boolean" }
+      }
+    },
+    outputSchema: {
+      type: "object",
+      properties: { valid: { type: "boolean" }, policy_envelope: { type: "string" }, policy_bytes: { type: "integer" }, checksum_u32: { type: "integer" }, energy_bounded: { type: "boolean" } },
+      required: ["valid", "policy_envelope", "policy_bytes", "checksum_u32", "energy_bounded"]
+    }
+  },
+  {
+    name: "stage3d.hybridbridge.verify",
+    title: "Verify Hybrid Asset",
+    description: "Fail-closed 3-layer verifier for ComfyUI/Runway/Meshy/BlenderMCP assets: SHA-256, MIME/magic-hex, SSRF, path/leak & DoS caps (#8033).",
+    annotations: READ_ANN,
+    inputSchema: {
+      type: "object",
+      required: ["provider", "uri", "sha256", "mime_type", "magic_hex", "byte_size", "license_tag"],
+      properties: {
+        provider: { type: "string", enum: ["comfyui", "runway", "meshy", "blender_mcp", "custom_signed"] },
+        uri: { type: "string", maxLength: 512 },
+        sha256: { type: "string", minLength: 64, maxLength: 64 },
+        mime_type: { type: "string", enum: ["image/png", "image/jpeg", "image/webp", "model/gltf-binary", "video/mp4"] },
+        magic_hex: { type: "string", minLength: 6, maxLength: 64 },
+        byte_size: { type: "integer", minimum: 1, maximum: 67108864 },
+        width: { type: "integer", minimum: 0, maximum: 4096 },
+        height: { type: "integer", minimum: 0, maximum: 4096 },
+        triangle_count: { type: "integer", minimum: 0, maximum: 250000 },
+        license_tag: { type: "string", minLength: 1, maxLength: 64 },
+        note: { type: "string", maxLength: 240 }
+      }
+    },
+    outputSchema: {
+      type: "object",
+      properties: { ok: { type: "boolean" }, errorCode: { type: "string" }, providerId: { type: "integer" }, riskFlags: { type: "integer" } },
+      required: ["ok", "errorCode", "providerId", "riskFlags"]
     }
   }
 ]);
