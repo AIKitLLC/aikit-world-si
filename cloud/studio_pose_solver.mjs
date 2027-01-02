@@ -57,15 +57,18 @@ function poseErr(code, message, status = 400) {
 }
 
 function v3Dist(a, b) {
-  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
+  return Math.sqrt(dx * dx + dy * dy + dz * dz);
 }
 
 function pointSegDist3(p, a, b) {
   const abx = b[0] - a[0], aby = b[1] - a[1], abz = b[2] - a[2];
   const l2 = abx * abx + aby * aby + abz * abz;
   if (l2 <= 1e-12) return v3Dist(p, a);
-  const t = clamp(((p[0] - a[0]) * abx + (p[1] - a[1]) * aby + (p[2] - a[2]) * abz) / l2, 0, 1);
-  return Math.hypot(p[0] - (a[0] + abx * t), p[1] - (a[1] + aby * t), p[2] - (a[2] + abz * t));
+  const rawT = ((p[0] - a[0]) * abx + (p[1] - a[1]) * aby + (p[2] - a[2]) * abz) / l2;
+  const t = rawT < 0 ? 0 : rawT > 1 ? 1 : rawT;
+  const dx = p[0] - (a[0] + abx * t), dy = p[1] - (a[1] + aby * t), dz = p[2] - (a[2] + abz * t);
+  return Math.sqrt(dx * dx + dy * dy + dz * dz);
 }
 
 const ROM_LIST = Object.freeze(BONE_NAMES_14.map((k) => ROM_LIMITS_14[k]));
@@ -101,6 +104,42 @@ export function isJointInRom(joint, angles) {
     roll >= lim.roll[0] - 1e-6 && roll <= lim.roll[1] + 1e-6;
 }
 
+function solveTwoBoneIkRaw(hx, hy, hz, tx, ty, tz, l1, l2, bx, by, bz) {
+  const vx = tx - hx, vy = ty - hy, vz = tz - hz;
+  const rawD = Math.sqrt(vx * vx + vy * vy + vz * vz);
+  const minD = Math.abs(l1 - l2) + 1e-4;
+  const maxD = l1 + l2 - 1e-4;
+  const d = rawD < minD ? minD : rawD > maxD ? maxD : rawD;
+  const ux = rawD > 1e-6 ? vx / rawD : 0;
+  const uy = rawD > 1e-6 ? vy / rawD : 0;
+  const uz = rawD > 1e-6 ? vz / rawD : -1;
+
+  const rawCosH = (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d);
+  const cosH = rawCosH < -1 ? -1 : rawCosH > 1 ? 1 : rawCosH;
+  const sinH = Math.sqrt(cosH * cosH >= 1 ? 0 : 1 - cosH * cosH);
+  const rawCosK = (l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2);
+  const cosK = rawCosK < -1 ? -1 : rawCosK > 1 ? 1 : rawCosK;
+  const rawKneeDeg = (Math.PI - Math.acos(cosK)) * RAD2DEG;
+  const kneeDeg = rawKneeDeg < 0 ? 0 : rawKneeDeg > 140 ? 140 : rawKneeDeg;
+
+  const dotB = bx * ux + by * uy + bz * uz;
+  let px = bx - dotB * ux, py = by - dotB * uy, pz = bz - dotB * uz;
+  const pLen = Math.sqrt(px * px + py * py + pz * pz);
+  if (pLen > 1e-6) { px /= pLen; py /= pLen; pz /= pLen; }
+  else { px = 0; py = -1; pz = 0; }
+
+  const along = l1 * cosH, perp = l1 * sinH;
+  const knee = [
+    r4(hx + ux * along + px * perp),
+    r4(hy + uy * along + py * perp),
+    r4(hz + uz * along + pz * perp)
+  ];
+  const ankle = rawD <= maxD
+    ? [r4(tx), r4(ty), r4(tz)]
+    : [r4(hx + ux * maxD), r4(hy + uy * maxD), r4(hz + uz * maxD)];
+  return { knee, ankle, kneeDeg: r3(kneeDeg), reachClamped: rawD > maxD };
+}
+
 /**
  * Analytic Law-of-Cosines 2-bone IK solver pinning ankle to ankleTarget within reach.
  */
@@ -111,36 +150,7 @@ export function solveTwoBoneIk(hip, ankleTarget, l1, l2, bendDir = [0, -1, 0]) {
       !isFin(l1) || !isFin(l2) || l1 <= 0 || l2 <= 0) {
     throw poseErr("POSE14_INVALID_IK", "solveTwoBoneIk requires finite 3D vectors and positive l1, l2");
   }
-  const vx = ankleTarget[0] - hip[0], vy = ankleTarget[1] - hip[1], vz = ankleTarget[2] - hip[2];
-  const rawD = Math.hypot(vx, vy, vz);
-  const minD = Math.abs(l1 - l2) + 1e-4;
-  const maxD = l1 + l2 - 1e-4;
-  const d = clamp(rawD, minD, maxD);
-  const ux = rawD > 1e-6 ? vx / rawD : 0;
-  const uy = rawD > 1e-6 ? vy / rawD : 0;
-  const uz = rawD > 1e-6 ? vz / rawD : -1;
-
-  const cosH = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1);
-  const sinH = Math.sqrt(Math.max(0, 1 - cosH * cosH));
-  const cosK = clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1);
-  const kneeDeg = clamp((Math.PI - Math.acos(cosK)) * RAD2DEG, 0, 140);
-
-  const dotB = bendDir[0] * ux + bendDir[1] * uy + bendDir[2] * uz;
-  let px = bendDir[0] - dotB * ux, py = bendDir[1] - dotB * uy, pz = bendDir[2] - dotB * uz;
-  const pLen = Math.hypot(px, py, pz);
-  if (pLen > 1e-6) { px /= pLen; py /= pLen; pz /= pLen; }
-  else { px = 0; py = -1; pz = 0; }
-
-  const along = l1 * cosH, perp = l1 * sinH;
-  const knee = [
-    r4(hip[0] + ux * along + px * perp),
-    r4(hip[1] + uy * along + py * perp),
-    r4(hip[2] + uz * along + pz * perp)
-  ];
-  const ankle = rawD <= maxD
-    ? [r4(ankleTarget[0]), r4(ankleTarget[1]), r4(ankleTarget[2])]
-    : [r4(hip[0] + ux * maxD), r4(hip[1] + uy * maxD), r4(hip[2] + uz * maxD)];
-  return { knee, ankle, kneeDeg: r3(kneeDeg), reachClamped: rawD > maxD };
+  return solveTwoBoneIkRaw(hip[0], hip[1], hip[2], ankleTarget[0], ankleTarget[1], ankleTarget[2], l1, l2, bendDir[0], bendDir[1], bendDir[2]);
 }
 
 // Pure-JS sync SHA-256 over Uint8Array (zero Node Buffer calls — Cloudflare Worker safe)
@@ -258,8 +268,6 @@ function stepPendulumSub(state, aHand, lengthM, damping, dt, substeps = 4) {
   return { theta: th, omega: om };
 }
 
-const POLE_FWD = Object.freeze([0, -1, 0]);
-
 function buildArmBones(chestPos, cC, sC, sc, sideSign, shPitch, elPitch) {
   const sx = sideSign * 0.21 * sc;
   const sh = [r4(chestPos[0] + sx * cC), r4(chestPos[1] + sx * sC), r4(chestPos[2] + 0.08 * sc)];
@@ -370,8 +378,8 @@ function buildSkeletonFrame(preset, idx, frameCount, fps, sc, impactFrame) {
   const chestRad = (hipsA.yaw + chestA.yaw) * DEG2RAD;
   const cC = Math.cos(chestRad), sC = Math.sin(chestRad);
   const hipOff = 0.11 * sc;
-  const ikL = solveTwoBoneIk([hipPos[0] + hipOff * cH, hipPos[1] + hipOff * sH, hipPos[2]], lFootTgt, l1, l2, POLE_FWD);
-  const ikR = solveTwoBoneIk([hipPos[0] - hipOff * cH, hipPos[1] - hipOff * sH, hipPos[2]], rFootTgt, l1, l2, POLE_FWD);
+  const ikL = solveTwoBoneIkRaw(hipPos[0] + hipOff * cH, hipPos[1] + hipOff * sH, hipPos[2], lFootTgt[0], lFootTgt[1], lFootTgt[2], l1, l2, 0, -1, 0);
+  const ikR = solveTwoBoneIkRaw(hipPos[0] - hipOff * cH, hipPos[1] - hipOff * sH, hipPos[2], rFootTgt[0], rFootTgt[1], rFootTgt[2], l1, l2, 0, -1, 0);
 
   const angles = {
     hips: hipsA,
@@ -442,10 +450,18 @@ export function auditMotionTrack(frames, bounds = {}) {
     const f = frames[i];
     const b = f?.bones || {};
     const a = f?.angles || {};
-    for (let j = 0; j < BONE_NAMES_14.length; j++) {
+    for (let j = 0; j < 14; j++) {
       const bn = BONE_NAMES_14[j];
-      if (a[bn] && !isJointInRom(bn, a[bn])) {
-        romViolations.push({ frame: i, bone: bn, angles: a[bn] });
+      const ab = a[bn];
+      if (ab) {
+        const lim = ROM_LIST[j];
+        const { pitch, yaw, roll } = ab;
+        if (!(isFin(pitch) && isFin(yaw) && isFin(roll) &&
+              pitch >= lim.pitch[0] - 1e-6 && pitch <= lim.pitch[1] + 1e-6 &&
+              yaw >= lim.yaw[0] - 1e-6 && yaw <= lim.yaw[1] + 1e-6 &&
+              roll >= lim.roll[0] - 1e-6 && roll <= lim.roll[1] + 1e-6)) {
+          romViolations.push({ frame: i, bone: bn, angles: ab });
+        }
       }
     }
     if (i > 0) {
