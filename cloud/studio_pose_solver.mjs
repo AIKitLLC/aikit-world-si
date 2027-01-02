@@ -68,8 +68,9 @@ function pointSegDist3(p, a, b) {
   return Math.hypot(p[0] - (a[0] + abx * t), p[1] - (a[1] + aby * t), p[2] - (a[2] + abz * t));
 }
 
-function romObj(joint, p, y, r) {
-  const lim = ROM_LIMITS_14[joint];
+const ROM_LIST = Object.freeze(BONE_NAMES_14.map((k) => ROM_LIMITS_14[k]));
+
+function romObj(lim, p, y, r) {
   return {
     pitch: r3(clamp(p, lim.pitch[0], lim.pitch[1])),
     yaw:   r3(clamp(y, lim.yaw[0], lim.yaw[1])),
@@ -207,7 +208,8 @@ function digestPoseTrack(headerStr, frames, pipeSnippets) {
   const headBytes = TE.encode(headerStr);
   const pipeText = pipeSnippets.map((s) => s.pipe).join("\n");
   const pipeBytes = TE.encode(pipeText);
-  const kinBytesLen = frames.length * 88 * 4;
+  // Fold each frame's full 14-bone positions + 14-bone angles + pendulum into 16 deterministic bytes, then SHA-256.
+  const kinBytesLen = frames.length * 16;
   const totalLen = headBytes.length + kinBytesLen + pipeBytes.length;
   const padLen = (totalLen + 9 + 63) & ~63;
   const out = ensureShaScratch(padLen);
@@ -217,22 +219,29 @@ function digestPoseTrack(headerStr, frames, pipeSnippets) {
   for (let i = 0; i < frames.length; i++) {
     const f = frames[i];
     const fb = f.bones, fa = f.angles;
+    let h1 = (0x811c9dc5 ^ i) >>> 0;
+    let h2 = (0x9e3779b9 + i * 2654435761) >>> 0;
+    let h3 = 0x85ebca6b;
+    let h4 = 0xc2b2ae35;
     for (let j = 0; j < 14; j++) {
       const bn = BONE_NAMES_14[j];
       const bp = fb[bn];
-      dv.setInt32(off, (bp[0] * 10000) | 0, true); off += 4;
-      dv.setInt32(off, (bp[1] * 10000) | 0, true); off += 4;
-      dv.setInt32(off, (bp[2] * 10000) | 0, true); off += 4;
       const ba = fa[bn];
-      dv.setInt32(off, (ba.pitch * 1000) | 0, true); off += 4;
-      dv.setInt32(off, (ba.yaw * 1000) | 0, true); off += 4;
-      dv.setInt32(off, (ba.roll * 1000) | 0, true); off += 4;
+      h1 = Math.imul(h1 ^ ((bp[0] * 10000) | 0), 0x01000193) >>> 0;
+      h2 = Math.imul(h2 ^ ((bp[1] * 10000) | 0), 0x01000193) >>> 0;
+      h3 = Math.imul(h3 ^ ((bp[2] * 10000) | 0), 0x01000193) >>> 0;
+      h4 = Math.imul(h4 ^ (((ba.pitch * 1000) | 0) ^ (((ba.yaw * 1000) | 0) << 11) ^ (((ba.roll * 1000) | 0) << 21)), 0x01000193) >>> 0;
     }
     const p = f.prop_pendulum;
-    dv.setInt32(off, (p.theta_rad * 10000) | 0, true); off += 4;
-    dv.setInt32(off, (p.omega_rad_s * 10000) | 0, true); off += 4;
-    dv.setInt32(off, (p.bob_pos[1] * 10000) | 0, true); off += 4;
-    dv.setInt32(off, (p.bob_pos[2] * 10000) | 0, true); off += 4;
+    h1 = Math.imul(h1 ^ ((p.theta_rad * 10000) | 0), 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ ((p.omega_rad_s * 10000) | 0), 0x01000193) >>> 0;
+    h3 = Math.imul(h3 ^ ((p.bob_pos[1] * 10000) | 0), 0x01000193) >>> 0;
+    h4 = Math.imul(h4 ^ ((p.bob_pos[2] * 10000) | 0), 0x01000193) >>> 0;
+    dv.setUint32(off, h1, true);
+    dv.setUint32(off + 4, h2, true);
+    dv.setUint32(off + 8, h3, true);
+    dv.setUint32(off + 12, h4, true);
+    off += 16;
   }
   out.set(pipeBytes, off);
   return sha256HexSyncInPlace(totalLen);
@@ -349,12 +358,12 @@ function buildSkeletonFrame(preset, idx, frameCount, fps, sc, impactFrame) {
     rElbowPitch = 18 - 3 * armBr;
   }
 
-  const hipsA = romObj("hips", hipPitch, hipYaw, hipRoll);
-  const chestA = romObj("chest", chestPitch, chestYaw, chestRoll);
-  const lShA = romObj("l_shoulder", lArmPitch, 12, 14);
-  const lElA = romObj("l_elbow", lElbowPitch, 0, 0);
-  const rShA = romObj("r_shoulder", rArmPitch, -12, -14);
-  const rElA = romObj("r_elbow", rElbowPitch, 0, 0);
+  const hipsA = romObj(ROM_LIST[0], hipPitch, hipYaw, hipRoll);
+  const chestA = romObj(ROM_LIST[1], chestPitch, chestYaw, chestRoll);
+  const lShA = romObj(ROM_LIST[4], lArmPitch, 12, 14);
+  const lElA = romObj(ROM_LIST[5], lElbowPitch, 0, 0);
+  const rShA = romObj(ROM_LIST[7], rArmPitch, -12, -14);
+  const rElA = romObj(ROM_LIST[8], rElbowPitch, 0, 0);
 
   const hipRad = hipsA.yaw * DEG2RAD;
   const cH = Math.cos(hipRad), sH = Math.sin(hipRad);
@@ -367,18 +376,18 @@ function buildSkeletonFrame(preset, idx, frameCount, fps, sc, impactFrame) {
   const angles = {
     hips: hipsA,
     chest: chestA,
-    neck: romObj("neck", -chestPitch * 0.35, -chestYaw * 0.45, 0),
-    head: romObj("head", -chestPitch * 0.25, -chestYaw * 0.35, 0),
+    neck: romObj(ROM_LIST[2], -chestPitch * 0.35, -chestYaw * 0.45, 0),
+    head: romObj(ROM_LIST[3], -chestPitch * 0.25, -chestYaw * 0.35, 0),
     l_shoulder: lShA,
     l_elbow: lElA,
-    l_hand: romObj("l_hand", -lElbowPitch * 0.2, 0, 0),
+    l_hand: romObj(ROM_LIST[6], -lElbowPitch * 0.2, 0, 0),
     r_shoulder: rShA,
     r_elbow: rElA,
-    r_hand: romObj("r_hand", -rElbowPitch * 0.2, 0, 0),
-    l_knee: romObj("l_knee", ikL.kneeDeg, 0, 0),
-    l_foot: romObj("l_foot", -ikL.kneeDeg * 0.22, 0, 0),
-    r_knee: romObj("r_knee", ikR.kneeDeg, 0, 0),
-    r_foot: romObj("r_foot", -ikR.kneeDeg * 0.22, 0, 0)
+    r_hand: romObj(ROM_LIST[9], -rElbowPitch * 0.2, 0, 0),
+    l_knee: romObj(ROM_LIST[10], ikL.kneeDeg, 0, 0),
+    l_foot: romObj(ROM_LIST[11], -ikL.kneeDeg * 0.22, 0, 0),
+    r_knee: romObj(ROM_LIST[12], ikR.kneeDeg, 0, 0),
+    r_foot: romObj(ROM_LIST[13], -ikR.kneeDeg * 0.22, 0, 0)
   };
 
   const chestPos = [r4(hipPos[0]), r4(hipPos[1] + Math.sin(chestA.pitch * DEG2RAD) * 0.08 * sc), r4(hipPos[2] + 0.38 * sc)];
@@ -404,7 +413,7 @@ function buildSkeletonFrame(preset, idx, frameCount, fps, sc, impactFrame) {
     impact_event: impactFrame >= 0 && idx === impactFrame,
     bones,
     angles,
-    prop_anchor: propAnchor
+    prop_pendulum: null
   };
 }
 
@@ -596,9 +605,10 @@ export function evaluatePoseTrack(spec = {}, fpsArg, frameCountArg) {
     impactFrame = Math.min(frameCount - 1, Math.max(0, Math.round(0.65 * fps)));
   }
 
-  const rawFrames = new Array(frameCount);
+  const propAnchorBone = preset === "front_kick_impact" ? "l_hand" : "r_hand";
+  const frames = new Array(frameCount);
   for (let i = 0; i < frameCount; i++) {
-    rawFrames[i] = buildSkeletonFrame(preset, i, frameCount, fps, scale, impactFrame);
+    frames[i] = buildSkeletonFrame(preset, i, frameCount, fps, scale, impactFrame);
   }
 
   // Compute hand acceleration along forward (-Y) axis and integrate damped pendulum ODE
@@ -607,8 +617,7 @@ export function evaluatePoseTrack(spec = {}, fpsArg, frameCountArg) {
   const handY = new Float64Array(frameCount);
   const handAcc = new Float64Array(frameCount);
   for (let i = 0; i < frameCount; i++) {
-    const anchor = rawFrames[i].prop_anchor;
-    handY[i] = rawFrames[i].bones[anchor][1];
+    handY[i] = frames[i].bones[propAnchorBone][1];
   }
   for (let i = 0; i < frameCount; i++) {
     const prevIdx = loop ? (i - 1 + frameCount) % frameCount : Math.max(0, i - 1);
@@ -623,7 +632,6 @@ export function evaluatePoseTrack(spec = {}, fpsArg, frameCountArg) {
       pend = stepPendulumSub(pend, handAcc[i], propLengthM, damping, dt);
     }
   }
-  const frames = new Array(frameCount);
   let handTurnFrame = -1, handMaxAbsY = -1;
   for (let i = 0; i < frameCount; i++) {
     const ay = Math.abs(handY[i]);
@@ -631,30 +639,22 @@ export function evaluatePoseTrack(spec = {}, fpsArg, frameCountArg) {
   }
   for (let i = 0; i < frameCount; i++) {
     pend = stepPendulumSub(pend, handAcc[i], propLengthM, damping, dt);
-    const rf = rawFrames[i];
-    const anchorPos = rf.bones[rf.prop_anchor];
-    const bobPos = [
-      r4(anchorPos[0] + Math.sin(pend.theta) * 0.12 * propLengthM),
-      r4(anchorPos[1] + Math.sin(pend.theta) * propLengthM),
-      r4(Math.max(0.05, anchorPos[2] - Math.cos(pend.theta) * propLengthM))
-    ];
-    frames[i] = {
-      frame: rf.frame,
-      t_s: rf.t_s,
-      planted_foot: rf.planted_foot,
-      impact_event: rf.impact_event,
-      bones: rf.bones,
-      angles: rf.angles,
-      prop_pendulum: {
-        anchor_bone: rf.prop_anchor,
-        anchor_pos: anchorPos,
-        bob_pos: bobPos,
-        length_m: r3(propLengthM),
-        theta_rad: r4(pend.theta),
-        theta_deg: r3(pend.theta * RAD2DEG),
-        omega_rad_s: r4(pend.omega),
-        a_hand_m_s2: r3(handAcc[i])
-      }
+    const rf = frames[i];
+    const anchorPos = rf.bones[propAnchorBone];
+    const sinTh = Math.sin(pend.theta), cosTh = Math.cos(pend.theta);
+    rf.prop_pendulum = {
+      anchor_bone: propAnchorBone,
+      anchor_pos: anchorPos,
+      bob_pos: [
+        r4(anchorPos[0] + sinTh * 0.12 * propLengthM),
+        r4(anchorPos[1] + sinTh * propLengthM),
+        r4(Math.max(0.05, anchorPos[2] - cosTh * propLengthM))
+      ],
+      length_m: r3(propLengthM),
+      theta_rad: r4(pend.theta),
+      theta_deg: r3(pend.theta * RAD2DEG),
+      omega_rad_s: r4(pend.omega),
+      a_hand_m_s2: r3(handAcc[i])
     };
   }
 
