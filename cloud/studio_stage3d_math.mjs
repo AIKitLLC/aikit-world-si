@@ -106,6 +106,12 @@ export function pipePoseFor(pose) {
   return `hips=(0, 0, 14), spine=(4, 0, 0), arm_l=(0, -22, 0), forearm_l=(20, -30, 0), arm_r=(0, 18, 0), forearm_r=(10, 12, 0)`;
 }
 
+const isFiniteVec3 = (v) =>
+  Array.isArray(v) && v.length === 3 &&
+  typeof v[0] === "number" && Number.isFinite(v[0]) &&
+  typeof v[1] === "number" && Number.isFinite(v[1]) &&
+  typeof v[2] === "number" && Number.isFinite(v[2]);
+
 export function projectStageKeypoints2d(stage3d, panelIndex = 1, width = STAGE3D_VIEWBOX_W, height = STAGE3D_VIEWBOX_H, options = {}) {
   const w = Math.max(64, Math.min(2048, Math.round(Number(width) || STAGE3D_VIEWBOX_W)));
   const h = Math.max(64, Math.min(2048, Math.round(Number(height) || STAGE3D_VIEWBOX_H)));
@@ -149,8 +155,12 @@ export function projectStageKeypoints2d(stage3d, panelIndex = 1, width = STAGE3D
     for (let bi = 0; bi < BASE_RIG_ENTRIES.length; bi++) {
       const entry = BASE_RIG_ENTRIES[bi];
       const bName = entry[0];
-      const lp = over[bName] || entry[1];
-      const useSc = actorPoseFrame?.bones ? 1 : sc;
+      const rawBone = over && typeof over === "object" ? over[bName] : null;
+      const validPoseBone = Boolean(actorPoseFrame?.bones && isFiniteVec3(rawBone));
+      const lp = validPoseBone
+        ? [clampNum(rawBone[0], -50, 50, entry[1][0]), clampNum(rawBone[1], -50, 50, entry[1][1]), clampNum(rawBone[2], -50, 50, entry[1][2])]
+        : (isFiniteVec3(rawBone) ? rawBone : entry[1]);
+      const useSc = validPoseBone ? 1 : sc;
       const dx = (lp[0] * cy - lp[1] * sy) * useSc + apx - cx;
       const dy = (lp[0] * sy + lp[1] * cy) * useSc + apy - cy0;
       const dz = lp[2] * useSc + apz - cz;
@@ -164,8 +174,9 @@ export function projectStageKeypoints2d(stage3d, panelIndex = 1, width = STAGE3D
       if (py > maxY) maxY = py;
     }
     let propBbox = null;
-    if (actorPoseFrame?.prop_pendulum?.bob_pos) {
-      const bp = actorPoseFrame.prop_pendulum.bob_pos;
+    const rawBob = actorPoseFrame?.prop_pendulum?.bob_pos;
+    if (isFiniteVec3(rawBob)) {
+      const bp = [clampNum(rawBob[0], -50, 50, 0), clampNum(rawBob[1], -50, 50, 0), clampNum(rawBob[2], -50, 50, 0)];
       const dx = (bp[0] * cy - bp[1] * sy) + apx - cx;
       const dy = (bp[0] * sy + bp[1] * cy) + apy - cy0;
       const dz = bp[2] + apz - cz;

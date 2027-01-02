@@ -116,6 +116,50 @@ const kp = projectStageKeypoints2d(stage3d, 1, 360, 220, { poseTrack: lantern, f
 assert.ok(Array.isArray(kp.propBboxes) && kp.propBboxes.length === 1, "projectStageKeypoints2d must project swinging propBbox");
 assert.ok(kp.safeBubbleBands.length >= 1, "safeBubbleBands must be computed");
 
+// 6b. Security & robustness regression: malicious/malformed poseTrack must NOT inject .pipe lines, crash (500), or propagate NaN
+const evilPoseTrack = {
+  frames: [{
+    frame: "0)\nevil_box = box(99,99,99)",
+    t_s: "1.0\nrender()",
+    angles: { hips: { pitch: "0), evil = box(1)" } }, // partial angles + string injection
+    bones: { head: [Number.NaN, Number.POSITIVE_INFINITY, 1], hips: "not-a-vec3", l_foot: [1, 2] },
+    prop_pendulum: { anchor_pos: "bad-anchor", bob_pos: [Number.NaN, Number.NEGATIVE_INFINITY, 0] }
+  }]
+};
+const safePipe = compileBobPipeScript({ episodeId: "pose14-test-ep" }, stage3d, 1, { poseTrack: evilPoseTrack, frameIndex: 0 });
+assert.ok(!safePipe.includes("evil"), "Untrusted poseTrack must never inject .pipe DSL identifiers");
+assert.ok(!safePipe.includes("NaN"), "Untrusted poseTrack must never emit NaN in .pipe");
+assert.ok(!safePipe.includes("_prop_pendulum"), "Malformed prop_pendulum must be omitted cleanly");
+const safeKp = projectStageKeypoints2d(stage3d, 1, 360, 220, { poseTrack: evilPoseTrack, frameIndex: 0 });
+assert.ok(!JSON.stringify(safeKp).includes("NaN") && !JSON.stringify(safeKp).includes("null"), "Malformed poseTrack must never poison keypoints2d/safeBubbleBands with NaN");
+assert.ok(Number.isFinite(safeKp.actors[0].headBbox.x) && Number.isFinite(safeKp.safeBubbleBands[0].score), "headBbox & safeBubbleBands must remain finite");
+
+// Also verify over HTTP POST /v1/studio/episodes/cyber-lotus-ep01/stage3d/compile (zero 500 crash)
+const evilHttpCompile = await handleWorldRequest(
+  new Request("https://aikit.local/v1/studio/episodes/cyber-lotus-ep01/stage3d/compile", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      panelIndex: 1,
+      frameIndex: 0,
+      poseTrack: {
+        frames: [{
+          frame: "9\nevil_inject = box(1,1,1)",
+          t_s: "2\nrender()",
+          angles: { hips: { pitch: "1), evil=box(1)" } },
+          bones: { head: [null, "bad", 1.5] },
+          prop_pendulum: { anchor_pos: "oops", bob_pos: ["bad", 0, 1] }
+        }]
+      }
+    })
+  }),
+  { ALIENDB_R2: null }, {}, null
+);
+assert.equal(evilHttpCompile.status, 200, "Malformed/malicious poseTrack on /stage3d/compile must return 200 sanitized, never 500");
+const evilHttpJson = await evilHttpCompile.json();
+assert.ok(!evilHttpJson.bobPipeScript.includes("evil"), "HTTP /stage3d/compile must neutralize .pipe injection");
+assert.ok(!JSON.stringify(evilHttpJson.keypoints2d).includes("NaN"), "HTTP /stage3d/compile must never emit NaN keypoints");
+
 // 7. Worker HTTP route POST /v1/stage3d/pose-solve + DoS caps + MCP tool stage3d.pose14.solve
 const httpRes = await handleWorldRequest(
   new Request("https://aikit.local/v1/stage3d/pose-solve", {

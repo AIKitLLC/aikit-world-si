@@ -193,6 +193,18 @@ export async function putStage3d(r2Bucket, epId, body, episode) {
   return { source: r2Bucket ? "r2" : "memory", key: stage3dKey(safeId), stage3d };
 }
 
+const isFiniteVec3 = (v) =>
+  Array.isArray(v) && v.length === 3 &&
+  typeof v[0] === "number" && Number.isFinite(v[0]) &&
+  typeof v[1] === "number" && Number.isFinite(v[1]) &&
+  typeof v[2] === "number" && Number.isFinite(v[2]);
+
+const safePoseAngle = (angles, bone, axis) => {
+  const raw = angles && typeof angles === "object" && angles[bone] && typeof angles[bone] === "object"
+    ? angles[bone][axis] : undefined;
+  return typeof raw === "number" && Number.isFinite(raw) ? r3(clampNum(raw, -180, 180, 0)) : 0;
+};
+
 export function compileBobPipeScript(episode, stage3d, panelIndex = 1, options = {}) {
   const panels = Array.isArray(stage3d?.panels) ? stage3d.panels : [];
   const p = panels.find((x) => Number(x.panelIndex) === Number(panelIndex)) || panels[0];
@@ -201,12 +213,15 @@ export function compileBobPipeScript(episode, stage3d, panelIndex = 1, options =
   const lgt = stage3d.lighting || ENV_DEFAULTS[envPreset];
   const fog = clampNum(lgt.fogDensity, 0, 0.25, 0.025);
   const poseTrack = options?.poseTrack || p.poseTrack || null;
-  const frameIdx = Math.max(0, Math.trunc(Number(options?.frameIndex ?? 0) || 0));
-  const trackFrame = poseTrack && Array.isArray(poseTrack.frames) && poseTrack.frames.length > 0
+  const frameIdx = Math.max(0, Math.min(360, Math.trunc(clampNum(options?.frameIndex, 0, 360, 0))));
+  const rawTrackFrame = poseTrack && Array.isArray(poseTrack.frames) && poseTrack.frames.length > 0
     ? poseTrack.frames[Math.min(frameIdx, poseTrack.frames.length - 1)]
     : null;
+  const trackFrame = rawTrackFrame && typeof rawTrackFrame === "object" && !Array.isArray(rawTrackFrame) ? rawTrackFrame : null;
+  const safeFrameNum = trackFrame ? Math.max(0, Math.min(360, Math.trunc(clampNum(trackFrame.frame, 0, 360, frameIdx)))) : 0;
+  const safeFrameT = trackFrame ? r3(clampNum(trackFrame.t_s, 0, 3600, 0)) : 0;
   const lines = [
-    `# AIKit Stage-3D -> bob-alien 1.3.1 .pipe (ep=${episode?.episodeId || stage3d.episodeId}, panel=${p.panelIndex}, env=${envPreset}${trackFrame ? `, pose14_frame=${trackFrame.frame}, t=${trackFrame.t_s}s` : ""})`,
+    `# AIKit Stage-3D -> bob-alien 1.3.1 .pipe (ep=${episode?.episodeId || stage3d.episodeId}, panel=${p.panelIndex}, env=${envPreset}${trackFrame ? `, pose14_frame=${safeFrameNum}, t=${safeFrameT}s` : ""})`,
     `units("m")`,
     `ground_deck = box(22, 22, 0.08, z0=-0.085) | mat("concrete", color="${safeHex(lgt.ambientHex, "#18202c")}", roughness=0.45, wear=0.35)`,
     `stage_wall = box(18, 0.4, 6.2, at=(0, 6.8, 3.1)) | mat("concrete", color="#121826", roughness=0.88)`,
@@ -217,9 +232,10 @@ export function compileBobPipeScript(episode, stage3d, panelIndex = 1, options =
     const id = pipeIdent(`actor_${i}_${a.characterId}`, `actor_${i}`), sc = r3(clampNum(a.scale, 0.4, 2.5, 1));
     const [ax, ay, az] = a.pos || [0, 0, 0], yaw = r3(clampNum(a.yawDeg, -180, 180, 0));
     const pri = safeHex(a.primaryHex, "#00e5ff"), sec = safeHex(a.secondaryHex, "#ff3d81");
-    const pf = a.poseFrame || (i === 0 ? trackFrame : null);
-    const poseExpr = pf?.angles
-      ? `hips=(${pf.angles.hips.pitch}, ${pf.angles.hips.roll}, ${pf.angles.hips.yaw}), spine=(${pf.angles.chest.pitch}, ${pf.angles.chest.roll}, ${pf.angles.chest.yaw}), arm_l=(${pf.angles.l_shoulder.pitch}, ${pf.angles.l_shoulder.roll}, ${pf.angles.l_shoulder.yaw}), forearm_l=(${pf.angles.l_elbow.pitch}, 0, 0), arm_r=(${pf.angles.r_shoulder.pitch}, ${pf.angles.r_shoulder.roll}, ${pf.angles.r_shoulder.yaw}), forearm_r=(${pf.angles.r_elbow.pitch}, 0, 0), shin_l=(${pf.angles.l_knee.pitch}, 0, 0), shin_r=(${pf.angles.r_knee.pitch}, 0, 0)`
+    const pf = (a.poseFrame && typeof a.poseFrame === "object" && !Array.isArray(a.poseFrame)) ? a.poseFrame : (i === 0 ? trackFrame : null);
+    const hasAngles = Boolean(pf?.angles && typeof pf.angles === "object" && !Array.isArray(pf.angles));
+    const poseExpr = hasAngles
+      ? `hips=(${safePoseAngle(pf.angles, "hips", "pitch")}, ${safePoseAngle(pf.angles, "hips", "roll")}, ${safePoseAngle(pf.angles, "hips", "yaw")}), spine=(${safePoseAngle(pf.angles, "chest", "pitch")}, ${safePoseAngle(pf.angles, "chest", "roll")}, ${safePoseAngle(pf.angles, "chest", "yaw")}), arm_l=(${safePoseAngle(pf.angles, "l_shoulder", "pitch")}, ${safePoseAngle(pf.angles, "l_shoulder", "roll")}, ${safePoseAngle(pf.angles, "l_shoulder", "yaw")}), forearm_l=(${safePoseAngle(pf.angles, "l_elbow", "pitch")}, 0, 0), arm_r=(${safePoseAngle(pf.angles, "r_shoulder", "pitch")}, ${safePoseAngle(pf.angles, "r_shoulder", "roll")}, ${safePoseAngle(pf.angles, "r_shoulder", "yaw")}), forearm_r=(${safePoseAngle(pf.angles, "r_elbow", "pitch")}, 0, 0), shin_l=(${safePoseAngle(pf.angles, "l_knee", "pitch")}, 0, 0), shin_r=(${safePoseAngle(pf.angles, "r_knee", "pitch")}, 0, 0)`
       : pipePoseFor(a.pose);
     lines.push(
       `_rig_${i} = skeleton("biped", ${r3(1.72 * sc)})`,
@@ -227,9 +243,11 @@ export function compileBobPipeScript(episode, stage3d, panelIndex = 1, options =
       `${id} = _biped | bind(_pose_${i}) | smooth(45) | mat("fabric", color="${pri}", roughness=0.48)`,
       `${id}_visor = box(${r3(0.15 * sc)}, ${r3(0.036 * sc)}, ${r3(0.042 * sc)}, at=(0, ${r3(-0.148 * sc)}, ${r3(1.62 * sc)})) | bind(_pose_${i}, "head") | mat("neon", color="${sec}", emissive="${sec}", emission=5.0)`
     );
-    if (pf?.prop_pendulum?.anchor_pos && pf?.prop_pendulum?.bob_pos) {
-      const [px0, py0, pz0] = pf.prop_pendulum.anchor_pos;
-      const [bx0, by0, bz0] = pf.prop_pendulum.bob_pos;
+    const rawAnchor = pf?.prop_pendulum?.anchor_pos;
+    const rawBob = pf?.prop_pendulum?.bob_pos;
+    if (isFiniteVec3(rawAnchor) && isFiniteVec3(rawBob)) {
+      const [px0, py0, pz0] = cleanVec3(rawAnchor, [0, 0, 0], -50, 50);
+      const [bx0, by0, bz0] = cleanVec3(rawBob, [0, 0, 0], -50, 50);
       lines.push(
         `${id}_prop_cord = tube([(${r3(ax + px0)},${r3(ay + py0)},${r3(az + pz0)}),(${r3(ax + bx0)},${r3(ay + by0)},${r3(az + bz0)})], [0.008,0.008]) | mat("steel", color="#94a3b8", roughness=0.4)`,
         `${id}_prop_pendulum = sphere(${r3(0.085 * sc)}, at=(${r3(ax + bx0)},${r3(ay + by0)},${r3(az + bz0)})) | mat("neon", color="${sec}", emissive="${sec}", emission=4.5)`
