@@ -153,6 +153,17 @@ assert.ok(Math.abs(ikWasm.kneeDeg - ikJs.kneeDeg) < 0.05, `IK2 kneeDeg parity: w
 const pendWasm = await stepPose14PendulumInWasm({ theta: 0.1, omega: 0.2, acc: 1.5, length: 0.45, damping: 1.6, dt: 1 / 30 });
 assert.ok(Number.isFinite(pendWasm.theta) && Number.isFinite(pendWasm.omega));
 
+// 5b. Fail-closed JS->WASM i32 boundary guards: reject NaN, +/-Infinity, and 2^32 wraparound
+await assert.rejects(() => auditPose14WalkInWasm({ scale: 4294968.296, fps: 30, frameCount: 60 }), /POSE_INVALID_ARGS|out of bounds/);
+await assert.rejects(() => auditPose14WalkInWasm({ scale: Number.NaN, fps: 30, frameCount: 60 }), /POSE_INVALID_ARGS|out of bounds/);
+await assert.rejects(() => auditPose14WalkInWasm({ scale: 1.0, fps: 4294967326, frameCount: 60 }), /POSE_INVALID_ARGS|out of bounds/);
+await assert.rejects(() => auditPose14WalkInWasm({ scale: 1.0, fps: 30, frameCount: 4294967356 }), /POSE_INVALID_ARGS|out of bounds/);
+await assert.rejects(() => solvePose14Ik2InWasm([Number.NaN, 0.9, 0], [0, 0, 0], 0.45, 0.45), /Invalid 2-bone IK/);
+await assert.rejects(() => solvePose14Ik2InWasm([0, Number.POSITIVE_INFINITY, 0], [0, 0, 0], 0.45, 0.45), /Invalid 2-bone IK/);
+await assert.rejects(() => solvePose14Ik2InWasm([0, 0.9, 0], [0, 0, 0], 4294967.746, 0.45), /Invalid 2-bone IK/);
+await assert.rejects(() => stepPose14PendulumInWasm({ theta: Number.NaN, omega: Number.POSITIVE_INFINITY, acc: 0, length: 0.45, damping: 1.6, dt: 1 / 30 }), /Invalid pendulum/);
+await assert.rejects(() => stepPose14PendulumInWasm({ theta: 0, omega: 0, acc: 4294967296, length: 0.45, damping: 1.6, dt: 1 / 30 }), /Invalid pendulum/);
+
 // 6. Live REST & MCP 2026-07-28 integration verify executionEngine + wasm_sha256 + receipt_hash
 const restSp = await handleWorldRequest(
   new Request("https://aikit.local/v1/stage3d/springpolicy/compile", {

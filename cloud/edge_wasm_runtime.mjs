@@ -371,10 +371,24 @@ export async function verifyHybridAssetInWasm(manifest = {}, wasmSource = null) 
 }
 
 /** Runs canonical Pose14 walk-cycle physics audit directly inside Pure-Alien WASM (`ops.pose14_solver`). */
-export async function auditPose14WalkInWasm({ scale = 1.0, fps = 30, frameCount = 60 } = {}, wasmSource = null) {
+export async function auditPose14WalkInWasm(spec = {}, wasmSource = null) {
+  if (!spec || typeof spec !== "object" || Array.isArray(spec)) {
+    throw edgeErr("POSE_INVALID_ARGS", "pose14 options must be a JSON object", "Pass { scale, fps, frameCount }.");
+  }
+  const scale = spec.scale ?? 1.0;
+  const fps = spec.fps ?? 30;
+  const frameCount = spec.frameCount ?? 60;
+  if (typeof scale !== "number" || !Number.isFinite(scale) || scale < 0.4 || scale > 2.5 ||
+      !isInt(fps) || fps < 1 || fps > 60 ||
+      !isInt(frameCount) || frameCount < 4 || frameCount > 360) {
+    throw edgeErr("POSE_INVALID_ARGS", "pose14 scale/fps/frameCount out of bounds", "scale in [0.4,2.5], fps in 1..60, frameCount in 4..360.");
+  }
+  const scaleMm = Math.round(scale * 1000);
+  if (scaleMm < 400 || scaleMm > 2500) {
+    throw edgeErr("POSE_INVALID_ARGS", "pose14 scale out of millimeter bounds", "scale in [0.4,2.5].");
+  }
   const rt = await instantiateEdgeKernels(wasmSource);
-  const scaleMm = Math.round(Number(scale) * 1000);
-  const outLen = Number(rt.exports.edge_wasm_pose14_walk_audit(scaleMm, Math.trunc(fps), Math.trunc(frameCount), rt.outPtr, IO_BUF_CAP));
+  const outLen = Number(rt.exports.edge_wasm_pose14_walk_audit(scaleMm, fps, frameCount, rt.outPtr, IO_BUF_CAP));
   const env = readOutEnvelope(rt, outLen);
   if (!env.ok && env.payload === "POSE_INVALID_ARGS") {
     throw edgeErr("POSE_INVALID_ARGS", "pose14 scale/fps/frameCount out of bounds", "scale in [0.4,2.5], fps in 1..60, frameCount in 4..360.");
@@ -397,10 +411,23 @@ export async function auditPose14WalkInWasm({ scale = 1.0, fps = 30, frameCount 
 
 /** Solves analytic 2-bone leg IK directly inside Pure-Alien WASM (`ops.pose14_solver`). */
 export async function solvePose14Ik2InWasm(hip, target, l1, l2, wasmSource = null) {
+  const validVec3 = (v) =>
+    Array.isArray(v) && v.length === 3 &&
+    v.every((c) => typeof c === "number" && Number.isFinite(c) && Math.abs(c) <= 100000);
+  if (!validVec3(hip) || !validVec3(target) ||
+      typeof l1 !== "number" || !Number.isFinite(l1) || l1 <= 0 || l1 > 5 ||
+      typeof l2 !== "number" || !Number.isFinite(l2) || l2 <= 0 || l2 > 5) {
+    throw edgeErr("POSE_INVALID_IK", "Invalid 2-bone IK arguments", "hip/target must be finite 3D vectors (|coord| <= 100000 m) and l1/l2 in (0, 5] m.");
+  }
+  const l1Mm = Math.round(l1 * 1000);
+  const l2Mm = Math.round(l2 * 1000);
+  if (l1Mm <= 0 || l1Mm > 5000 || l2Mm <= 0 || l2Mm > 5000) {
+    throw edgeErr("POSE_INVALID_IK", "Invalid 2-bone IK millimeter bone lengths", "Bone lengths must be in [0.001, 5] m.");
+  }
   const rt = await instantiateEdgeKernels(wasmSource);
-  const mm = (v) => Math.round(Number(v) * 1000);
+  const mm = (v) => Math.round(v * 1000);
   const outLen = Number(
-    rt.exports.edge_wasm_pose14_ik2(mm(hip[0]), mm(hip[1]), mm(hip[2]), mm(target[0]), mm(target[1]), mm(target[2]), mm(l1), mm(l2), rt.outPtr, IO_BUF_CAP)
+    rt.exports.edge_wasm_pose14_ik2(mm(hip[0]), mm(hip[1]), mm(hip[2]), mm(target[0]), mm(target[1]), mm(target[2]), l1Mm, l2Mm, rt.outPtr, IO_BUF_CAP)
   );
   const env = readOutEnvelope(rt, outLen);
   if (!env.ok) throw edgeErr("POSE_INVALID_IK", "Invalid 2-bone IK arguments", "Bone lengths must be in (0, 5] m.");
@@ -416,7 +443,24 @@ export async function solvePose14Ik2InWasm(hip, target, l1, l2, wasmSource = nul
 }
 
 /** Steps 1-DOF damped pendulum ODE directly inside Pure-Alien WASM (`ops.pose14_solver`). */
-export async function stepPose14PendulumInWasm({ theta = 0, omega = 0, acc = 0, length = 0.45, damping = 1.6, dt = 1 / 30 } = {}, wasmSource = null) {
+export async function stepPose14PendulumInWasm(spec = {}, wasmSource = null) {
+  if (!spec || typeof spec !== "object" || Array.isArray(spec)) {
+    throw edgeErr("POSE_INVALID_PENDULUM", "pendulum step options must be a JSON object", "Pass { theta, omega, acc, length, damping, dt }.");
+  }
+  const theta = spec.theta ?? 0;
+  const omega = spec.omega ?? 0;
+  const acc = spec.acc ?? 0;
+  const length = spec.length ?? 0.45;
+  const damping = spec.damping ?? 1.6;
+  const dt = spec.dt ?? 1 / 30;
+  if (typeof theta !== "number" || !Number.isFinite(theta) || Math.abs(theta) > 1000 ||
+      typeof omega !== "number" || !Number.isFinite(omega) || Math.abs(omega) > 1000 ||
+      typeof acc !== "number" || !Number.isFinite(acc) || Math.abs(acc) > 100000 ||
+      typeof length !== "number" || !Number.isFinite(length) || length < 0.1 || length > 2.5 ||
+      typeof damping !== "number" || !Number.isFinite(damping) || damping < 0 || damping > 10 ||
+      typeof dt !== "number" || !Number.isFinite(dt) || dt < 0.001 || dt > 0.1) {
+    throw edgeErr("POSE_INVALID_PENDULUM", "Invalid pendulum step arguments", "theta/omega in [-1000,1000], acc in [-100000,100000], length in [0.1,2.5], damping in [0,10], dt in [0.001,0.1].");
+  }
   const rt = await instantiateEdgeKernels(wasmSource);
   const outLen = Number(
     rt.exports.edge_wasm_pose14_pendulum(
