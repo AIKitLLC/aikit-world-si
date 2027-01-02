@@ -412,21 +412,46 @@ export async function executeStudioTool(name, rawArgs, { env, wasmExports, getWa
       return syncLwwFn(args);
     }
     case "stage3d.pose14.solve": {
-      const { evaluatePoseTrack } = await import("./studio_pose_solver.mjs");
+      const [{ evaluatePoseTrack }, { auditPose14WalkInWasm }] = await Promise.all([
+        import("./studio_pose_solver.mjs"),
+        import("./edge_wasm_runtime.mjs")
+      ]);
       const solved = evaluatePoseTrack(args);
+      const wasmAudit = await auditPose14WalkInWasm({ scale: args.scale ?? 1.0, fps: solved.fps, frameCount: solved.frameCount });
+      const withReceipt = {
+        ...solved,
+        executionEngine: wasmAudit.executionEngine,
+        wasm_abi_version: wasmAudit.wasm_abi_version,
+        wasm_sha256: wasmAudit.wasm_sha256,
+        receipt_hash: wasmAudit.receipt_hash,
+        receipt_envelope: wasmAudit.receipt_envelope,
+        wasm_audit: {
+          pass: wasmAudit.pass,
+          slide_mm: wasmAudit.slide_mm,
+          pop_deg: wasmAudit.pop_deg,
+          clips: wasmAudit.clips,
+          seam_mm: wasmAudit.seam_mm,
+          rom_errs: wasmAudit.rom_errs
+        }
+      };
       if (args.summaryOnly === true) {
-        const { frames: _frames, ...rest } = solved;
+        const { frames: _frames, ...rest } = withReceipt;
         return { ...rest, summaryOnly: true, sampleFrame0: solved.frames[0] || null };
       }
-      return solved;
+      return withReceipt;
     }
     case "stage3d.springpolicy.compile": {
-      const { compileSpringPolicy } = await import("./studio_spring_bridge.mjs");
-      return compileSpringPolicy(args);
+      const { compileSpringPolicyInWasm } = await import("./edge_wasm_runtime.mjs");
+      const out = await compileSpringPolicyInWasm(args);
+      if (args.summaryOnly !== true && args.includeTrajectory === true) {
+        const { compileSpringPolicy } = await import("./studio_spring_bridge.mjs");
+        out.trajectory = compileSpringPolicy(args).trajectory;
+      }
+      return out;
     }
     case "stage3d.hybridbridge.verify": {
-      const { verifyHybridAsset } = await import("./studio_spring_bridge.mjs");
-      return verifyHybridAsset(args);
+      const { verifyHybridAssetInWasm } = await import("./edge_wasm_runtime.mjs");
+      return verifyHybridAssetInWasm(args);
     }
     default:
       throw httpError(`Unknown MCP tool: '${name}'. Call tools/list or server/discover to inspect all 26 available tools.`, 400, -32601);

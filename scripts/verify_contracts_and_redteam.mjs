@@ -171,6 +171,8 @@ for (const rel of [
   "cloud/wrangler.jsonc",
   "cloud/entry.mjs",
   "cloud/aliendb_r2_runtime.mjs",
+  "cloud/edge_wasm_runtime.mjs",
+  "wasm/aikit_edge_kernels.wasm",
   "tests/cloudflare_r2_worker_test.mjs",
   "site/index.html",
   "site/app.js",

@@ -84,11 +84,20 @@ curl -sS -X POST "$WORLD_SI_ORIGIN/v1/stage3d/hybridbridge/verify" \
 
 ---
 
-## 3. Pure-Alien Leaf Verification Commands
+## 3. Single-Source 0-Import Edge WASM Receipts (`#72` / `#8033`)
+
+Both `stage3d.springpolicy.compile` and `stage3d.hybridbridge.verify` (REST & MCP `2026-07-28`) execute directly inside the compiled **0-import Pure-Alien WASM runtime** (`wasm/aikit_edge_kernels.wasm` via `cloud/edge_wasm_runtime.mjs`, `0` linear-memory page growth over 10,000 calls) and return:
+- `executionEngine: "pure-alien-wasm"` (`wasm_abi_version: 1`)
+- `wasm_sha256` (64-hex SHA-256 of the executed `aikit_edge_kernels.wasm` binary)
+- `receipt_hash` (16-hex EK1 receipt digest) & `receipt_envelope` (`EK1|<kernel>|<1|0>|<hex16>|<payload>`), verifiable via `edge_wasm_receipt_verify`.
+
+## 4. Pure-Alien Leaf Verification Commands
 
 ```bash
-alien-fmt --check wasm/ops/springpolicy.aln wasm/ops/hybridbridge.aln tests/pit_springpolicy_test.aln tests/pit_hybridbridge_test.aln
+alien-fmt --check wasm/ops/springpolicy.aln wasm/ops/hybridbridge.aln wasm/ops/edge_kernels_abi.aln wasm/aikit_edge_kernels_wasm.aln tests/pit_springpolicy_test.aln tests/pit_hybridbridge_test.aln tests/pit_edge_kernels_abi_test.aln
 alien --check-only --strict-types --caps none --lib-dir wasm --lib-dir "$ALIEN_STDLIB" --file wasm/ops/springpolicy.aln
 alien --check-only --strict-types --caps none --lib-dir wasm --lib-dir "$ALIEN_STDLIB" --file wasm/ops/hybridbridge.aln
+alien --check-only --strict-types --caps none --lib-dir wasm --lib-dir "$ALIEN_STDLIB" --file wasm/ops/edge_kernels_abi.aln
 node tests/spring_bridge_test.mjs
+node tests/edge_wasm_runtime_test.mjs
 ```
