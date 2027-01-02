@@ -223,14 +223,21 @@
     });
   }
 
+  function stagePill(stage) {
+    if (stage === "experimental") return `<span class="pill pill-warn tiny">experimental</span>`;
+    if (stage === "not-wired") return `<span class="pill tiny">not connected</span>`;
+    return `<span class="pill pill-ok tiny">connected</span>`;
+  }
+
   function renderProviderTypes() {
     const tbody = $("cat-providers-tbody");
     if (!tbody || !state.catalog) return;
     tbody.innerHTML = (state.catalog.providerTypes || []).map((pt, idx) => `<tr>
-      <td><strong>${esc(pt.label)}</strong><div class="tiny mono muted">${esc(pt.id)}</div></td>
+      <td><strong>${esc(pt.label)}</strong><div class="tiny mono muted">${esc(pt.id)}</div><div class="tiny muted">${esc(pt.description || "")}</div></td>
       <td class="mono tiny">${esc(pt.category)}</td>
       <td class="mono tiny">${esc(pt.authMode)}</td>
       <td class="mono tiny">${esc(pt.endpoint || "—")}</td>
+      <td>${stagePill(pt.stage)}</td>
       <td>${pt.uncensoredReady ? `<span class="pill pill-ok tiny">uncensored</span>` : `<span class="pill tiny">standard</span>`}</td>
       <td>
         <button class="btn btn-sm btn-danger" type="button" data-pt-del="${idx}">Delete</button>
