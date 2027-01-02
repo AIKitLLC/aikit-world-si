@@ -63,7 +63,7 @@ Compatible with **Antigravity**, **Claude Code**, **Codex**, **Gemini CLI**, and
 | `BRIDGE_BAD_SHA256` | `2` | `sha256` is not an exact 64-char hex digest |
 | `BRIDGE_LEAK_DETECTED` | `4` | Local host home-directory paths (macOS/Linux/Windows user dirs) or credential tokens (`ghp_`, `gho_`, `AKIA`, `sk-`, `BEGIN PRIVATE KEY`) |
 | `BRIDGE_PATH_TRAVERSAL` | `8` | `..`, `\`, `%2e`, `%2f`, `%5c`, or ASCII control bytes |
-| `BRIDGE_SSRF_BLOCKED` | `16` | Non-`https://`/`r2://` scheme, userinfo `@`, IPv6 bracket, `localhost`, `127.*`, `169.254.*`, `10.*`, `192.168.*`, `172.16-31.*`, `0.0.0.0`, `.local`, `.internal` |
+| `BRIDGE_SSRF_BLOCKED` | `16` | Non-`https://`/`r2://` scheme, ASCII space, userinfo `@`, IPv6 bracket, single-label/decimal/hex hosts (e.g. `localhost`/`LOCALHOST`/`2130706433`/`0x7f000001`), leading/trailing `.` (e.g. `localhost.`, `*.local.`), `0.0.0.0/8`, `127.*`, `169.254.*`, `10.*`, `192.168.*`, `172.16-31.*`, `100.64-127.*` (CGNAT), `.localhost`, `.local`, `.internal` |
 | `BRIDGE_BAD_MIME` | `32` | Unsupported MIME type |
 | `BRIDGE_MAGIC_MISMATCH` | `64` | Leading `magic_hex` does not match declared `mime_type` |
 | `BRIDGE_BUDGET_EXCEEDED` | `128` | `byte_size > 64 MiB`, media `> 4096x4096`, or glTF `triangle_count > 250000` |

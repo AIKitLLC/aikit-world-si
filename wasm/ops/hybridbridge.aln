@@ -124,17 +124,23 @@
           pos
           (host-end s (fx+ pos 1) n)))))
 
-  ;; Checks whether host authority starts with RFC1918 172.16..172.31.
-  (def- is-172-private? ((host str)) -> bool
-    (and (ci-starts-with? host "172.")
-         (fx>= (len host) 7)
-         (let ((d1 (byte host 4))
-               (d2 (byte host 5))
-               (dot (byte host 6)))
-           (and (fx= dot 46)
-                (or (and (fx= d1 49) (fx>= d2 54) (fx<= d2 57))
-                    (and (fx= d1 50) (fx>= d2 48) (fx<= d2 57))
-                    (and (fx= d1 51) (or (fx= d2 48) (fx= d2 49))))))))
+  ;; Parses 1..3 ASCII decimal digits starting at idx followed by '.', returning parsed octet or -1.
+  (def- parse-octet-before-dot ((s str) (idx i64) (n i64) (acc i64) (digits i64)) -> i64
+    (if (fx>= idx n)
+      -1
+      (let ((b (byte s idx)))
+        (cond
+          ((and (fx= b 46) (fx> digits 0)) acc)
+          ((and (fx>= b 48) (fx<= b 57) (fx< digits 3))
+           (parse-octet-before-dot s (fx+ idx 1) n (fx+ (fx* acc 10) (fx- b 48)) (fx+ digits 1)))
+          (t -1)))))
+
+  ;; Checks whether host starts with prefix (e.g. "172." or "100.") and its 2nd dotted octet is in [lo, hi].
+  (def- ipv4-octet2-in-range? ((host str) (prefix str) (lo i64) (hi i64)) -> bool
+    (if (not (ci-starts-with? host prefix))
+      nil
+      (let ((oct (parse-octet-before-dot host (len prefix) (len host) 0 0)))
+        (and (fx>= oct lo) (fx<= oct hi)))))
 
   ;; Scans authority slice for '@' (userinfo SSRF/spoofing).
   (def- has-at-in-authority? ((s str) (pos i64) (end i64)) -> bool
@@ -161,30 +167,34 @@
         (let ((off (fx- sn xn)))
           (and (fx>= off 0) (fx<= (fx+ off xn) sn) (ci-match-at? s sfx off 0 xn))))))
 
-  ;; True iff URI uses https:// or r2:// and host is NOT loopback, RFC1918, metadata, IPv6-local, or internal.
+  ;; True iff URI uses https:// or r2:// and host is NOT loopback, RFC1918, CGNAT, 0/8, metadata, IPv6, or internal.
   (def uri-ssrf-safe? ((uri str)) -> bool
     (let ((n (len uri)))
       (cond
-        ((or (fx< n 8) (fx> n 512) (has-ctrl-loop uri 0 n)) nil)
+        ((or (fx< n 8) (fx> n 512) (has-ctrl-loop uri 0 n) (ci-contains? uri " ")) nil)
         ((ci-starts-with? uri "r2://") t)
         ((not (ci-starts-with? uri "https://")) nil)
         (t
          (let* ((a-end (auth-end uri 8 n))
                 (h-end (host-end uri 8 a-end))
-                (host (sub uri 8 h-end)))
-           (if (or (fx= (len host) 0)
+                (host (sub uri 8 h-end))
+                (hlen (len host)))
+           (if (or (fx= hlen 0)
                    (has-at-in-authority? uri 8 a-end)
                    (fx= (byte uri 8) 91)
-                   (equal host "localhost")
+                   (not (ci-contains? host "."))
+                   (fx= (byte host 0) 46)
+                   (fx= (byte host (fx- hlen 1)) 46)
                    (ci-ends-with? host ".localhost")
                    (ci-ends-with? host ".local")
                    (ci-ends-with? host ".internal")
+                   (ci-starts-with? host "0.")
                    (ci-starts-with? host "127.")
                    (ci-starts-with? host "169.254.")
                    (ci-starts-with? host "10.")
                    (ci-starts-with? host "192.168.")
-                   (equal host "0.0.0.0")
-                   (is-172-private? host))
+                   (ipv4-octet2-in-range? host "172." 16 31)
+                   (ipv4-octet2-in-range? host "100." 64 127))
              nil
              t))))))
 

@@ -108,6 +108,19 @@ for (const badUri of [
   "https://169.254.169.254/latest/meta-data/",
   "https://localhost/a.png",
   "https://api.localhost/a.png",
+  "https://LOCALHOST/secret",
+  "https://localhost./secret",
+  "https://foo.local./secret",
+  "https://svc.internal./secret",
+  "https://2130706433/secret",
+  "https://0x7f000001/secret",
+  "https://0.0.0.1/secret",
+  "https://100.64.0.1/secret",
+  "https://100.127.255.254/secret",
+  "https://evil.com /foo",
+  "r2://bucket/bad key.png",
+  "https://.example.com/a.png",
+  "https://cdn.example.com./a.png",
   "https://10.0.0.1/a.png",
   "https://192.168.1.5/a.png",
   "https://172.16.0.1/a.png",
@@ -116,11 +129,17 @@ for (const badUri of [
   "https://[::1]/a.png",
   "https://user@cdn.example.com/a.png",
   "https://svc.internal/a.png",
-  "https://dev.local/a.png"
+  "https://dev.local/a.png",
+  "https://host.local:8443/a.png"
 ]) {
   const v = verifyHybridAsset({ ...goodPng, uri: badUri });
   assert.equal(v.ok, false, `SSRF URI must fail: ${badUri}`);
   assert.equal(v.errorCode, "BRIDGE_SSRF_BLOCKED", `Expected BRIDGE_SSRF_BLOCKED for ${badUri}, got ${v.errorCode}`);
+}
+// Public boundary controls outside 172.16-31 and 100.64-127 remain allowed
+for (const okUri of ["https://100.63.0.1/a.png", "https://100.128.0.1/a.png", "https://172.15.0.1/a.png", "https://172.32.0.1/a.png"]) {
+  const v = verifyHybridAsset({ ...goodPng, uri: okUri });
+  assert.equal(v.ok, true, `Public URI must pass: ${okUri}`);
 }
 
 // Adversarial path traversal, secret/local-path leaks, MIME/magic spoof, DoS budgets

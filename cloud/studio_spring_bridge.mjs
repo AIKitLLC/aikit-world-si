@@ -40,7 +40,6 @@ const HEX_RE = /^[0-9a-fA-F]+$/;
 const CTRL_RE = /[\x00-\x1f\x7f]/;
 const TRAV_RE = /\.\.|\\|%2e|%2f|%5c/i;
 const LEAK_RE = /\/users\/|\/home\/|c:\\users\\|ghp_|gho_|akia|sk-|begin private key/i;
-const IPV4_172_RE = /^172\.(1[6-9]|2[0-9]|3[01])\./;
 
 const clampI = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const isInt = (v) => typeof v === "number" && Number.isInteger(v);
@@ -265,10 +264,26 @@ export function compileSpringPolicy(spec = {}) {
   };
 }
 
+function isIpv4Octet2InRange(host, prefix, lo, hi) {
+  if (!host.startsWith(prefix)) return false;
+  let acc = 0, digits = 0;
+  for (let i = prefix.length; i < host.length; i++) {
+    const b = host.charCodeAt(i);
+    if (b === 46 && digits > 0) return acc >= lo && acc <= hi;
+    if (b >= 48 && b <= 57 && digits < 3) {
+      acc = acc * 10 + (b - 48);
+      digits++;
+    } else {
+      return false;
+    }
+  }
+  return false;
+}
+
 export function isUriSsrfSafe(uri) {
-  if (typeof uri !== "string" || uri.length < 8 || uri.length > 512 || CTRL_RE.test(uri)) return false;
+  if (typeof uri !== "string" || uri.length < 8 || uri.length > 512 || CTRL_RE.test(uri) || uri.includes(" ")) return false;
   const low = uri.toLowerCase();
-  if (low.startsWith("r2://")) return uri.length > 5;
+  if (low.startsWith("r2://")) return true;
   if (!low.startsWith("https://")) return false;
   let aEnd = uri.length;
   for (let i = 8; i < uri.length; i++) {
@@ -279,10 +294,12 @@ export function isUriSsrfSafe(uri) {
   if (!auth || auth.includes("@") || auth.startsWith("[")) return false;
   const colon = auth.indexOf(":");
   const host = colon >= 0 ? auth.slice(0, colon) : auth;
-  if (!host || host === "localhost" || host === "0.0.0.0" ||
+  if (!host || !host.includes(".") || host.startsWith(".") || host.endsWith(".") ||
       host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal") ||
-      host.startsWith("127.") || host.startsWith("169.254.") ||
-      host.startsWith("10.") || host.startsWith("192.168.") || IPV4_172_RE.test(host)) {
+      host.startsWith("0.") || host.startsWith("127.") || host.startsWith("169.254.") ||
+      host.startsWith("10.") || host.startsWith("192.168.") ||
+      isIpv4Octet2InRange(host, "172.", 16, 31) ||
+      isIpv4Octet2InRange(host, "100.", 64, 127)) {
     return false;
   }
   return true;
