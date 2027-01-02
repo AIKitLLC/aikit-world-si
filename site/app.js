@@ -187,6 +187,13 @@
       ? Promise.resolve(window.StudioQuickCreate)
       : Promise.all([loadCssOnce("./studio_quick_create.css"), loadScriptOnce("./studio_quick_create.js")]).then(() => window.StudioQuickCreate)),
     ensureProduction: () => Promise.all([loadCssOnce("./studio_production.css"), import("./studio_production.mjs")]).then(([, m]) => m),
+    ensureStudioOps: () => (window.StudioOpsWasm
+      ? Promise.resolve(window.StudioOpsWasm)
+      : loadScriptOnce("./runtimes/studio-ops/comic-studio-ops-sdk.js").then(() => window.StudioOpsWasm)),
+    ensureRaster: () => (window.ComicRasterWasm
+      ? Promise.resolve(window.ComicRasterWasm)
+      : loadScriptOnce("./runtimes/raster/comic-raster-sdk.js").then(() => window.ComicRasterWasm)),
+    ensureRulbShowcase: () => loadScriptOnce("./rulb_showcase.js"),
     ensureWasm
   });
 
@@ -1881,6 +1888,12 @@
     wireProduction();
     await syncAllThreeTiers(true);
     scheduleIdleWasm();
+    const loadShowcase = () => { void window.StudioLoader.ensureRulbShowcase().catch(() => {}); };
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(loadShowcase, { timeout: 1500 });
+    } else {
+      setTimeout(loadShowcase, 0);
+    }
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
