@@ -1,0 +1,2528 @@
+{
+  "schemaVersion": "5.0.0-redteam",
+  "repoCommit": "f7b4680",
+  "verifiedDate": "2027-01-02",
+  "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+  "roundingRule": "floor(sum(score_i * weight_bps_i) / 100)",
+  "totalWeightBps": 10000,
+  "defaultPreset": "adversarial-production-buyer",
+  "antiInflationRule": "Under adversarial-production-buyer preset, AIKit MUST NOT rank #1 (aiKitRank > 1).",
+  "presets": {
+    "adversarial-production-buyer": {
+      "nameEn": "Adversarial Production Buyer (Default Red-Team)",
+      "nameVi": "Khách hàng sản xuất khó tính (Mặc định Red-Team)",
+      "levelWeightsBps": {
+        "L0": 1400,
+        "L1": 1400,
+        "L2": 1600,
+        "L3": 2000,
+        "L4": 2000,
+        "L5": 1600
+      }
+    },
+    "governance-edge-first": {
+      "nameEn": "Governance / Edge-First (Secondary)",
+      "nameVi": "Ưu tiên Quản trị / Edge (Phụ)",
+      "levelWeightsBps": {
+        "L0": 2600,
+        "L1": 2400,
+        "L2": 2200,
+        "L3": 600,
+        "L4": 600,
+        "L5": 1600
+      }
+    }
+  },
+  "levels": [
+    {
+      "id": "L0",
+      "weightBps": 1400,
+      "nameEn": "#8033 Adversarial Governance & Security",
+      "nameVi": "Quản trị đối kháng & Bảo mật #8033"
+    },
+    {
+      "id": "L1",
+      "weightBps": 1400,
+      "nameEn": "Engineering, Leaf & Regression Discipline",
+      "nameVi": "Kỷ luật Kỹ thuật, Leaf & Chống hồi quy"
+    },
+    {
+      "id": "L2",
+      "weightBps": 1600,
+      "nameEn": "Real-World Speed, RSS & Failure Recovery",
+      "nameVi": "Tốc độ thực tế, RSS & Phục hồi lỗi"
+    },
+    {
+      "id": "L3",
+      "weightBps": 2000,
+      "nameEn": "End-User Video/Audio/3D/Lip-Sync Output Quality",
+      "nameVi": "Chất lượng Video/Audio/3D/Lip-Sync đầu cuối"
+    },
+    {
+      "id": "L4",
+      "weightBps": 2000,
+      "nameEn": "Production UX, Onboarding, Collab & Distribution",
+      "nameVi": "UX Sản xuất, Onboarding, Cộng tác & Phân phối"
+    },
+    {
+      "id": "L5",
+      "weightBps": 1600,
+      "nameEn": "MCP Interop, Portability & Ecosystem Maturity",
+      "nameVi": "Liên thông MCP, Di động & Hệ sinh thái"
+    }
+  ],
+  "axes": [
+    {
+      "id": "L0-1",
+      "levelId": "L0",
+      "weightBps": 280,
+      "nameEn": "Root WHY, Honesty & Anti-Inflation Evidence",
+      "nameVi": "WHY gốc, Trung thực & Chống thổi phồng"
+    },
+    {
+      "id": "L0-2",
+      "levelId": "L0",
+      "weightBps": 280,
+      "nameEn": "Owner-Boundary Spend & Safety Gates",
+      "nameVi": "Cổng duyệt chi phí & An toàn ranh giới Owner"
+    },
+    {
+      "id": "L0-3",
+      "levelId": "L0",
+      "weightBps": 280,
+      "nameEn": "Untrusted-Data Filter, Privacy & Zero-Leak",
+      "nameVi": "Lọc dữ liệu không tin cậy, Riêng tư & Zero-Leak"
+    },
+    {
+      "id": "L0-4",
+      "levelId": "L0",
+      "weightBps": 280,
+      "nameEn": "Licensing Freedom & Vendor Discontinuity Risk",
+      "nameVi": "Tự do giấy phép & Rủi ro dừng dịch vụ"
+    },
+    {
+      "id": "L0-5",
+      "levelId": "L0",
+      "weightBps": 280,
+      "nameEn": "Audit Trails, RBAC & Enterprise Compliance",
+      "nameVi": "Nhật ký kiểm toán, RBAC & Tuân thủ doanh nghiệp"
+    },
+    {
+      "id": "L1-1",
+      "levelId": "L1",
+      "weightBps": 280,
+      "nameEn": "Modular Leaf Architecture & Coupling",
+      "nameVi": "Kiến trúc Leaf mô-đun & Tách rời"
+    },
+    {
+      "id": "L1-2",
+      "levelId": "L1",
+      "weightBps": 280,
+      "nameEn": "Type Safety & Sandboxing Guarantees",
+      "nameVi": "An toàn kiểu & Đảm bảo Sandbox"
+    },
+    {
+      "id": "L1-3",
+      "levelId": "L1",
+      "weightBps": 280,
+      "nameEn": "Mutation Testing & Automated Test Depth",
+      "nameVi": "Mutation Testing & Chiều sâu kiểm thử"
+    },
+    {
+      "id": "L1-4",
+      "levelId": "L1",
+      "weightBps": 280,
+      "nameEn": "Main-Branch Merge Hygiene & CI Discipline",
+      "nameVi": "Vệ sinh merge nhánh chính & Kỷ luật CI"
+    },
+    {
+      "id": "L1-5",
+      "levelId": "L1",
+      "weightBps": 280,
+      "nameEn": "Regression Budget Adherence & Perf Gate",
+      "nameVi": "Tuân thủ ngân sách hiệu năng & Chống hồi quy"
+    },
+    {
+      "id": "L2-1",
+      "levelId": "L2",
+      "weightBps": 320,
+      "nameEn": "Cold-Start Latency & Bundle/Install Footprint",
+      "nameVi": "Độ trễ khởi động lạnh & Dung lượng cài đặt"
+    },
+    {
+      "id": "L2-2",
+      "levelId": "L2",
+      "weightBps": 320,
+      "nameEn": "Peak Memory / RSS & Zero-Churn Stability",
+      "nameVi": "Đỉnh bộ nhớ RSS & Ổn định zero-churn"
+    },
+    {
+      "id": "L2-3",
+      "levelId": "L2",
+      "weightBps": 320,
+      "nameEn": "Real-Time Interactive Preview & Render Throughput",
+      "nameVi": "Xem trước thời gian thực & Thông lượng render"
+    },
+    {
+      "id": "L2-4",
+      "levelId": "L2",
+      "weightBps": 320,
+      "nameEn": "Offline Operation, Edge Portability & Resilience",
+      "nameVi": "Hoạt động offline, Edge & Bền bỉ"
+    },
+    {
+      "id": "L2-5",
+      "levelId": "L2",
+      "weightBps": 320,
+      "nameEn": "Crash Recovery, Resume & Production Battle-Testing",
+      "nameVi": "Phục hồi lỗi, Tiếp tục & Độ chín vận hành"
+    },
+    {
+      "id": "L3-1",
+      "levelId": "L3",
+      "weightBps": 400,
+      "nameEn": "Generative Video Quality & Temporal Coherence",
+      "nameVi": "Chất lượng video tạo sinh & Nhất quán thời gian"
+    },
+    {
+      "id": "L3-2",
+      "levelId": "L3",
+      "weightBps": 400,
+      "nameEn": "Voice Synthesis, Dubbing & Sound Effects Quality",
+      "nameVi": "Tổng hợp giọng nói, Lồng tiếng & Hiệu ứng âm thanh"
+    },
+    {
+      "id": "L3-3",
+      "levelId": "L3",
+      "weightBps": 400,
+      "nameEn": "Talking-Head Avatar & Lip-Sync Realism",
+      "nameVi": "Avatar nói & Độ chân thực khớp môi"
+    },
+    {
+      "id": "L3-4",
+      "levelId": "L3",
+      "weightBps": 400,
+      "nameEn": "Real-Time 3D, Lighting, Cinematics & Physics",
+      "nameVi": "3D thời gian thực, Ánh sáng, Điện ảnh & Vật lý"
+    },
+    {
+      "id": "L3-5",
+      "levelId": "L3",
+      "weightBps": 400,
+      "nameEn": "Stylus Drawing, 2D Frame-by-Frame & Brush Fidelity",
+      "nameVi": "Vẽ bút cảm ứng, Hoạt hình 2D & Chất lượng cọ"
+    },
+    {
+      "id": "L4-1",
+      "levelId": "L4",
+      "weightBps": 400,
+      "nameEn": "First-Run Onboarding & Time-to-Value",
+      "nameVi": "Onboarding lần đầu & Thời gian tạo giá trị"
+    },
+    {
+      "id": "L4-2",
+      "levelId": "L4",
+      "weightBps": 400,
+      "nameEn": "Native Mobile, iPadOS & Stylus Ergonomics",
+      "nameVi": "Ứng dụng di động gốc, iPadOS & Công thái học bút"
+    },
+    {
+      "id": "L4-3",
+      "levelId": "L4",
+      "weightBps": 400,
+      "nameEn": "Real-Time Multiplayer, Frame Review & Comments",
+      "nameVi": "Cộng tác thời gian thực, Duyệt khung & Bình luận"
+    },
+    {
+      "id": "L4-4",
+      "levelId": "L4",
+      "weightBps": 400,
+      "nameEn": "Production Tracking, Shot Scheduling & Approvals",
+      "nameVi": "Theo dõi sản xuất, Lập lịch cảnh & Phê duyệt"
+    },
+    {
+      "id": "L4-5",
+      "levelId": "L4",
+      "weightBps": 400,
+      "nameEn": "Commercial Reach, Docs, Tutorials & Polish",
+      "nameVi": "Độ phủ thương mại, Tài liệu, Hướng dẫn & Hoàn thiện"
+    },
+    {
+      "id": "L5-1",
+      "levelId": "L5",
+      "weightBps": 320,
+      "nameEn": "MCP Protocol & Agentic Tool Automation",
+      "nameVi": "Giao thức MCP & Tự động hóa công cụ tác nhân"
+    },
+    {
+      "id": "L5-2",
+      "levelId": "L5",
+      "weightBps": 320,
+      "nameEn": "Open Formats & Lossless Export Breadth",
+      "nameVi": "Định dạng mở & Xuất không mất dữ liệu"
+    },
+    {
+      "id": "L5-3",
+      "levelId": "L5",
+      "weightBps": 320,
+      "nameEn": "API Stability, Metering Transparency & SDKs",
+      "nameVi": "Ổn định API, Minh bạch chi phí & SDK"
+    },
+    {
+      "id": "L5-4",
+      "levelId": "L5",
+      "weightBps": 320,
+      "nameEn": "Plugin, Asset Store & Creator Community Size",
+      "nameVi": "Plugin, Kho tài nguyên & Quy mô cộng đồng"
+    },
+    {
+      "id": "L5-5",
+      "levelId": "L5",
+      "weightBps": 320,
+      "nameEn": "Multi-Language Localization & Accessibility",
+      "nameVi": "Đa ngôn ngữ & Khả năng tiếp cận"
+    }
+  ],
+  "competitors": [
+    {
+      "id": "aikit-world-si",
+      "name": "AIKit-WORLD SI Ecosystem",
+      "vendor": "AIKitLLC",
+      "status": "active",
+      "isSelf": true,
+      "license": "Open/Local-First Pure-Alien + Cloudflare Edge",
+      "pricingSummary": "$0 local core; user-brought GPU/API keys",
+      "sources": [
+        "https://github.com/AIKitLLC/aikit-world-si",
+        "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+        "https://github.com/AIKitLLC/aikit-world-si/pull/49"
+      ],
+      "scores": {
+        "L0-1": {
+          "score": 82,
+          "rationale": "Explicit #8033 SKY/Root-WHY doctrine & red-team self-penalties; penalized because doctrine enforcement PR #59 is still unmerged on main.",
+          "url": "https://github.com/AIKitLLC/lumilink-be/issues/8033"
+        },
+        "L0-2": {
+          "score": 78,
+          "rationale": "Wave 5 adds cost_budget_gate.aln owner-boundary spend gate; penalized until wired into every live cloud/MCP job dispatcher.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L0-3": {
+          "score": 84,
+          "rationale": "Zero-leak regex hygiene, --caps none Pure-Alien leaves, and untrusted-data framing; lacks third-party pentest or SOC2 evidence.",
+          "url": "https://github.com/AIKitLLC/lumilink-be/issues/8033"
+        },
+        "L0-4": {
+          "score": 88,
+          "rationale": "Self-hostable Pure-Alien + 0-import WASM eliminates single-vendor SaaS shutdown risk (unlike Sora 2 app/API 2026 retirement).",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L0-5": {
+          "score": 28,
+          "rationale": "BRUTAL GAP: No SOC2 Type II, no SAML/SCIM SSO, no fine-grained enterprise RBAC, and no immutable customer-facing audit portal.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L1-1": {
+          "score": 88,
+          "rationale": "18 Pure-Alien leaf modules in wasm/ops/ with zero internal cross-imports and clean hexagonal boundaries verified by ARCADE.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L1-2": {
+          "score": 90,
+          "rationale": "Strict static typing (--strict-types --caps none) and 0-import WASM sandboxes prevent arbitrary native/Python supply-chain execution.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L1-3": {
+          "score": 84,
+          "rationale": "alien-pit --kinds all >= 9000 bps with 0 unviable on Wave 5 leaves; penalized because legacy modules still vary in mutation coverage.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L1-4": {
+          "score": 44,
+          "rationale": "BRUTAL GAP: Wave 4 #8033 PR #59 and provider-catalog PR #44 remain OPEN unmerged on origin/main (f7b4680); governance lags behind branches.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L1-5": {
+          "score": 26,
+          "rationale": "BRUTAL GAP: Live perf_vitals_bench.mjs --strict FAILS 20 budgets on f7b4680 (aikit-world-si.wasm 222,961>208,896 B; index.html 472,352>445,000 B; admin.html 356,134>312,000 B; architecture.html 410,157>405,000 B).",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L2-1": {
+          "score": 82,
+          "rationale": "0-import WASM cold compile 0.59-1.14ms and native leaf binaries <160 KB; penalized by bloated eager HTML docs over Wave 3 budgets.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L2-2": {
+          "score": 78,
+          "rationale": "0 B linear-memory churn across 1000-iter WASM checks and <16 MiB native leaf RSS; aikit-world-si peak grew to 54 pg vs 19-24 pg target.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L2-3": {
+          "score": 26,
+          "rationale": "BRUTAL GAP: Cannot render real-time 4K video, Lumen-grade 3D GI, or 120Hz Metal-accelerated multi-layer painting in-browser.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L2-4": {
+          "score": 84,
+          "rationale": "Zero-CDN static HTML, 0-import WASM, and local Pure-Alien CLI binaries run completely offline across macOS/Linux/edge workers.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L2-5": {
+          "score": 36,
+          "rationale": "BRUTAL GAP: No multi-region production SLA, no proven 1000-seat studio failover record, and limited crash-resume job queue history.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L3-1": {
+          "score": 16,
+          "rationale": "BRUTAL GAP: No native foundation video model; relies entirely on external API/local adapters vs Luma Ray 2/3, Hailuo, or Pika.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L3-2": {
+          "score": 20,
+          "rationale": "BRUTAL GAP: Only basic WAV chime synthesis in comic_audio_wav.aln; zero neural voice cloning, dubbing v2.5, or SFX foley engine.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L3-3": {
+          "score": 18,
+          "rationale": "BRUTAL GAP: Deterministic viseme timeline stubs only; zero photorealistic or expressive talking-head avatar renderer vs HeyGen/Hedra.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L3-4": {
+          "score": 32,
+          "rationale": "BRUTAL GAP: Lightweight pose14/floorplan geometry & .pipe previews only; orders of magnitude behind UE5 Lumen/Nanite/MetaHuman.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L3-5": {
+          "score": 26,
+          "rationale": "BRUTAL GAP: Basic Canvas/SVG pad cannot compete with Procreate Valkyrie Metal brush engine, Apple Pencil tilt/hover, or Dreams timeline.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L4-1": {
+          "score": 44,
+          "rationale": "Developer-centric repo/MCP setup with technical docs; steep onboarding friction for non-engineer filmmakers and illustrators.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L4-2": {
+          "score": 8,
+          "rationale": "BRUTAL GAP: ZERO native iOS, iPadOS, or Android apps; web canvas has no Apple Pencil Pro squeeze/barrel-roll or offline tablet polish.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L4-3": {
+          "score": 14,
+          "rationale": "BRUTAL GAP: ZERO real-time CRDT/WebRTC multiplayer editing, no live client share-link video review, and no Frame.io-style pinned comments.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L4-4": {
+          "score": 28,
+          "rationale": "BRUTAL GAP: Basic story/panel states exist, but lacks ShotGrid-class shot scheduling, asset dependencies, dailies, and Linear-grade triage.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L4-5": {
+          "score": 24,
+          "rationale": "BRUTAL GAP: Minimal public marketing, video tutorials, template galleries, or non-technical creator case studies vs commercial incumbents.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L5-1": {
+          "score": 88,
+          "rationale": "Stateless MCP 2026-07-28 server-card with 23+ tools and deterministic JSON outputs; major genuine architectural differentiator.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L5-2": {
+          "score": 42,
+          "rationale": "Strong JSON/SVG/CBZ/PDF comic exports, but lacks studio-grade ProRes, OpenEXR, ACES, USD, AAF, EDL, and lossless multi-track stems.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L5-3": {
+          "score": 60,
+          "rationale": "Clear integer cost_budget_gate leaf added in Wave 5, but public SDK ecosystem and versioned SLA guarantees are still immature.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L5-4": {
+          "score": 12,
+          "rationale": "BRUTAL GAP: Tiny external plugin/asset community with zero marketplace, third-party brush packs, or MetaHuman/Fab-scale asset library.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L5-5": {
+          "score": 66,
+          "rationale": "Verified VI/EN bilingual UI tests (275/275 checks) and CJK/KR wrap support; lacks full screen-reader WCAG audit across all studio tabs.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        }
+      }
+    },
+    {
+      "id": "openai-sora-2-canvas",
+      "name": "Sora 2 / OpenAI Video & Canvas Studio",
+      "vendor": "OpenAI",
+      "status": "discontinued-2026",
+      "isSelf": false,
+      "license": "Proprietary SaaS (App retired Apr 26 2026; API retired Sep 24 2026)",
+      "pricingSummary": "Historical $0.10–$0.70/s API; officially shut down 2026",
+      "sources": [
+        "https://openai.com/sora/",
+        "https://developers.openai.com/api/docs/models"
+      ],
+      "scores": {
+        "L0-1": {
+          "score": 52,
+          "rationale": "High-profile research demos, though aggressive marketing lacked long-term deprecation warning prior to 2026 shutdown.",
+          "url": "https://openai.com/sora/"
+        },
+        "L0-2": {
+          "score": 46,
+          "rationale": "Historical per-second API pricing ($0.10-$0.70/s) was transparent, but lacked native local pre-render owner-approval gates.",
+          "url": "https://openai.com/sora/"
+        },
+        "L0-3": {
+          "score": 58,
+          "rationale": "Enterprise privacy commitments and C2PA provenance metadata; cloud-only upload required for all footage.",
+          "url": "https://openai.com/sora/"
+        },
+        "L0-4": {
+          "score": 8,
+          "rationale": "CATASTROPHIC DISCONTINUITY: Consumer app retired Apr 26, 2026 and official Videos API retired Sep 24, 2026 with zero self-host option.",
+          "url": "https://openai.com/sora/"
+        },
+        "L0-5": {
+          "score": 62,
+          "rationale": "OpenAI Enterprise offered SOC2/SSO/audit logs while active, now moot for Sora video pipelines.",
+          "url": "https://openai.com/sora/"
+        },
+        "L1-1": {
+          "score": 44,
+          "rationale": "Closed monolithic inference stack with no inspectable leaf modules or local composable kernels.",
+          "url": "https://openai.com/sora/"
+        },
+        "L1-2": {
+          "score": 54,
+          "rationale": "Managed cloud API sandbox; no user-verifiable static type or capability boundaries.",
+          "url": "https://openai.com/sora/"
+        },
+        "L1-3": {
+          "score": 48,
+          "rationale": "Proprietary internal evals only; zero public mutation-testing or reproducible regression suites.",
+          "url": "https://openai.com/sora/"
+        },
+        "L1-4": {
+          "score": 30,
+          "rationale": "Product sunset within ~1 year indicates severe roadmap instability for production teams.",
+          "url": "https://openai.com/sora/"
+        },
+        "L1-5": {
+          "score": 38,
+          "rationale": "Variable queue times and abrupt end-of-life fail production regression predictability.",
+          "url": "https://openai.com/sora/"
+        },
+        "L2-1": {
+          "score": 52,
+          "rationale": "Thin web/API client starts fast, but full generation relies on heavy remote GPU clusters.",
+          "url": "https://openai.com/sora/"
+        },
+        "L2-2": {
+          "score": 50,
+          "rationale": "Low client-side RAM, though cloud rendering footprint is completely opaque.",
+          "url": "https://openai.com/sora/"
+        },
+        "L2-3": {
+          "score": 58,
+          "rationale": "Not real-time interactive; asynchronous generation takes tens of seconds to minutes per clip.",
+          "url": "https://openai.com/sora/"
+        },
+        "L2-4": {
+          "score": 12,
+          "rationale": "Zero offline or edge execution; completely unusable after API shutdown.",
+          "url": "https://openai.com/sora/"
+        },
+        "L2-5": {
+          "score": 22,
+          "rationale": "Discontinued infrastructure leaves historical workflows unrecoverable without migration.",
+          "url": "https://openai.com/sora/"
+        },
+        "L3-1": {
+          "score": 92,
+          "rationale": "Benchmark-setting 2025/2026 physics plausibility, lighting, and cinematic temporal coherence at 1080p.",
+          "url": "https://openai.com/sora/"
+        },
+        "L3-2": {
+          "score": 62,
+          "rationale": "Limited native synchronized audio compared to dedicated audio engines like ElevenLabs.",
+          "url": "https://openai.com/sora/"
+        },
+        "L3-3": {
+          "score": 58,
+          "rationale": "Basic human motion/dialogue clips, weaker controllability than avatar specialists like HeyGen/Hedra.",
+          "url": "https://openai.com/sora/"
+        },
+        "L3-4": {
+          "score": 72,
+          "rationale": "Strong implicit 3D scene continuity in diffusion latents, but no editable 3D scene graph or mesh export.",
+          "url": "https://openai.com/sora/"
+        },
+        "L3-5": {
+          "score": 18,
+          "rationale": "Not designed for stylus drawing, layers, or traditional 2D frame-by-frame animation.",
+          "url": "https://openai.com/sora/"
+        },
+        "L4-1": {
+          "score": 82,
+          "rationale": "Clean prompt-to-video UX made onboarding effortless during operational availability.",
+          "url": "https://openai.com/sora/"
+        },
+        "L4-2": {
+          "score": 46,
+          "rationale": "iOS/web presence existed, but lacked pro iPad stylus authoring tools.",
+          "url": "https://openai.com/sora/"
+        },
+        "L4-3": {
+          "score": 36,
+          "rationale": "Minimal live team review or frame-accurate approval tooling compared to Frame.io.",
+          "url": "https://openai.com/sora/"
+        },
+        "L4-4": {
+          "score": 24,
+          "rationale": "No shot-tracking, dependency scheduling, or VFX pipeline management.",
+          "url": "https://openai.com/sora/"
+        },
+        "L4-5": {
+          "score": 52,
+          "rationale": "Massive brand visibility in 2025 offset by 2026 discontinuation confusion and third-party wrapper clones.",
+          "url": "https://openai.com/sora/"
+        },
+        "L5-1": {
+          "score": 34,
+          "rationale": "No native stateless MCP tool suite for deterministic scene/story-graph editing.",
+          "url": "https://openai.com/sora/"
+        },
+        "L5-2": {
+          "score": 42,
+          "rationale": "MP4 output only; no layered EXR, USD, ACES, or editable timeline exports.",
+          "url": "https://openai.com/sora/"
+        },
+        "L5-3": {
+          "score": 10,
+          "rationale": "API officially shut down Sep 24, 2026 — worst possible API stability score.",
+          "url": "https://openai.com/sora/"
+        },
+        "L5-4": {
+          "score": 48,
+          "rationale": "Large ChatGPT ecosystem spillover, zero dedicated Sora plugin/node ecosystem.",
+          "url": "https://openai.com/sora/"
+        },
+        "L5-5": {
+          "score": 70,
+          "rationale": "Strong multilingual prompt understanding; accessibility tooling limited to web UI.",
+          "url": "https://openai.com/sora/"
+        }
+      }
+    },
+    {
+      "id": "luma-dream-machine-ray2",
+      "name": "Luma Dream Machine (Ray 2 + Modify Video)",
+      "vendor": "Luma AI",
+      "status": "active",
+      "isSelf": false,
+      "license": "Proprietary SaaS & Metered API",
+      "pricingSummary": "$30–$300/mo web; API $0.20–$14.40/clip (HDR 2x, EXR 3x)",
+      "sources": [
+        "https://lumalabs.ai/dream-machine",
+        "https://docs.lumalabs.ai/docs/pricing"
+      ],
+      "scores": {
+        "L0-1": {
+          "score": 64,
+          "rationale": "Clear published pricing multipliers (HDR 2x, EXR 3x) and model capability docs; closed training internals.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L0-2": {
+          "score": 62,
+          "rationale": "Credit & API billing tiers are documented, though lacks client-side owner-approval hard-cap workflows.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L0-3": {
+          "score": 66,
+          "rationale": "Cloud-hosted uploads; commercial rights tied to paid plans, limited zero-trust local isolation.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L0-4": {
+          "score": 38,
+          "rationale": "Proprietary closed weights and cloud-only Ray 2/3 API create meaningful vendor lock-in.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L0-5": {
+          "score": 56,
+          "rationale": "Standard commercial API auth and team seats; lighter enterprise VFX compliance than Autodesk/Adobe.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L1-1": {
+          "score": 56,
+          "rationale": "Clean REST API separating T2V, I2V, V2V Modify, Reframe, and keyframe endpoints.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L1-2": {
+          "score": 62,
+          "rationale": "Typed API SDKs in Python/TS; closed backend runtime prevents capability auditing.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L1-3": {
+          "score": 50,
+          "rationale": "No public mutation testing or deterministic bit-exact regression guarantees for generative outputs.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L1-4": {
+          "score": 72,
+          "rationale": "Consistent shipping cadence from Ray 2 to Ray 3.x and Modify Video endpoints.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L1-5": {
+          "score": 68,
+          "rationale": "Predictable tiered latency across 360p-1080p clips; cost spikes sharply at HDR+EXR.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L2-1": {
+          "score": 74,
+          "rationale": "Fast web UI and thin API SDK; zero multi-GB desktop install.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L2-2": {
+          "score": 70,
+          "rationale": "Minimal local client RAM usage; GPU workload runs entirely in Luma cloud.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L2-3": {
+          "score": 62,
+          "rationale": "Fast drafts at 360p/540p, but 1080p HDR/EXR Modify Video remains async batch rather than real-time.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L2-4": {
+          "score": 16,
+          "rationale": "Requires active internet and cloud credits; zero offline rendering.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L2-5": {
+          "score": 72,
+          "rationale": "Reliable async webhook/polling job model for batch video pipelines.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L3-1": {
+          "score": 94,
+          "rationale": "Industry-leading temporal coherence, camera-rail motion, keyframes, and V2V Modify Video quality.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L3-2": {
+          "score": 48,
+          "rationale": "Weak native voice/SFX tooling compared to ElevenLabs.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L3-3": {
+          "score": 54,
+          "rationale": "Competent expressive motion in character shots, not purpose-built for long-form lip-sync avatars.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L3-4": {
+          "score": 80,
+          "rationale": "Strong camera geometry awareness, HDR/EXR pipelines, and historical 3D Gaussian/NeRF heritage.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L3-5": {
+          "score": 16,
+          "rationale": "Not a drawing or cel-animation stylus application.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L4-1": {
+          "score": 86,
+          "rationale": "Very intuitive web app with clear keyframe/modify workflows; fast time-to-first-clip.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L4-2": {
+          "score": 64,
+          "rationale": "Solid mobile/iOS web companion, lacks Apple Pencil frame-painting depth.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L4-3": {
+          "score": 42,
+          "rationale": "Basic team sharing, no full Frame.io-class frame-accurate review suites.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L4-4": {
+          "score": 34,
+          "rationale": "No production shot-tracking, asset dependency graph, or sprint approvals.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L4-5": {
+          "score": 78,
+          "rationale": "Strong creator adoption, clear API docs, and polished showcase examples.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L5-1": {
+          "score": 48,
+          "rationale": "Good REST/webhook automation; community MCP wrappers exist but no native studio-graph MCP.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L5-2": {
+          "score": 76,
+          "rationale": "Standout HDR and OpenEXR export support (3x rate) bridges cleanly into VFX compositing.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L5-3": {
+          "score": 82,
+          "rationale": "Transparent credit/clip matrix covering resolution, duration, V2V, HDR, and EXR.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L5-4": {
+          "score": 54,
+          "rationale": "Growing API/agency ecosystem, far smaller than Unreal/Adobe plugin stores.",
+          "url": "https://lumalabs.ai/dream-machine"
+        },
+        "L5-5": {
+          "score": 64,
+          "rationale": "Broad multilingual prompt comprehension; UI predominantly English-centric.",
+          "url": "https://lumalabs.ai/dream-machine"
+        }
+      }
+    },
+    {
+      "id": "heygen-synthesia",
+      "name": "HeyGen / Synthesia (Avatar IV + Video Agent)",
+      "vendor": "HeyGen & Synthesia",
+      "status": "active",
+      "isSelf": false,
+      "license": "Proprietary SaaS & Metered API",
+      "pricingSummary": "HeyGen prepaid wallet ~$0.017–$0.10/s; Synthesia credits + $0.80/min lip-sync dub",
+      "sources": [
+        "https://www.heygen.com/",
+        "https://www.synthesia.io/pricing"
+      ],
+      "scores": {
+        "L0-1": {
+          "score": 68,
+          "rationale": "Explicit biometric consent policies and clear per-second avatar pricing documentation.",
+          "url": "https://www.heygen.com/"
+        },
+        "L0-2": {
+          "score": 72,
+          "rationale": "Prepaid API wallet (HeyGen $5 min) prevents runaway post-paid bills; consent checks gate custom avatar creation.",
+          "url": "https://www.heygen.com/"
+        },
+        "L0-3": {
+          "score": 74,
+          "rationale": "SOC2 Type II, GDPR, moderation filters, and actor consent verification protect enterprise identities.",
+          "url": "https://www.heygen.com/"
+        },
+        "L0-4": {
+          "score": 34,
+          "rationale": "Closed proprietary avatar weights and cloud lock-in; exported MP4s cannot be re-driven locally.",
+          "url": "https://www.heygen.com/"
+        },
+        "L0-5": {
+          "score": 88,
+          "rationale": "Best-in-class enterprise readiness: SAML/SSO, SCIM, audit logs, workspace permissions, and legal compliance.",
+          "url": "https://www.heygen.com/"
+        },
+        "L1-1": {
+          "score": 62,
+          "rationale": "Modular APIs separating TTS, avatar render, Video Agent, LiveAvatar streaming, and lip-sync dubbing.",
+          "url": "https://www.heygen.com/"
+        },
+        "L1-2": {
+          "score": 66,
+          "rationale": "Well-typed REST/WebRTC/LiveKit SDKs; closed server runtime.",
+          "url": "https://www.heygen.com/"
+        },
+        "L1-3": {
+          "score": 56,
+          "rationale": "Internal QA and enterprise uptime SLAs, no public mutation-testing or deterministic rendering proofs.",
+          "url": "https://www.heygen.com/"
+        },
+        "L1-4": {
+          "score": 78,
+          "rationale": "Mature commercial release cadence with rapid Avatar IV/V and Video Agent rollouts.",
+          "url": "https://www.heygen.com/"
+        },
+        "L1-5": {
+          "score": 74,
+          "rationale": "Consistent SLAs and latency bounds on streaming avatars ($0.05-$0.18/min).",
+          "url": "https://www.heygen.com/"
+        },
+        "L2-1": {
+          "score": 78,
+          "rationale": "Browser-first SaaS boots quickly with zero heavy desktop download.",
+          "url": "https://www.heygen.com/"
+        },
+        "L2-2": {
+          "score": 72,
+          "rationale": "Thin client RAM profile; cloud servers absorb all diffusion/rendering memory.",
+          "url": "https://www.heygen.com/"
+        },
+        "L2-3": {
+          "score": 66,
+          "rationale": "Real-time interactive LiveAvatar/WebRTC streaming at conversational latency; studio renders remain async.",
+          "url": "https://www.heygen.com/"
+        },
+        "L2-4": {
+          "score": 14,
+          "rationale": "Zero offline rendering; requires continuous cloud connectivity.",
+          "url": "https://www.heygen.com/"
+        },
+        "L2-5": {
+          "score": 80,
+          "rationale": "Battle-tested enterprise SaaS serving thousands of corporate L&D teams worldwide.",
+          "url": "https://www.heygen.com/"
+        },
+        "L3-1": {
+          "score": 74,
+          "rationale": "Strong presenter-driven B-roll via Video Agent, weaker than Luma/Hailuo for cinematic action shots.",
+          "url": "https://www.heygen.com/"
+        },
+        "L3-2": {
+          "score": 82,
+          "rationale": "High-quality multi-language TTS and voice-preserving lip-sync dubbing ($0.40-$0.80/min).",
+          "url": "https://www.heygen.com/"
+        },
+        "L3-3": {
+          "score": 95,
+          "rationale": "Category gold standard: micro-expressions, natural head motion, and tight phoneme-to-lip alignment.",
+          "url": "https://www.heygen.com/"
+        },
+        "L3-4": {
+          "score": 42,
+          "rationale": "Primarily 2D/2.5D presenter composition rather than real-time 3D scene/lighting engines.",
+          "url": "https://www.heygen.com/"
+        },
+        "L3-5": {
+          "score": 12,
+          "rationale": "No stylus drawing or traditional 2D frame-by-frame animation tools.",
+          "url": "https://www.heygen.com/"
+        },
+        "L4-1": {
+          "score": 92,
+          "rationale": "Effortless script-to-video onboarding; non-technical marketers publish in under 5 minutes.",
+          "url": "https://www.heygen.com/"
+        },
+        "L4-2": {
+          "score": 54,
+          "rationale": "Web/mobile review usable, lacks dedicated iPad drawing/animation ergonomics.",
+          "url": "https://www.heygen.com/"
+        },
+        "L4-3": {
+          "score": 62,
+          "rationale": "Solid enterprise comments, version review, and brand-kit sharing workflows.",
+          "url": "https://www.heygen.com/"
+        },
+        "L4-4": {
+          "score": 50,
+          "rationale": "Template governance and approval queues cover corporate video ops, not VFX shot graphs.",
+          "url": "https://www.heygen.com/"
+        },
+        "L4-5": {
+          "score": 88,
+          "rationale": "Huge enterprise distribution, academy tutorials, and polished corporate UX.",
+          "url": "https://www.heygen.com/"
+        },
+        "L5-1": {
+          "score": 52,
+          "rationale": "Strong API/webhook/Zapier automation; emerging agent wrappers, no stateless Pure-Alien MCP core.",
+          "url": "https://www.heygen.com/"
+        },
+        "L5-2": {
+          "score": 58,
+          "rationale": "MP4/SRT/captions and brand kits; lacks EXR, USD, ACES, or editable 3D scene exports.",
+          "url": "https://www.heygen.com/"
+        },
+        "L5-3": {
+          "score": 86,
+          "rationale": "Very clear prepaid per-second/minute API wallet pricing across avatar, TTS, and dubbing tiers.",
+          "url": "https://www.heygen.com/"
+        },
+        "L5-4": {
+          "score": 66,
+          "rationale": "Rich corporate template/avatar libraries and LMS integrations, modest creative-plugin ecosystem.",
+          "url": "https://www.heygen.com/"
+        },
+        "L5-5": {
+          "score": 92,
+          "rationale": "140+ languages with lip-sync dubbing, captions, and enterprise localization governance.",
+          "url": "https://www.heygen.com/"
+        }
+      }
+    },
+    {
+      "id": "elevenlabs-studio-sfx",
+      "name": "ElevenLabs (Studio + Dubbing + Sound Effects v2)",
+      "vendor": "ElevenLabs",
+      "status": "active",
+      "isSelf": false,
+      "license": "Proprietary SaaS & Metered API",
+      "pricingSummary": "$0–$990/mo tiers; API Dubbing v2.5 $2.20/min, SFX v2 $0.12/min",
+      "sources": [
+        "https://elevenlabs.io/pricing",
+        "https://elevenlabs.io/sound-effects"
+      ],
+      "scores": {
+        "L0-1": {
+          "score": 70,
+          "rationale": "Transparent API rates ($2.20/min Dubbing v2.5, $0.12/min SFX v2) and published safety/watermarking standards.",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L0-2": {
+          "score": 68,
+          "rationale": "Credit pools and API billing limits prevent silent overages, though lacks owner-boundary MCP approval hooks.",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L0-3": {
+          "score": 72,
+          "rationale": "Voice-cloning consent verification, AI Speech Classifier, Zero Retention mode on Enterprise, SOC2/GDPR.",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L0-4": {
+          "score": 36,
+          "rationale": "Proprietary voice weights and cloud-only Dubbing/SFX APIs create meaningful vendor dependency.",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L0-5": {
+          "score": 82,
+          "rationale": "Enterprise SSO, audit trails, workspace seats, and HIPAA/zero-retention options.",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L1-1": {
+          "score": 68,
+          "rationale": "Clean multi-endpoint API covering TTS, Studio, Voices, Dubbing v2.5, SFX v2, and Music/Conversational AI.",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L1-2": {
+          "score": 70,
+          "rationale": "Official typed SDKs (Python/TS/WebSocket) and strict audio format negotiation (44.1kHz PCM/WAV/MP3).",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L1-3": {
+          "score": 58,
+          "rationale": "Strong production telemetry and eval suites; no public mutation-testing proofs.",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L1-4": {
+          "score": 82,
+          "rationale": "Extremely fast shipping velocity across Flash v2.5, Studio timelines, Dubbing v2.5, and SFX v2.",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L1-5": {
+          "score": 78,
+          "rationale": "Predictable low-latency streaming budgets (sub-100ms Flash TTS) maintained across releases.",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L2-1": {
+          "score": 84,
+          "rationale": "Instant browser launch and tiny API SDKs with zero bulky local install.",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L2-2": {
+          "score": 78,
+          "rationale": "Minimal client RAM footprint; audio streaming buffers stay tiny.",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L2-3": {
+          "score": 84,
+          "rationale": "Real-time WebSocket streaming TTS and fast SFX generation feel nearly instantaneous.",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L2-4": {
+          "score": 18,
+          "rationale": "Cloud-dependent for synthesis/dubbing; no full local offline inference runtime.",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L2-5": {
+          "score": 86,
+          "rationale": "Rock-solid multi-million-user production uptime and retryable streaming endpoints.",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L3-1": {
+          "score": 24,
+          "rationale": "Audio-only specialist; no native video generation.",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L3-2": {
+          "score": 99,
+          "rationale": "Unquestioned #1 industry standard for expressive voice cloning, multi-speaker Studio, Dubbing v2.5, and SFX v2.",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L3-3": {
+          "score": 30,
+          "rationale": "Lip-sync requires external video partner; audio/alignment quality itself is top-tier.",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L3-4": {
+          "score": 14,
+          "rationale": "No 3D rendering or visual camera pipeline.",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L3-5": {
+          "score": 10,
+          "rationale": "No drawing or visual animation tools.",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L4-1": {
+          "score": 90,
+          "rationale": "Best-in-class onboarding: paste script, pick voice or SFX prompt, hear pro output in seconds.",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L4-2": {
+          "score": 62,
+          "rationale": "Solid iOS/Reader companion apps, not a stylus authoring suite.",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L4-3": {
+          "score": 58,
+          "rationale": "Studio supports multi-speaker timeline editing and sharing, lighter than Frame.io for video review.",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L4-4": {
+          "score": 44,
+          "rationale": "Project chapters and team seats exist, not a full VFX shot tracker.",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L4-5": {
+          "score": 90,
+          "rationale": "Dominant creator brand, extensive API docs, examples, and developer adoption.",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L5-1": {
+          "score": 74,
+          "rationale": "Official ElevenLabs MCP server connects voice/SFX/dubbing cleanly to coding & creative agents.",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L5-2": {
+          "score": 80,
+          "rationale": "High-quality uncompressed 44.1kHz PCM/WAV, MP3, SRT, and isolated stems for DAW/NLE import.",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L5-3": {
+          "score": 90,
+          "rationale": "Crystal-clear transparent API rate sheet across TTS, Dubbing v1 vs v2.5, and SFX v2.",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L5-4": {
+          "score": 74,
+          "rationale": "Large voice marketplace (thousands of licensed voices) and booming developer integration community.",
+          "url": "https://elevenlabs.io/pricing"
+        },
+        "L5-5": {
+          "score": 94,
+          "rationale": "Exceptional multilingual fidelity (30–70+ languages incl. Vietnamese tonal nuance) and audio accessibility.",
+          "url": "https://elevenlabs.io/pricing"
+        }
+      }
+    },
+    {
+      "id": "adobe-ae-premiere-frameio",
+      "name": "Adobe After Effects + Premiere Pro (Frame.io)",
+      "vendor": "Adobe Inc.",
+      "status": "active",
+      "isSelf": false,
+      "license": "Proprietary Subscription (Creative Cloud + Frame.io)",
+      "pricingSummary": "CC apps + bundled Frame.io (100GB/5 proj); standalone Frame.io $15–$25/member/mo",
+      "sources": [
+        "https://www.adobe.com/products/aftereffects.html",
+        "https://frame.io/pricing"
+      ],
+      "scores": {
+        "L0-1": {
+          "score": 60,
+          "rationale": "C2PA Content Credentials leadership, offset by opaque subscription cancellation policies and Firefly disputes.",
+          "url": "https://frame.io/pricing"
+        },
+        "L0-2": {
+          "score": 56,
+          "rationale": "Cloud credit packs and Frame.io storage tiers exist, though no deterministic local pre-render owner spend gate.",
+          "url": "https://frame.io/pricing"
+        },
+        "L0-3": {
+          "score": 70,
+          "rationale": "Enterprise IP indemnity, SOC2, encryption, and restricted Frame.io folders separate client vs internal notes.",
+          "url": "https://frame.io/pricing"
+        },
+        "L0-4": {
+          "score": 30,
+          "rationale": "Heavy proprietary Creative Cloud subscription lock-in; `.aep`/`.prproj` formats resist open-source roundtrips.",
+          "url": "https://frame.io/pricing"
+        },
+        "L0-5": {
+          "score": 92,
+          "rationale": "Gold-standard enterprise compliance, SSO, restricted review links, passphrase expiry, and audit logs.",
+          "url": "https://frame.io/pricing"
+        },
+        "L1-1": {
+          "score": 66,
+          "rationale": "Decades of mature plugin SDKs (AEGP/ExtendScript/UXP), though legacy monolithic C++ desktop cores show age.",
+          "url": "https://frame.io/pricing"
+        },
+        "L1-2": {
+          "score": 58,
+          "rationale": "Mature native binaries with heavy third-party plugin crash surface (unsafe native plugins).",
+          "url": "https://frame.io/pricing"
+        },
+        "L1-3": {
+          "score": 62,
+          "rationale": "Extensive Adobe QA beta channels; zero public mutation-testing transparency.",
+          "url": "https://frame.io/pricing"
+        },
+        "L1-4": {
+          "score": 80,
+          "rationale": "Steady enterprise release trains with predictable LTS branches for broadcast/film houses.",
+          "url": "https://frame.io/pricing"
+        },
+        "L1-5": {
+          "score": 62,
+          "rationale": "Heavy resource bloat across versions; notorious RAM usage in AE RAM previews and Premiere caches.",
+          "url": "https://frame.io/pricing"
+        },
+        "L2-1": {
+          "score": 36,
+          "rationale": "BRUTAL weight: multi-GB desktop installers and slow cold launch with plugin scanning.",
+          "url": "https://frame.io/pricing"
+        },
+        "L2-2": {
+          "score": 32,
+          "rationale": "Consumes 16–64+ GB RAM routinely during 4K/EXR AE comps and multi-cam Premiere timelines.",
+          "url": "https://frame.io/pricing"
+        },
+        "L2-3": {
+          "score": 84,
+          "rationale": "GPU-accelerated playback, Mercury Engine, and dynamic link previews power broadcast-grade turnaround.",
+          "url": "https://frame.io/pricing"
+        },
+        "L2-4": {
+          "score": 72,
+          "rationale": "Strong local offline editing for Premiere/AE; Frame.io C2C and Firefly require cloud.",
+          "url": "https://frame.io/pricing"
+        },
+        "L2-5": {
+          "score": 84,
+          "rationale": "Auto-save/recovery vaults and battle-tested feature-film reliability across decades of use.",
+          "url": "https://frame.io/pricing"
+        },
+        "L3-1": {
+          "score": 68,
+          "rationale": "Mature Firefly Video / Generative Extend helps fill gaps, behind pure-gen leaders like Luma/Sora.",
+          "url": "https://frame.io/pricing"
+        },
+        "L3-2": {
+          "score": 72,
+          "rationale": "Strong Essential Sound, Enhance Speech, and multi-track mixing; trails ElevenLabs for generative voices/SFX.",
+          "url": "https://frame.io/pricing"
+        },
+        "L3-3": {
+          "score": 52,
+          "rationale": "Good audio-to-keyframe & third-party lip-sync plugins, no built-in HeyGen-tier neural avatar.",
+          "url": "https://frame.io/pricing"
+        },
+        "L3-4": {
+          "score": 88,
+          "rationale": "Industry-standard 2.5D/3D compositing, Cinema 4D Lite, particles, and broadcast motion graphics.",
+          "url": "https://frame.io/pricing"
+        },
+        "L3-5": {
+          "score": 56,
+          "rationale": "Shape layers, roto brush, and keyframe curves are great; not a dedicated tactile iPad drawing app.",
+          "url": "https://frame.io/pricing"
+        },
+        "L4-1": {
+          "score": 56,
+          "rationale": "Steep learning curve; dense pro UI intimidates beginners vs modern web/iPad tools.",
+          "url": "https://frame.io/pricing"
+        },
+        "L4-2": {
+          "score": 48,
+          "rationale": "Premiere Rush/mobile companions exist, far behind Procreate Dreams on iPad.",
+          "url": "https://frame.io/pricing"
+        },
+        "L4-3": {
+          "score": 97,
+          "rationale": "Unbeatable Frame.io v4: Camera-to-Cloud, frame-accurate pinned comments, drawing annotations, unlimited free reviewers.",
+          "url": "https://frame.io/pricing"
+        },
+        "L4-4": {
+          "score": 82,
+          "rationale": "Strong review approvals, version stacks, and C2C ingest workflows; lighter than ShotGrid for 500-shot VFX tracking.",
+          "url": "https://frame.io/pricing"
+        },
+        "L4-5": {
+          "score": 96,
+          "rationale": "Universal post-production standard with unmatched tutorials, courses, and studio staffing pool.",
+          "url": "https://frame.io/pricing"
+        },
+        "L5-1": {
+          "score": 54,
+          "rationale": "ExtendScript/UXP/Frame.io APIs & emerging Adobe MCP connectors; heavier to script than stateless MCP.",
+          "url": "https://frame.io/pricing"
+        },
+        "L5-2": {
+          "score": 98,
+          "rationale": "Unrivaled format breadth: ProRes, DNxHR, OpenEXR, ACES, AAF, EDL, XML, MOGRT, PSD, PDF.",
+          "url": "https://frame.io/pricing"
+        },
+        "L5-3": {
+          "score": 68,
+          "rationale": "Frame.io API well-documented; Creative Cloud subscription tiers remain complex and fragmented.",
+          "url": "https://frame.io/pricing"
+        },
+        "L5-4": {
+          "score": 99,
+          "rationale": "Largest creative plugin & template ecosystem on earth (aescripts, Boris FX, Red Giant, Maxon).",
+          "url": "https://frame.io/pricing"
+        },
+        "L5-5": {
+          "score": 86,
+          "rationale": "Broad global UI localization, closed captioning workflows, and mature accessibility compliance.",
+          "url": "https://frame.io/pricing"
+        }
+      }
+    },
+    {
+      "id": "ue5-metahuman-sequencer",
+      "name": "Unreal Engine 5 / MetaHuman + Sequencer",
+      "vendor": "Epic Games",
+      "status": "active",
+      "isSelf": false,
+      "license": "Source-available EULA ($0 < $1M; 5% game / $1,850/seat > $10M non-game)",
+      "pricingSummary": "$0 under $1M rev; $1,850/seat/yr non-game (> $10M rev)",
+      "sources": [
+        "https://www.unrealengine.com/en-US/license",
+        "https://www.metahuman.com/"
+      ],
+      "scores": {
+        "L0-1": {
+          "score": 78,
+          "rationale": "Transparent source-available EULA, public roadmap, and candid technical documentation.",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L0-2": {
+          "score": 70,
+          "rationale": "Generous $0 under $1M threshold eliminates surprise bills for indies; clear seat licensing above $10M.",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L0-3": {
+          "score": 74,
+          "rationale": "Local-first engine protects unreleased film/game IP completely on studio LANs and air-gapped workstations.",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L0-4": {
+          "score": 72,
+          "rationale": "Source-available C++ access dramatically reduces sudden SaaS shutdown risk compared to cloud generators.",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L0-5": {
+          "score": 82,
+          "rationale": "Enterprise source access, Perforce integration, and studio-grade security used by AAA film/game orgs.",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L1-1": {
+          "score": 80,
+          "rationale": "Highly modular plugin architecture (Sequencer, Control Rig, MetaHuman, Niagara, PCG).",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L1-2": {
+          "score": 76,
+          "rationale": "Strict C++ / UHT reflection with deterministic builds; massive compile surface carries native crash risk.",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L1-3": {
+          "score": 66,
+          "rationale": "Automated Gauntlet/Functional test suites across platforms; no mutation-testing gate.",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L1-4": {
+          "score": 86,
+          "rationale": "Disciplined quarterly/semi-annual minor releases (5.4 -> 5.5 -> 5.6) with full source history.",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L1-5": {
+          "score": 70,
+          "rationale": "Heavy engine footprint and shader-compile stalls periodically regress mid-tier hardware budgets.",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L2-1": {
+          "score": 20,
+          "rationale": "BRUTAL footprint: 40–100+ GB engine + derived data cache; minutes to launch heavy projects.",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L2-2": {
+          "score": 22,
+          "rationale": "Demands 32–128 GB RAM and high-VRAM GPUs for Lumen/Nanite cinematic scenes.",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L2-3": {
+          "score": 99,
+          "rationale": "UNBEATABLE real-time 3D viewport: Lumen GI, Nanite micropolygons, Path Tracer, and real-time Sequencer.",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L2-4": {
+          "score": 88,
+          "rationale": "100% offline local workstation execution including air-gapped virtual production stages.",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L2-5": {
+          "score": 86,
+          "rationale": "Proven in AAA games, The Mandalorian LED walls, and major animated features.",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L3-1": {
+          "score": 52,
+          "rationale": "Real-time deterministic renders excel; no native generative text-to-video diffusion engine.",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L3-2": {
+          "score": 58,
+          "rationale": "MetaSounds provides impressive procedural audio; not a neural dubbing/SFX studio like ElevenLabs.",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L3-3": {
+          "score": 84,
+          "rationale": "MetaHuman Animator drives uncanny facial mocap & rig animation; requires video/audio capture inputs.",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L3-4": {
+          "score": 99,
+          "rationale": "UNMATCHED #1 in real-time 3D, photoreal lighting, physics, camera rails, cinematics, and digital humans.",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L3-5": {
+          "score": 18,
+          "rationale": "Not a 2D stylus drawing or frame-by-frame cel animation tool.",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L4-1": {
+          "score": 36,
+          "rationale": "Notoriously steep learning curve; days to configure before shipping a polished shot.",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L4-2": {
+          "score": 18,
+          "rationale": "Desktop/workstation powerhouse; no native iPad authoring editor (only Live Link companion apps).",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L4-3": {
+          "score": 66,
+          "rationale": "Multi-User Editing (Concert) enables live LAN scene collaboration; lacks async web review links like Frame.io.",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L4-4": {
+          "score": 58,
+          "rationale": "Integrates deeply with ShotGrid/Perforce, though lacks built-in ShotGrid-class scheduling UI.",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L4-5": {
+          "score": 94,
+          "rationale": "Industry-defining documentation, Epic Dev Community, Unreal Fest, and AAA talent pool.",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L5-1": {
+          "score": 44,
+          "rationale": "Python/Blueprint/Remote Control APIs and community MCP bridges; far heavier than stateless edge MCP.",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L5-2": {
+          "score": 96,
+          "rationale": "Elite OpenUSD, Alembic, FBX, OpenEXR, ACES, ProRes (MRQ), and cross-DCC MetaHuman export.",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L5-3": {
+          "score": 72,
+          "rationale": "Stable versioned C++/Python APIs; breaking changes mostly well-flagged across minor versions.",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L5-4": {
+          "score": 98,
+          "rationale": "Massive Fab/Marketplace ecosystem with millions of photoreal Quixel/3D/animation assets.",
+          "url": "https://www.unrealengine.com/en-US/license"
+        },
+        "L5-5": {
+          "score": 78,
+          "rationale": "Strong localized UI and runtime i18n framework; dense editor UI limits casual accessibility.",
+          "url": "https://www.unrealengine.com/en-US/license"
+        }
+      }
+    },
+    {
+      "id": "procreate-dreams",
+      "name": "Procreate / Procreate Dreams",
+      "vendor": "Savage Interactive",
+      "status": "active",
+      "isSelf": false,
+      "license": "Proprietary One-Time Purchase (No Subscription, Zero AI)",
+      "pricingSummary": "$12.99 Procreate + $19.99 Dreams one-time purchase",
+      "sources": [
+        "https://procreate.com/",
+        "https://procreate.com/dreams"
+      ],
+      "scores": {
+        "L0-1": {
+          "score": 86,
+          "rationale": "Fiercely honest creator-first stance (explicit anti-generative-AI pledge, zero dark patterns).",
+          "url": "https://procreate.com/"
+        },
+        "L0-2": {
+          "score": 84,
+          "rationale": "One-time $12.99 + $19.99 purchase eliminates metered billing surprises entirely.",
+          "url": "https://procreate.com/"
+        },
+        "L0-3": {
+          "score": 92,
+          "rationale": "100% on-device local files, zero mandatory cloud account, zero telemetry scraping of artwork.",
+          "url": "https://procreate.com/"
+        },
+        "L0-4": {
+          "score": 68,
+          "rationale": "No subscription or SaaS kill-switch, though strictly locked to Apple iPadOS hardware.",
+          "url": "https://procreate.com/"
+        },
+        "L0-5": {
+          "score": 42,
+          "rationale": "Individual consumer app; lacks enterprise SSO, RBAC, audit trails, or multi-seat admin.",
+          "url": "https://procreate.com/"
+        },
+        "L1-1": {
+          "score": 66,
+          "rationale": "Focused native Swift/Metal engine (Valkyrie); intentionally monolithic closed app.",
+          "url": "https://procreate.com/"
+        },
+        "L1-2": {
+          "score": 78,
+          "rationale": "Rock-solid Apple Metal/Swift native reliability with low crash rate.",
+          "url": "https://procreate.com/"
+        },
+        "L1-3": {
+          "score": 52,
+          "rationale": "Closed QA cycle; no public mutation-testing or CI benchmark transparency.",
+          "url": "https://procreate.com/"
+        },
+        "L1-4": {
+          "score": 74,
+          "rationale": "Measured, high-craft release cadence prioritizing stability over hype.",
+          "url": "https://procreate.com/"
+        },
+        "L1-5": {
+          "score": 88,
+          "rationale": "Disciplined 120Hz ProMotion frame-time budgets across multiple generations of iPad hardware.",
+          "url": "https://procreate.com/"
+        },
+        "L2-1": {
+          "score": 92,
+          "rationale": "Instant cold start on iPad (~1s), compact app download (<1 GB), zero account login wall.",
+          "url": "https://procreate.com/"
+        },
+        "L2-2": {
+          "score": 86,
+          "rationale": "Tight Metal memory paging handles huge 16k×8k canvases smoothly on modest iPad RAM.",
+          "url": "https://procreate.com/"
+        },
+        "L2-3": {
+          "score": 95,
+          "rationale": "Silky 120Hz zero-lag brush strokes, live Performing animation recording, and instant scrubbing.",
+          "url": "https://procreate.com/"
+        },
+        "L2-4": {
+          "score": 96,
+          "rationale": "True 100% offline mobile studio — draw and animate anywhere on a plane with zero network.",
+          "url": "https://procreate.com/"
+        },
+        "L2-5": {
+          "score": 90,
+          "rationale": "Automatic time-lapse/undo journaling and dependable iPad auto-save across years of pro use.",
+          "url": "https://procreate.com/"
+        },
+        "L3-1": {
+          "score": 12,
+          "rationale": "Intentionally zero generative AI video.",
+          "url": "https://procreate.com/"
+        },
+        "L3-2": {
+          "score": 22,
+          "rationale": "Basic MP3/WAV/AAC audio track import & voiceover recording in Dreams; no synthesis or SFX AI.",
+          "url": "https://procreate.com/"
+        },
+        "L3-3": {
+          "score": 16,
+          "rationale": "Manual frame-by-frame lip-sync only; zero automated avatar or phoneme lip-sync.",
+          "url": "https://procreate.com/"
+        },
+        "L3-4": {
+          "score": 22,
+          "rationale": "Basic 2D warp/perspective/transform; no 3D scene engine or physics solver.",
+          "url": "https://procreate.com/"
+        },
+        "L3-5": {
+          "score": 99,
+          "rationale": "UNQUESTIONED #1 tactile stylus drawing, 300+ Metal brushes, `.abr` import, and Performing 2D animation.",
+          "url": "https://procreate.com/"
+        },
+        "L4-1": {
+          "score": 96,
+          "rationale": "Joyful, zero-friction onboarding: buy once, tap canvas, start drawing in 10 seconds.",
+          "url": "https://procreate.com/"
+        },
+        "L4-2": {
+          "score": 99,
+          "rationale": "UNQUESTIONED #1 native iPadOS + Apple Pencil ergonomics (tilt, pressure, hover, squeeze, gestures).",
+          "url": "https://procreate.com/"
+        },
+        "L4-3": {
+          "score": 28,
+          "rationale": "Solo artist tool; zero real-time multiplayer or web review commenting.",
+          "url": "https://procreate.com/"
+        },
+        "L4-4": {
+          "score": 18,
+          "rationale": "Minimal Page Assist / folder organization; zero studio shot tracking or approvals.",
+          "url": "https://procreate.com/"
+        },
+        "L4-5": {
+          "score": 92,
+          "rationale": "Beloved worldwide creator brand, massive YouTube tutorial library, and museum-grade polish.",
+          "url": "https://procreate.com/"
+        },
+        "L5-1": {
+          "score": 10,
+          "rationale": "NO public API, NO MCP server, NO CLI automation — hardest wall for agentic studio pipelines.",
+          "url": "https://procreate.com/"
+        },
+        "L5-2": {
+          "score": 74,
+          "rationale": "Exports PSD, PDF, PNG, MP4, ProRes, GIF, `.procreate`, and `.abr` brush compatibility.",
+          "url": "https://procreate.com/"
+        },
+        "L5-3": {
+          "score": 24,
+          "rationale": "No developer API or headless automation SDK.",
+          "url": "https://procreate.com/"
+        },
+        "L5-4": {
+          "score": 88,
+          "rationale": "Thriving global artist community selling thousands of custom brush packs and tutorials.",
+          "url": "https://procreate.com/"
+        },
+        "L5-5": {
+          "score": 76,
+          "rationale": "Polished multi-language UI and thoughtful VoiceOver/touch accessibility defaults.",
+          "url": "https://procreate.com/"
+        }
+      }
+    },
+    {
+      "id": "storyboarder-boords-shotgrid",
+      "name": "Storyboarder / Boords + Autodesk Flow (ShotGrid)",
+      "vendor": "Wonder Unit / Boords / Autodesk",
+      "status": "active",
+      "isSelf": false,
+      "license": "Hybrid (Wonder Unit OSS MIT; Boords & ShotGrid SaaS)",
+      "pricingSummary": "Storyboarder $0 OSS; Boords $39–$250/mo; Flow/ShotGrid ~$33–$50/user/mo",
+      "sources": [
+        "https://wonderunit.com/storyboarder/",
+        "https://boords.com/",
+        "https://www.autodesk.com/products/flow-production-tracking/overview"
+      ],
+      "scores": {
+        "L0-1": {
+          "score": 72,
+          "rationale": "Pragmatic VFX/pre-prod focus; Wonder Unit Storyboarder stays transparent OSS while ShotGrid anchors studio budgets.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L0-2": {
+          "score": 66,
+          "rationale": "Clear seat pricing (Boords $39-$250/mo, Flow ~$33-$50/mo); Boords AI credits capped per tier.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L0-3": {
+          "score": 76,
+          "rationale": "Autodesk TPN-compliant studio security, permissions, watermarks, and enterprise SSO/SCIM.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L0-4": {
+          "score": 62,
+          "rationale": "Wonder Unit Storyboarder is 100% free OSS; Autodesk Flow carries enterprise SaaS lock-in.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L0-5": {
+          "score": 92,
+          "rationale": "GOLD STANDARD VFX compliance (MPAA/TPN-ready), granular RBAC, audit logs, and client review isolation.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L1-1": {
+          "score": 74,
+          "rationale": "ShotGrid separates schemas, review apps, Python tk-core hooks, and DCC integrations cleanly.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L1-2": {
+          "score": 68,
+          "rationale": "Strong Python/REST APIs and typed entity schemas; Storyboarder JS desktop app is lighter-weight.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L1-3": {
+          "score": 60,
+          "rationale": "Enterprise-grade regression stability in ShotGrid; Wonder Unit repo receives sparser updates.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L1-4": {
+          "score": 76,
+          "rationale": "Autodesk maintains disciplined enterprise SLAs; Wonder Unit desktop updates slowed substantially.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L1-5": {
+          "score": 72,
+          "rationale": "Scalable database tracking handles tens of thousands of shots and versions reliably.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L2-1": {
+          "score": 66,
+          "rationale": "Storyboarder desktop launches fast; Boords runs cleanly in browser; ShotGrid web UI feels heavier.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L2-2": {
+          "score": 64,
+          "rationale": "Modest client footprint across browser/Electron apps; heavy media stays on studio storage/cloud.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L2-3": {
+          "score": 68,
+          "rationale": "Snappy animatics and shot-board scrubbing; not a final pixel renderer.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L2-4": {
+          "score": 56,
+          "rationale": "Storyboarder works 100% offline locally; Boords & ShotGrid require network access.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L2-5": {
+          "score": 90,
+          "rationale": "Battle-tested across major Hollywood VFX/animation features with thousands of concurrent artists.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L3-1": {
+          "score": 42,
+          "rationale": "Boords offers basic AI storyboard frames, not competitive with Luma/Hailuo video quality.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L3-2": {
+          "score": 28,
+          "rationale": "Animatic scratch-track timing only; no voice cloning or neural SFX.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L3-3": {
+          "score": 22,
+          "rationale": "Basic static-frame animatics; zero lip-sync avatar rendering.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L3-4": {
+          "score": 48,
+          "rationale": "Storyboarder includes a handy built-in 3D Shot Generator; far simpler than UE5.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L3-5": {
+          "score": 62,
+          "rationale": "Clean fast sketch tools & Photoshop roundtrip; behind Procreate for finished illustration.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L4-1": {
+          "score": 76,
+          "rationale": "Boords offers effortless agency onboarding and zero-account client review links.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L4-2": {
+          "score": 42,
+          "rationale": "Web-friendly tablet review, lacks dedicated Apple Pencil pro drawing polish.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L4-3": {
+          "score": 90,
+          "rationale": "Excellent agency client approvals (Boords) + studio dailies/annotation review (Flow/ShotGrid).",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L4-4": {
+          "score": 99,
+          "rationale": "UNQUESTIONED #1 production tracking: shot statuses, asset dependencies, scheduling, bids, and dailies.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L4-5": {
+          "score": 86,
+          "rationale": "Deep industry entrenchment across ad agencies, animation pipelines, and VFX supervisors.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L5-1": {
+          "score": 52,
+          "rationale": "Rich ShotGrid Python/REST/Webhook ecosystem & Toolkit hooks; lacks native stateless MCP server.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L5-2": {
+          "score": 82,
+          "rationale": "Exports PDF boards, FCPXML, Premiere XML, EDL, PSD, CSV, and animatic MP4.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L5-3": {
+          "score": 76,
+          "rationale": "Well-documented Autodesk Flow APIs and Boords integrations; Storyboarder OSS is frozen.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L5-4": {
+          "score": 82,
+          "rationale": "Extensive VFX studio pipeline recipes (Maya/Houdini/Nuke/Blender) and open community scripts.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        },
+        "L5-5": {
+          "score": 74,
+          "rationale": "Global studio localization and multilingual storyboard/script support.",
+          "url": "https://www.autodesk.com/products/flow-production-tracking/overview"
+        }
+      }
+    },
+    {
+      "id": "notion-ai-linear",
+      "name": "Notion AI + Linear (Agentic Workspace & Issue Ops)",
+      "vendor": "Notion Labs & Linear",
+      "status": "active",
+      "isSelf": false,
+      "license": "Proprietary SaaS & Agent/MCP APIs",
+      "pricingSummary": "Notion Business $20/user/mo (+credit overage); Linear $0/$10/$16/user/mo",
+      "sources": [
+        "https://www.notion.com/pricing",
+        "https://linear.app/pricing"
+      ],
+      "scores": {
+        "L0-1": {
+          "score": 76,
+          "rationale": "Transparent product changelogs, Linear Method philosophy, and explicit Notion AI credit caps.",
+          "url": "https://linear.app/pricing"
+        },
+        "L0-2": {
+          "score": 78,
+          "rationale": "Notion Business includes 1,500 standard + 500 select credits/seat with clear $10/1k overage pricing.",
+          "url": "https://linear.app/pricing"
+        },
+        "L0-3": {
+          "score": 80,
+          "rationale": "Enterprise zero-data-retention LLM contracts, SOC2 Type II, SAML/SCIM, and workspace audit logs.",
+          "url": "https://linear.app/pricing"
+        },
+        "L0-4": {
+          "score": 44,
+          "rationale": "Proprietary SaaS data silos; Markdown/CSV export eases escape, but relational DBs/agents stay locked.",
+          "url": "https://linear.app/pricing"
+        },
+        "L0-5": {
+          "score": 90,
+          "rationale": "Best-in-class SaaS governance: SCIM, audit logs, private teams, approvals, and guest isolation.",
+          "url": "https://linear.app/pricing"
+        },
+        "L1-1": {
+          "score": 74,
+          "rationale": "Crisp modular sync engine (Linear local-first cache) and Notion block/Workers extension model.",
+          "url": "https://linear.app/pricing"
+        },
+        "L1-2": {
+          "score": 78,
+          "rationale": "Typed GraphQL/REST APIs, strict schema relations, and robust agent event hooks.",
+          "url": "https://linear.app/pricing"
+        },
+        "L1-3": {
+          "score": 66,
+          "rationale": "High engineering velocity and reliability SLAs; no public mutation-testing proofs.",
+          "url": "https://linear.app/pricing"
+        },
+        "L1-4": {
+          "score": 90,
+          "rationale": "Gold-standard CI/CD shipping discipline with tiny, predictable weekly product releases.",
+          "url": "https://linear.app/pricing"
+        },
+        "L1-5": {
+          "score": 86,
+          "rationale": "Linear famously enforces strict sub-50ms interaction budgets and zero-jank UI standards.",
+          "url": "https://linear.app/pricing"
+        },
+        "L2-1": {
+          "score": 82,
+          "rationale": "Linear launches instantaneously via local sync cache; Notion is snappy for docs, heavier on huge DBs.",
+          "url": "https://linear.app/pricing"
+        },
+        "L2-2": {
+          "score": 80,
+          "rationale": "Efficient web/desktop memory profiles compared to creative DCC suites.",
+          "url": "https://linear.app/pricing"
+        },
+        "L2-3": {
+          "score": 74,
+          "rationale": "Blazing fast issue/doc editing, filtering, and triage; not a media renderer.",
+          "url": "https://linear.app/pricing"
+        },
+        "L2-4": {
+          "score": 34,
+          "rationale": "Partial offline reading/queueing (stronger in Linear), limited AI/agent work offline.",
+          "url": "https://linear.app/pricing"
+        },
+        "L2-5": {
+          "score": 92,
+          "rationale": "99.9%+ enterprise uptime supporting millions of engineering and product teams daily.",
+          "url": "https://linear.app/pricing"
+        },
+        "L3-1": {
+          "score": 10,
+          "rationale": "Not a video generation tool.",
+          "url": "https://linear.app/pricing"
+        },
+        "L3-2": {
+          "score": 12,
+          "rationale": "Basic meeting transcription / Notetaker only; zero creative voice/SFX synthesis.",
+          "url": "https://linear.app/pricing"
+        },
+        "L3-3": {
+          "score": 8,
+          "rationale": "Not an avatar or lip-sync tool.",
+          "url": "https://linear.app/pricing"
+        },
+        "L3-4": {
+          "score": 10,
+          "rationale": "Not a 3D engine.",
+          "url": "https://linear.app/pricing"
+        },
+        "L3-5": {
+          "score": 12,
+          "rationale": "Not a drawing/animation app.",
+          "url": "https://linear.app/pricing"
+        },
+        "L4-1": {
+          "score": 94,
+          "rationale": "Effortless zero-setup onboarding with huge template gallery; non-engineers productive immediately.",
+          "url": "https://linear.app/pricing"
+        },
+        "L4-2": {
+          "score": 76,
+          "rationale": "Polished native iOS/Android/iPad companion apps for docs, triage, and quick capture.",
+          "url": "https://linear.app/pricing"
+        },
+        "L4-3": {
+          "score": 94,
+          "rationale": "Category-defining real-time CRDT multiplayer docs, @mentions, inline comments, and live cursors.",
+          "url": "https://linear.app/pricing"
+        },
+        "L4-4": {
+          "score": 92,
+          "rationale": "Best-in-class software/ops issue tracking, cycles, Triage Intelligence, roadmaps, and agent assignment.",
+          "url": "https://linear.app/pricing"
+        },
+        "L4-5": {
+          "score": 95,
+          "rationale": "Iconic SaaS polish, massive docs/community reach, and industry-benchmark craft.",
+          "url": "https://linear.app/pricing"
+        },
+        "L5-1": {
+          "score": 86,
+          "rationale": "Top-tier SaaS MCP & agent ecosystem (Notion Workers, Linear Agent platform, GitHub/PR automation).",
+          "url": "https://linear.app/pricing"
+        },
+        "L5-2": {
+          "score": 68,
+          "rationale": "Good Markdown/HTML/PDF/CSV/JSON exports; zero creative AV/3D formats (EXR/ProRes/USD).",
+          "url": "https://linear.app/pricing"
+        },
+        "L5-3": {
+          "score": 88,
+          "rationale": "Best-in-class GraphQL/REST APIs, webhooks, SDKs, and documented AI credit metering.",
+          "url": "https://linear.app/pricing"
+        },
+        "L5-4": {
+          "score": 88,
+          "rationale": "Huge integration ecosystem across Slack, GitHub, Figma, Sentry, Zendesk, and agent harnesses.",
+          "url": "https://linear.app/pricing"
+        },
+        "L5-5": {
+          "score": 84,
+          "rationale": "Broad global localization, keyboard-first navigation, and solid web accessibility.",
+          "url": "https://linear.app/pricing"
+        }
+      }
+    },
+    {
+      "id": "pika-hailuo-hedra",
+      "name": "Pika / Hailuo (MiniMax) + Hedra (Character-3)",
+      "vendor": "Pika / MiniMax / Hedra",
+      "status": "active",
+      "isSelf": false,
+      "license": "Proprietary SaaS & Metered APIs",
+      "pricingSummary": "Pika $0–$95+/mo; Hailuo API $0.19–$0.56/clip; Hedra $0.025–$0.0625/s (/estimate)",
+      "sources": [
+        "https://pika.art/pricing",
+        "https://www.minimax.io/",
+        "https://www.hedra.com/"
+      ],
+      "scores": {
+        "L0-1": {
+          "score": 60,
+          "rationale": "Pragmatic fast-shipping AI video trio; Hedra stands out by exposing programmatic cost estimates before jobs run.",
+          "url": "https://www.hedra.com/"
+        },
+        "L0-2": {
+          "score": 76,
+          "rationale": "STANDOUT: Hedra `/v3/models/{model}/estimate` API + prepaid USD wallet prevents runaway spend before render.",
+          "url": "https://www.hedra.com/"
+        },
+        "L0-3": {
+          "score": 62,
+          "rationale": "Commercial API keys and prepaid wallets; cloud-only upload with narrower enterprise assurances than Adobe/HeyGen.",
+          "url": "https://www.hedra.com/"
+        },
+        "L0-4": {
+          "score": 34,
+          "rationale": "Closed proprietary weights and rapid model churn create vendor migration risk across APIs.",
+          "url": "https://www.hedra.com/"
+        },
+        "L0-5": {
+          "score": 48,
+          "rationale": "Lighter enterprise SOC2/RBAC/audit depth compared to ShotGrid, Adobe, or HeyGen Enterprise.",
+          "url": "https://www.hedra.com/"
+        },
+        "L1-1": {
+          "score": 58,
+          "rationale": "Focused single-purpose API endpoints (T2V, I2V, talking-head Character-3, pre-flight `/estimate`).",
+          "url": "https://www.hedra.com/"
+        },
+        "L1-2": {
+          "score": 60,
+          "rationale": "Clean REST APIs and JSON schemas; closed server runtimes.",
+          "url": "https://www.hedra.com/"
+        },
+        "L1-3": {
+          "score": 48,
+          "rationale": "Internal benchmarks only; zero public mutation-testing or deterministic regression proofs.",
+          "url": "https://www.hedra.com/"
+        },
+        "L1-4": {
+          "score": 76,
+          "rationale": "Aggressive 2025/2026 velocity (Hailuo 2.3/Fast, Pika effects, Hedra Character-3).",
+          "url": "https://www.hedra.com/"
+        },
+        "L1-5": {
+          "score": 70,
+          "rationale": "Hailuo Fast achieves strong cost/latency efficiency ($0.19 per 6s 768p clip).",
+          "url": "https://www.hedra.com/"
+        },
+        "L2-1": {
+          "score": 80,
+          "rationale": "Thin web/mobile/API clients load rapidly with zero desktop bloat.",
+          "url": "https://www.hedra.com/"
+        },
+        "L2-2": {
+          "score": 76,
+          "rationale": "Low client-side RAM; all diffusion runs on remote GPU clusters.",
+          "url": "https://www.hedra.com/"
+        },
+        "L2-3": {
+          "score": 64,
+          "rationale": "Async clip generation (seconds to ~1 min), faster than heavyweight VFX renders but not real-time 60fps.",
+          "url": "https://www.hedra.com/"
+        },
+        "L2-4": {
+          "score": 14,
+          "rationale": "Zero offline capability; strictly cloud-metered APIs.",
+          "url": "https://www.hedra.com/"
+        },
+        "L2-5": {
+          "score": 70,
+          "rationale": "Solid creator-scale uptime, less battle-tested for 500-artist feature-film pipelines.",
+          "url": "https://www.hedra.com/"
+        },
+        "L3-1": {
+          "score": 90,
+          "rationale": "Hailuo 2.3/Fast + Pika deliver punchy, expressive short-form motion and stylized physics at low $/clip.",
+          "url": "https://www.hedra.com/"
+        },
+        "L3-2": {
+          "score": 60,
+          "rationale": "Hedra & Pika integrate audio/dialogue smoothly; trails ElevenLabs for raw voice/SFX fidelity.",
+          "url": "https://www.hedra.com/"
+        },
+        "L3-3": {
+          "score": 92,
+          "rationale": "Hedra Character-3 excels at expressive singing, cartoon/anime & human talking-head lip-sync ($0.05/s 720p).",
+          "url": "https://www.hedra.com/"
+        },
+        "L3-4": {
+          "score": 54,
+          "rationale": "Implicit 3D camera motion only; no editable 3D scene graph or Lumen-grade lighting.",
+          "url": "https://www.hedra.com/"
+        },
+        "L3-5": {
+          "score": 14,
+          "rationale": "Not a stylus drawing or traditional 2D frame-by-frame animation app.",
+          "url": "https://www.hedra.com/"
+        },
+        "L4-1": {
+          "score": 88,
+          "rationale": "Viral consumer-friendly UX — drop image + audio and generate talking/action clips in minutes.",
+          "url": "https://www.hedra.com/"
+        },
+        "L4-2": {
+          "score": 66,
+          "rationale": "Pika offers iOS app; lacks iPad Pro stylus/timeline authoring depth.",
+          "url": "https://www.hedra.com/"
+        },
+        "L4-3": {
+          "score": 38,
+          "rationale": "Minimal live multiplayer or Frame.io-class review comments.",
+          "url": "https://www.hedra.com/"
+        },
+        "L4-4": {
+          "score": 26,
+          "rationale": "No shot-tracking, scheduling, or multi-department approval workflows.",
+          "url": "https://www.hedra.com/"
+        },
+        "L4-5": {
+          "score": 76,
+          "rationale": "Strong social-media creator buzz and fast API adoption across indie studios.",
+          "url": "https://www.hedra.com/"
+        },
+        "L5-1": {
+          "score": 46,
+          "rationale": "Scriptable REST/estimate APIs integrate easily into agents; no native stateless studio-graph MCP.",
+          "url": "https://www.hedra.com/"
+        },
+        "L5-2": {
+          "score": 52,
+          "rationale": "Standard MP4/audio downloads; lacks EXR, ProRes, ACES, USD, or layered editable projects.",
+          "url": "https://www.hedra.com/"
+        },
+        "L5-3": {
+          "score": 86,
+          "rationale": "Highly transparent per-clip/per-second pricing plus Hedra pre-flight `/estimate` endpoint.",
+          "url": "https://www.hedra.com/"
+        },
+        "L5-4": {
+          "score": 58,
+          "rationale": "Growing indie wrapper community, tiny compared to Unreal/Adobe/ComfyUI ecosystems.",
+          "url": "https://www.hedra.com/"
+        },
+        "L5-5": {
+          "score": 66,
+          "rationale": "Strong multilingual lip-sync & Asian-market reach (MiniMax Hailuo), thinner accessibility tooling.",
+          "url": "https://www.hedra.com/"
+        }
+      }
+    }
+  ],
+  "addons": [
+    {
+      "id": "w5-01",
+      "competitorId": "openai-sora-2-canvas",
+      "title": "C2PA Video Provenance Receipt Emitter",
+      "description": "Emit signed C2PA-compatible manifest metadata alongside every exported clip/panel so AI provenance survives shutdowns.",
+      "impact": 4,
+      "confidence": 5,
+      "effort": 2,
+      "iceScoreX100": 1000,
+      "targetRepo": "aikit-world-si",
+      "targetLeaf": "wasm/ops/comic_zip_guard.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://openai.com/sora/"
+    },
+    {
+      "id": "w5-02",
+      "competitorId": "openai-sora-2-canvas",
+      "title": "Model-Retirement Fallback Policy Gate",
+      "description": "Fail-closed adapter registry flagging deprecated cloud endpoints with automatic local-first fallback (zero Sora-style surprises).",
+      "impact": 5,
+      "confidence": 5,
+      "effort": 2,
+      "iceScoreX100": 1250,
+      "targetRepo": "aikit-world-si",
+      "targetLeaf": "wasm/ops/cost_budget_gate.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://developers.openai.com/api/docs/models"
+    },
+    {
+      "id": "w5-03",
+      "competitorId": "openai-sora-2-canvas",
+      "title": "Storyboard Beat-to-Shot Duration Allocator",
+      "description": "Map multi-beat scripts into per-shot integer-ms clip durations (4s/5s/10s tiers) with explicit price preview.",
+      "impact": 4,
+      "confidence": 4,
+      "effort": 2,
+      "iceScoreX100": 800,
+      "targetRepo": "aikit-world-si",
+      "targetLeaf": "wasm/ops/comic_panel_qc.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://openai.com/sora/"
+    },
+    {
+      "id": "w5-04",
+      "competitorId": "luma-dream-machine-ray2",
+      "title": "HDR/EXR Multiplier Cost Estimator",
+      "description": "Add SDR=1x, HDR=2x, HDR+EXR=3x exact integer multipliers to pre-render spend gates matching real VFX API pricing.",
+      "impact": 5,
+      "confidence": 5,
+      "effort": 1,
+      "iceScoreX100": 2500,
+      "targetRepo": "aikit-world-si",
+      "targetLeaf": "wasm/ops/cost_budget_gate.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://docs.lumalabs.ai/docs/pricing"
+    },
+    {
+      "id": "w5-05",
+      "competitorId": "luma-dream-machine-ray2",
+      "title": "Start/End Keyframe Rail Contract",
+      "description": "Schema binding first/last panel PNG hashes + cubic camera-rail easing for seamless I2V shot transitions.",
+      "impact": 5,
+      "confidence": 4,
+      "effort": 2,
+      "iceScoreX100": 1000,
+      "targetRepo": "aikit-comic-pages",
+      "targetLeaf": "alien/lib/camera_rail_leaf.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://lumalabs.ai/dream-machine"
+    },
+    {
+      "id": "w5-06",
+      "competitorId": "luma-dream-machine-ray2",
+      "title": "Non-Destructive Video Reframe Spec",
+      "description": "Deterministic integer crop/aspect reframer (16:9 <-> 9:16 <-> 1:1) keeping character bboxes inside safe margins.",
+      "impact": 4,
+      "confidence": 4,
+      "effort": 2,
+      "iceScoreX100": 800,
+      "targetRepo": "aikit-world-si-desktop",
+      "targetLeaf": "alien/lib/crop_diff.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://docs.lumalabs.ai/docs/pricing"
+    },
+    {
+      "id": "w5-07",
+      "competitorId": "heygen-synthesia",
+      "title": "Biometric Consent Token & Actor Registry",
+      "description": "Require explicit signed consent bit before dispatching any custom voice/avatar clone job (#8033 owner boundary).",
+      "impact": 5,
+      "confidence": 5,
+      "effort": 2,
+      "iceScoreX100": 1250,
+      "targetRepo": "aikit-world-si",
+      "targetLeaf": "wasm/ops/cost_budget_gate.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://www.heygen.com/"
+    },
+    {
+      "id": "w5-08",
+      "competitorId": "heygen-synthesia",
+      "title": "VI/EN 15-Viseme Lip-Sync Scheduler",
+      "description": "Deterministic phoneme-to-15-viseme + blink/brow timeline emitter at integer-ms precision for anime/comic avatars.",
+      "impact": 5,
+      "confidence": 4,
+      "effort": 2,
+      "iceScoreX100": 1000,
+      "targetRepo": "aikit-world-si-desktop",
+      "targetLeaf": "alien/lib/lipsync_viseme_leaf.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://www.synthesia.io/pricing"
+    },
+    {
+      "id": "w5-09",
+      "competitorId": "heygen-synthesia",
+      "title": "Prepaid Wallet Hard-Cap Guard",
+      "description": "Enforce zero-overage prepaid micro-USD wallet balance check alongside auto-approve vs owner-approval thresholds.",
+      "impact": 4,
+      "confidence": 5,
+      "effort": 1,
+      "iceScoreX100": 2000,
+      "targetRepo": "aikit-world-si",
+      "targetLeaf": "wasm/ops/cost_budget_gate.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://www.heygen.com/"
+    },
+    {
+      "id": "w5-10",
+      "competitorId": "elevenlabs-studio-sfx",
+      "title": "SFX Prompt-to-Timeline Cue Sheet",
+      "description": "Deterministic integer-ms foley/SFX cue planner pairing panel action tags with royalty-free local/API SFX budgets.",
+      "impact": 4,
+      "confidence": 4,
+      "effort": 2,
+      "iceScoreX100": 800,
+      "targetRepo": "aikit-world-si",
+      "targetLeaf": "wasm/ops/comic_audio_wav.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://elevenlabs.io/sound-effects"
+    },
+    {
+      "id": "w5-11",
+      "competitorId": "elevenlabs-studio-sfx",
+      "title": "Multi-Language Dubbing Stem Manifest",
+      "description": "Track per-locale audio stems (VI/EN/JP/KR), source-duration billing, and lip-sync lock offsets in JSON.",
+      "impact": 4,
+      "confidence": 4,
+      "effort": 2,
+      "iceScoreX100": 800,
+      "targetRepo": "aikit-world-si",
+      "targetLeaf": "wasm/ops/transcript_trim_leaf.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://elevenlabs.io/pricing"
+    },
+    {
+      "id": "w5-12",
+      "competitorId": "elevenlabs-studio-sfx",
+      "title": "VI/EN Filler & Dead-Air Silence Trimmer",
+      "description": "Non-destructive transcript filler-word filter and silence room-tone pad trimmer with cut-list remapping.",
+      "impact": 5,
+      "confidence": 5,
+      "effort": 1,
+      "iceScoreX100": 2500,
+      "targetRepo": "aikit-world-si",
+      "targetLeaf": "wasm/ops/transcript_trim_leaf.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://elevenlabs.io/pricing"
+    },
+    {
+      "id": "w5-13",
+      "competitorId": "adobe-ae-premiere-frameio",
+      "title": "Frame-Accurate Circle-to-Edit Review Pins",
+      "description": "Normalized (u, v, r) + frame-ms review pin validator emitting zero-leak JSON patches for async review.",
+      "impact": 5,
+      "confidence": 5,
+      "effort": 2,
+      "iceScoreX100": 1250,
+      "targetRepo": "aikit-comic-pages",
+      "targetLeaf": "alien/lib/circle_patch_leaf.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://frame.io/pricing"
+    },
+    {
+      "id": "w5-14",
+      "competitorId": "adobe-ae-premiere-frameio",
+      "title": "Internal-vs-Client Comment Visibility Tier",
+      "description": "Two-tier comment scope flag preventing internal agent/studio diagnostics from leaking to client share links.",
+      "impact": 4,
+      "confidence": 5,
+      "effort": 2,
+      "iceScoreX100": 1000,
+      "targetRepo": "aikit-world-si",
+      "targetLeaf": "wasm/ops/comic_story_graph.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://frame.io/pricing"
+    },
+    {
+      "id": "w5-15",
+      "competitorId": "adobe-ae-premiere-frameio",
+      "title": "Camera-to-Cloud Proxy Ingest Manifest",
+      "description": "Lightweight low-res proxy digest queue so review links unlock before 4K/EXR masters finish uploading.",
+      "impact": 4,
+      "confidence": 4,
+      "effort": 3,
+      "iceScoreX100": 533,
+      "targetRepo": "aikit-world-si",
+      "targetLeaf": "wasm/ops/comic_zip_guard.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://frame.io/pricing"
+    },
+    {
+      "id": "w5-16",
+      "competitorId": "ue5-metahuman-sequencer",
+      "title": "Sequencer Multi-Track Camera Rail Solver",
+      "description": "Cubic/Catmull-Rom 3D camera rail interpolation with safe yaw/pitch/FOV bounds & deterministic ms timeline.",
+      "impact": 5,
+      "confidence": 5,
+      "effort": 2,
+      "iceScoreX100": 1250,
+      "targetRepo": "aikit-comic-pages",
+      "targetLeaf": "alien/lib/camera_rail_leaf.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://www.unrealengine.com/en-US/license"
+    },
+    {
+      "id": "w5-17",
+      "competitorId": "ue5-metahuman-sequencer",
+      "title": "5s 60fps Product Turntable Orbit Schedule",
+      "description": "Deterministic 300-frame turntable orbit, easing, zoom envelope & shutter-angle motion-blur sample schedule.",
+      "impact": 5,
+      "confidence": 5,
+      "effort": 2,
+      "iceScoreX100": 1250,
+      "targetRepo": "aikit-world-si-desktop",
+      "targetLeaf": "alien/lib/turntable_3d_leaf.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://www.metahuman.com/"
+    },
+    {
+      "id": "w5-18",
+      "competitorId": "ue5-metahuman-sequencer",
+      "title": "OpenUSD / ACES Interchange Manifest Stub",
+      "description": "Typed scene-graph interchange metadata so AIKit .pipe layouts round-trip cleanly into UE5/Blender Sequencer.",
+      "impact": 4,
+      "confidence": 4,
+      "effort": 3,
+      "iceScoreX100": 533,
+      "targetRepo": "aikit-world-si",
+      "targetLeaf": "wasm/ops/pose14_solver.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://www.unrealengine.com/en-US/license"
+    },
+    {
+      "id": "w5-19",
+      "competitorId": "procreate-dreams",
+      "title": "Performing Real-Time Touch Keyframe Capture",
+      "description": "Sample touch/pointer motion tuples at fixed ms ticks into compact spline keyframes for live animation.",
+      "impact": 4,
+      "confidence": 4,
+      "effort": 3,
+      "iceScoreX100": 533,
+      "targetRepo": "aikit-comic-pages",
+      "targetLeaf": "alien/lib/camera_rail_leaf.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://procreate.com/dreams"
+    },
+    {
+      "id": "w5-20",
+      "competitorId": "procreate-dreams",
+      "title": "Zero-Subscription Time-Lapse Undo Journal",
+      "description": "Compact append-only stroke/edit delta log exporting reproducible creation time-lapses locally.",
+      "impact": 4,
+      "confidence": 5,
+      "effort": 2,
+      "iceScoreX100": 1000,
+      "targetRepo": "aikit-world-si",
+      "targetLeaf": "wasm/ops/comic_brush_stroke.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://procreate.com/"
+    },
+    {
+      "id": "w5-21",
+      "competitorId": "procreate-dreams",
+      "title": "Minimal-Friction Offline Canvas Cold Boot",
+      "description": "Enforce eager-doc slimming (<445 KB) and 0-login local canvas launch to rival Procreate's 1s cold start.",
+      "impact": 5,
+      "confidence": 5,
+      "effort": 2,
+      "iceScoreX100": 1250,
+      "targetRepo": "aikit-world-si",
+      "targetLeaf": "wasm/ops/comic_panel_qc.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://procreate.com/"
+    },
+    {
+      "id": "w5-22",
+      "competitorId": "storyboarder-boords-shotgrid",
+      "title": "Shot-Status & Dependency DAG Tracker",
+      "description": "Typed status state machine (concept -> board -> animatic -> final -> QC) with blocker cycle detection.",
+      "impact": 5,
+      "confidence": 5,
+      "effort": 2,
+      "iceScoreX100": 1250,
+      "targetRepo": "aikit-world-si",
+      "targetLeaf": "wasm/ops/comic_recipe_graph.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://www.autodesk.com/products/flow-production-tracking/overview"
+    },
+    {
+      "id": "w5-23",
+      "competitorId": "storyboarder-boords-shotgrid",
+      "title": "Zero-Account Reviewer Approval Bundle",
+      "description": "Static signed HTML review packet export requiring zero reviewer accounts (Boords pattern, offline-safe).",
+      "impact": 4,
+      "confidence": 5,
+      "effort": 2,
+      "iceScoreX100": 1000,
+      "targetRepo": "aikit-world-si",
+      "targetLeaf": "wasm/ops/comic_pdf_booklet.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://boords.com/"
+    },
+    {
+      "id": "w5-24",
+      "competitorId": "storyboarder-boords-shotgrid",
+      "title": "3D Shot-Generator Framing Preset Table",
+      "description": "Deterministic lens-mm/shot-size framing presets (ECU/CU/MS/WS/OTS) for rapid storyboard blocking.",
+      "impact": 4,
+      "confidence": 4,
+      "effort": 2,
+      "iceScoreX100": 800,
+      "targetRepo": "aikit-world-si",
+      "targetLeaf": "wasm/ops/comic_camera_3d.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://wonderunit.com/storyboarder/"
+    },
+    {
+      "id": "w5-25",
+      "competitorId": "notion-ai-linear",
+      "title": "Sub-50ms Interaction Budget CI Gate",
+      "description": "Enforce strict CI perf-budget checks blocking PRs when WASM/HTML/MCP budgets regress (fixes AIKit's 20 violations!).",
+      "impact": 5,
+      "confidence": 5,
+      "effort": 2,
+      "iceScoreX100": 1250,
+      "targetRepo": "aikit-world-si",
+      "targetLeaf": "tests/perf_vitals_bench.mjs",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://linear.app/pricing"
+    },
+    {
+      "id": "w5-26",
+      "competitorId": "notion-ai-linear",
+      "title": "Select-vs-Standard Credit Tier Router",
+      "description": "Split everyday deterministic tasks (free/local) from premium model calls (select credit cap, owner-gated).",
+      "impact": 5,
+      "confidence": 5,
+      "effort": 2,
+      "iceScoreX100": 1250,
+      "targetRepo": "aikit-world-si",
+      "targetLeaf": "wasm/ops/cost_budget_gate.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://www.notion.com/pricing"
+    },
+    {
+      "id": "w5-27",
+      "competitorId": "notion-ai-linear",
+      "title": "Agent Triage Intelligence & Cycle Queue",
+      "description": "Priority-ranked queue using exact #8033 I*C/E scoring + duplicate detection before spawning autonomous agents.",
+      "impact": 5,
+      "confidence": 4,
+      "effort": 2,
+      "iceScoreX100": 1000,
+      "targetRepo": "aikit-world-si",
+      "targetLeaf": "wasm/ops/cost_budget_gate.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://linear.app/pricing"
+    },
+    {
+      "id": "w5-28",
+      "competitorId": "pika-hailuo-hedra",
+      "title": "Pre-Flight `/estimate` Endpoint Parity",
+      "description": "Mandatory dry-run cost estimate call returning micro-USD & owner-approval flag before every paid render.",
+      "impact": 5,
+      "confidence": 5,
+      "effort": 1,
+      "iceScoreX100": 2500,
+      "targetRepo": "aikit-world-si",
+      "targetLeaf": "wasm/ops/cost_budget_gate.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://www.hedra.com/"
+    },
+    {
+      "id": "w5-29",
+      "competitorId": "pika-hailuo-hedra",
+      "title": "Fast-Draft vs Final-Quality Tier Routing",
+      "description": "Automatically select draft tier (768p-Fast style) during iteration, switching to 1080p master only after approval.",
+      "impact": 5,
+      "confidence": 4,
+      "effort": 2,
+      "iceScoreX100": 1000,
+      "targetRepo": "aikit-world-si",
+      "targetLeaf": "wasm/ops/cost_budget_gate.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://www.minimax.io/"
+    },
+    {
+      "id": "w5-30",
+      "competitorId": "pika-hailuo-hedra",
+      "title": "Audio-Driven Expressive Character Timing",
+      "description": "Sync transcript beat durations and pause pads directly to character animation clip lengths (Character-3 pattern).",
+      "impact": 4,
+      "confidence": 4,
+      "effort": 2,
+      "iceScoreX100": 800,
+      "targetRepo": "aikit-world-si",
+      "targetLeaf": "wasm/ops/transcript_trim_leaf.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://www.hedra.com/"
+    }
+  ]
+}
