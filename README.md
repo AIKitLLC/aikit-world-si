@@ -54,3 +54,9 @@ make check            # Run all verification gates
 # Deploy Pure-Alien WASM + AlienDB-on-R2 Worker to Cloudflare:
 cd cloud && npx wrangler r2 bucket create aikit-world-si-aliendb && npx wrangler deploy
 ```
+
+---
+
+## Related
+
+- [Game & Product Design Skills — AI Kit Edition](https://github.com/AIKitLLC/game-product-design-skills) — A skill for AI coding agents covering game and product design: engagement tactics, user psychology, game economies, polish, system maps, and 3D scene prompting. Install with `npx skills add AIKitLLC/game-product-design-skills`.
