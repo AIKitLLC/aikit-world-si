@@ -1,0 +1,246 @@
+;;; wasm/ops/print_preflight_leaf.aln -- [LEAF] Pure-Alien (--strict-types --caps none)
+;;; Print/KDP/EPUB3 Preflight Validator + Exact i64 Wave 6 Red-Team 30-Axis Scorer.
+;;; Advances AIKitLLC/aikit-world-si#52 & Affinity Publisher / KDP add-ons (#8033).
+;;; Zero sibling imports, zero FFI, zero floating-point NaN ambiguity.
+;;; All spatial units are integer micrometers (1 inch = 25400 um; 0.125 in bleed = 3175 um).
+
+(module ops.print_preflight_leaf
+  (export required-gutter-um
+          spine-width-um
+          full-wrap-cover-width-um
+          effective-dpi
+          cmyk-total-ink-pct
+          cmyk-tic-ok?
+          trim-bleed-safe-ok?
+          print-preflight-code
+          epub3-validate-code
+          print-preflight-json
+          ice-score-x100
+          validate-redteam-weights-bps
+          redteam-total-x100
+          redteam-level-x100
+          redteam-rank-ok?)
+
+  ;; Required KDP paperback inner gutter margin (micrometers) by total page count.
+  ;; Returns -1 when page-count is outside supported range [24..828].
+  (def required-gutter-um ((page-count i64)) -> i64
+    (cond
+      ((or (fx< page-count 24) (fx> page-count 828)) -1)
+      ((fx<= page-count 150) 9525)
+      ((fx<= page-count 300) 12700)
+      ((fx<= page-count 500) 15875)
+      ((fx<= page-count 700) 19050)
+      (t 22225)))
+
+  ;; Spine width in micrometers for even page-count in [24..828] and caliper per sheet in [50..250] um.
+  ;; Returns -1 for out-of-range args, -2 for odd page-count.
+  (def spine-width-um ((page-count i64) (paper-caliper-um i64)) -> i64
+    (cond
+      ((or (fx< page-count 24) (fx> page-count 828)
+           (fx< paper-caliper-um 50) (fx> paper-caliper-um 250)) -1)
+      ((not (fx= (fx- page-count (fx* (fx/ page-count 2) 2)) 0)) -2)
+      (t (fx* (fx/ page-count 2) paper-caliper-um))))
+
+  ;; Full wrap cover width = 2 * trim-width + spine-width + 2 * bleed (micrometers).
+  ;; Requires trim-w-um >= 101600 (4 in), bleed-um >= 3175 (0.125 in), spine-um >= 600.
+  (def full-wrap-cover-width-um ((trim-w-um i64) (bleed-um i64) (spine-um i64)) -> i64
+    (if (or (fx< trim-w-um 101600) (fx< bleed-um 3175) (fx< spine-um 600))
+      -1
+      (fx+ (fx+ (fx* trim-w-um 2) spine-um) (fx* bleed-um 2))))
+
+  ;; Exact floor DPI for raster asset of px pixels printed across print-um micrometers.
+  (def effective-dpi ((px i64) (print-um i64)) -> i64
+    (if (or (fx<= px 0) (fx<= print-um 0))
+      -1
+      (fx/ (fx* px 25400) print-um)))
+
+  ;; Validates single CMYK channel percentage [0..100].
+  (def- channel-ok? ((v i64)) -> bool
+    (and (fx>= v 0) (fx<= v 100)))
+
+  ;; Sum of C+M+Y+K percentages, or -1 if any channel is outside [0..100].
+  (def cmyk-total-ink-pct ((c i64) (m i64) (y i64) (k i64)) -> i64
+    (if (and (channel-ok? c) (channel-ok? m) (channel-ok? y) (channel-ok? k))
+      (fx+ (fx+ c m) (fx+ y k))
+      -1))
+
+  ;; Checks CMYK total ink coverage (TIC) <= max-tic, where max-tic is in [100..400].
+  (def cmyk-tic-ok? ((c i64) (m i64) (y i64) (k i64) (max-tic i64)) -> bool
+    (let ((tic (cmyk-total-ink-pct c m y k)))
+      (and (fx>= tic 0)
+           (fx>= max-tic 100)
+           (fx<= max-tic 400)
+           (fx<= tic max-tic))))
+
+  ;; Validates trim box, bleed >= 3175 um (0.125 in), safe >= 6350 um (0.25 in),
+  ;; page-count-aware KDP inner gutter, and positive live content width.
+  (def trim-bleed-safe-ok? ((trim-w-um i64) (trim-h-um i64) (bleed-um i64)
+                            (safe-um i64) (inner-gutter-um i64) (page-count i64)) -> bool
+    (let ((min-gutter (required-gutter-um page-count)))
+      (and (fx> min-gutter 0)
+           (fx>= trim-w-um 101600)
+           (fx<= trim-w-um 215900)
+           (fx>= trim-h-um 152400)
+           (fx<= trim-h-um 297000)
+           (fx>= bleed-um 3175)
+           (fx>= safe-um 6350)
+           (fx>= inner-gutter-um min-gutter)
+           (fx< (fx+ safe-um inner-gutter-um) trim-w-um))))
+
+  ;; Combined print preflight verdict code:
+  ;;   0 = PASS
+  ;;   1 = bad trim/bleed/safe/gutter/page-count
+  ;;   2 = odd page-count
+  ;;   3 = effective DPI < 300 (or invalid image dims)
+  ;;   4 = CMYK channel invalid or TIC > 300%
+  (def print-preflight-code ((trim-w-um i64) (trim-h-um i64) (bleed-um i64)
+                             (safe-um i64) (inner-gutter-um i64) (page-count i64)
+                             (img-px i64) (img-um i64)
+                             (c i64) (m i64) (y i64) (k i64)) -> i64
+    (cond
+      ((not (trim-bleed-safe-ok? trim-w-um trim-h-um bleed-um safe-um inner-gutter-um page-count)) 1)
+      ((not (fx= (fx- page-count (fx* (fx/ page-count 2) 2)) 0)) 2)
+      ((fx< (effective-dpi img-px img-um) 300) 3)
+      ((not (cmyk-tic-ok? c m y k 300)) 4)
+      (t 0)))
+
+  ;; Fixed-layout & reflowable EPUB3 package validation code:
+  ;;   0 = PASS
+  ;;   1 = mimetype not first/uncompressed
+  ;;   2 = missing META-INF/container.xml
+  ;;   3 = missing OPF nav document
+  ;;   4 = fixed-layout viewport out of [320..8192]
+  ;;   5 = manifest item-count out of [1..5000]
+  ;;   6 = byte-size out of [1..681574400] (650 MiB KDP limit)
+  (def epub3-validate-code ((has-mimetype-first bool) (has-container-xml bool)
+                            (has-opf-nav bool) (is-fixed-layout bool)
+                            (viewport-w i64) (viewport-h i64)
+                            (item-count i64) (byte-size i64)) -> i64
+    (cond
+      ((not has-mimetype-first) 1)
+      ((not has-container-xml) 2)
+      ((not has-opf-nav) 3)
+      ((and is-fixed-layout
+            (or (fx< viewport-w 320) (fx> viewport-w 8192)
+                (fx< viewport-h 320) (fx> viewport-h 8192))) 4)
+      ((or (fx< item-count 1) (fx> item-count 5000)) 5)
+      ((or (fx< byte-size 1) (fx> byte-size 681574400)) 6)
+      (t 0)))
+
+  ;; Deterministic bilingual JSON receipt for print preflight evaluation.
+  (def print-preflight-json ((trim-w-um i64) (trim-h-um i64) (bleed-um i64)
+                             (safe-um i64) (inner-gutter-um i64) (page-count i64)
+                             (paper-caliper-um i64) (img-px i64) (img-um i64)
+                             (c i64) (m i64) (y i64) (k i64)) -> str
+    (let* ((code (print-preflight-code trim-w-um trim-h-um bleed-um safe-um inner-gutter-um
+                                       page-count img-px img-um c m y k))
+           (spine (spine-width-um page-count paper-caliper-um))
+           (dpi (effective-dpi img-px img-um))
+           (tic (cmyk-total-ink-pct c m y k))
+           (ok-str (if (fx= code 0) "true" "false"))
+           (en (cond
+                 ((fx= code 0) "Print preflight passed")
+                 ((fx= code 1) "Invalid trim, bleed, safe margin, gutter, or page count")
+                 ((fx= code 2) "Page count must be even")
+                 ((fx= code 3) "Effective raster DPI below 300")
+                 (t "CMYK channel invalid or total ink coverage exceeds 300%")))
+           (vi (cond
+                 ((fx= code 0) "Kiem tra che ban in dat chuan")
+                 ((fx= code 1) "Sai kich thuoc cat, tran le, vung an toan, gay trong hoac so trang")
+                 ((fx= code 2) "So trang phai la so chan")
+                 ((fx= code 3) "Mat do diem anh DPI duoi 300")
+                 (t "Kenh CMYK khong hop le hoac tong muc vuot 300%"))))
+      (cat "{\"ok\":" ok-str
+           ",\"code\":" (number-to-string code)
+           ",\"spine_um\":" (number-to-string spine)
+           ",\"effective_dpi\":" (number-to-string dpi)
+           ",\"tic_pct\":" (number-to-string tic)
+           ",\"summary_en\":\"" en
+           "\",\"summary_vi\":\"" vi
+           "\",\"engine\":\"alien-print-preflight-leaf\"}")))
+
+  ;; Exact #8033 Decision Doctrine score: floor((Impact * Confidence * 100) / Effort).
+  ;; Each input must lie in [1..5]. Returns -1 on invalid input.
+  (def ice-score-x100 ((impact i64) (confidence i64) (effort i64)) -> i64
+    (if (or (fx< impact 1) (fx> impact 5)
+            (fx< confidence 1) (fx> confidence 5)
+            (fx< effort 1) (fx> effort 5))
+      -1
+      (fx/ (fx* (fx* impact confidence) 100) effort)))
+
+  ;; Validates 30-axis weight vector: each in [0..10000] and sum == 10000 bps.
+  (def- check-weights-loop ((weights (pvec i64)) (i i64) (n i64) (acc i64)) -> bool
+    (if (fx>= i n)
+      (fx= acc 10000)
+      (let ((w (pvec-ref weights i)))
+        (if (or (fx< w 0) (fx> w 10000))
+          nil
+          (check-weights-loop weights (fx+ i 1) n (fx+ acc w))))))
+
+  (def validate-redteam-weights-bps ((weights (pvec i64))) -> bool
+    (let ((n (pvec-len weights)))
+      (and (fx= n 30) (check-weights-loop weights 0 n 0))))
+
+  ;; Sums score_i * weight_bps_i for 30 axes while checking score_i in [0..100].
+  (def- sum-weighted-30 ((scores (pvec i64)) (weights (pvec i64))
+                         (i i64) (n i64) (acc i64)) -> i64
+    (if (fx>= i n)
+      acc
+      (let ((sc (pvec-ref scores i))
+            (w (pvec-ref weights i)))
+        (if (or (fx< sc 0) (fx> sc 100))
+          -3
+          (sum-weighted-30 scores weights (fx+ i 1) n (fx+ acc (fx* sc w)))))))
+
+  ;; Public exact 30-axis Red-Team total scorer: floor(sum(score_i * weight_bps_i) / 100).
+  ;; Error codes: -2 len != 30, -3 score out of [0..100], -5 invalid weights.
+  (def redteam-total-x100 ((scores (pvec i64)) (weights (pvec i64))) -> i64
+    (cond
+      ((or (not (fx= (pvec-len scores) 30))
+           (not (fx= (pvec-len weights) 30))) -2)
+      ((not (validate-redteam-weights-bps weights)) -5)
+      (t
+       (let ((ws (sum-weighted-30 scores weights 0 30 0)))
+         (if (fx< ws 0) ws (fx/ ws 100))))))
+
+  ;; Accumulates weighted score for one target level (0..5) across 30 axes.
+  (def- sum-level-30 ((scores (pvec i64)) (weights (pvec i64)) (levels (pvec i64))
+                      (target i64) (i i64) (w-acc i64) (sw-acc i64)) -> i64
+    (if (fx>= i 30)
+      (if (fx<= w-acc 0) -7 (fx/ (fx* sw-acc 100) w-acc))
+      (let ((sc (pvec-ref scores i))
+            (w (pvec-ref weights i))
+            (lv (pvec-ref levels i)))
+        (cond
+          ((or (fx< sc 0) (fx> sc 100)) -3)
+          ((or (fx< lv 0) (fx> lv 5)) -4)
+          ((fx= lv target)
+           (sum-level-30 scores weights levels target (fx+ i 1)
+                         (fx+ w-acc w) (fx+ sw-acc (fx* sc w))))
+          (t (sum-level-30 scores weights levels target (fx+ i 1) w-acc sw-acc))))))
+
+  ;; Public exact 30-axis per-level Red-Team scorer: floor(level_ws * 100 / level_weight_bps).
+  (def redteam-level-x100 ((scores (pvec i64)) (weights (pvec i64)) (levels (pvec i64))
+                           (target-level i64)) -> i64
+    (cond
+      ((or (not (fx= (pvec-len scores) 30))
+           (not (fx= (pvec-len weights) 30))
+           (not (fx= (pvec-len levels) 30))) -2)
+      ((or (fx< target-level 0) (fx> target-level 5)) -4)
+      ((not (validate-redteam-weights-bps weights)) -5)
+      (t (sum-level-30 scores weights levels target-level 0 0 0))))
+
+  ;; Scans peer-totals for at least one competitor strictly higher than aikit-total-x100.
+  (def- has-higher-peer? ((aikit-total-x100 i64) (peers (pvec i64)) (i i64) (n i64)) -> bool
+    (cond
+      ((fx>= i n) nil)
+      ((fx> (pvec-ref peers i) aikit-total-x100) t)
+      (t (has-higher-peer? aikit-total-x100 peers (fx+ i 1) n))))
+
+  ;; Mandatory Red-Team anti-inflation assertion (#8033): AIKit MUST NOT rank #1 under default weights.
+  (def redteam-rank-ok? ((aikit-total-x100 i64) (peer-totals (pvec i64))) -> bool
+    (let ((n (pvec-len peer-totals)))
+      (and (fx>= n 1)
+           (fx>= aikit-total-x100 0)
+           (fx<= aikit-total-x100 10000)
+           (has-higher-peer? aikit-total-x100 peer-totals 0 n)))))

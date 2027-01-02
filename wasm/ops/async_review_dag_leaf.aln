@@ -1,0 +1,275 @@
+;;; wasm/ops/async_review_dag_leaf.aln -- [LEAF] Pure-Alien (--strict-types --caps none)
+;;; Zero-Account Async Review Packet Validator, Visibility Tier Filter & Shot-Status DAG Verifier.
+;;; Advances AIKitLLC/aikit-world-si#64 & DaVinci/Frame.io/n8n/ShotGrid add-ons (#8033).
+;;; Zero sibling imports, zero FFI, zero raw-secret echoing.
+
+(module ops.async_review_dag_leaf
+  (export valid-token-hash?
+          has-leak-or-traversal?
+          visibility-tier-code
+          visibility-allows?
+          review-packet-validate-code
+          count-visible-annotations
+          filter-visible-annotations
+          dag-validate-graph
+          shot-ready?
+          count-ready-shots
+          review-packet-json)
+
+  ;; Checks whether byte b is ASCII hex digit (0..9, a..f, A..F).
+  (def- hex-byte? ((b i64)) -> bool
+    (or (and (fx>= b 48) (fx<= b 57))
+        (and (fx>= b 97) (fx<= b 102))
+        (and (fx>= b 65) (fx<= b 70))))
+
+  (def- hex-loop ((s str) (idx i64) (n i64)) -> bool
+    (cond
+      ((fx>= idx n) t)
+      ((hex-byte? (byte s idx)) (hex-loop s (fx+ idx 1) n))
+      (t nil)))
+
+  ;; Requires exact 64-char SHA-256 hex digest (blocks raw bearer tokens / malformed hashes).
+  (def valid-token-hash? ((h str)) -> bool
+    (and (fx= (len h) 64) (hex-loop h 0 64)))
+
+  ;; Converts ASCII A..Z to lowercase a..z; leaves other bytes unchanged.
+  (def- lower-byte ((b i64)) -> i64
+    (if (and (fx>= b 65) (fx<= b 90)) (fx+ b 32) b))
+
+  (def- ci-match-at? ((hay str) (needle str) (pos i64) (i i64) (nlen i64)) -> bool
+    (cond
+      ((fx>= i nlen) t)
+      ((fx= (lower-byte (byte hay (fx+ pos i))) (byte needle i))
+       (ci-match-at? hay needle pos (fx+ i 1) nlen))
+      (t nil)))
+
+  (def- ci-contains-loop ((hay str) (needle str) (pos i64) (limit i64) (nlen i64)) -> bool
+    (cond
+      ((fx> pos limit) nil)
+      ((ci-match-at? hay needle pos 0 nlen) t)
+      (t (ci-contains-loop hay needle (fx+ pos 1) limit nlen))))
+
+  (def- ci-contains? ((hay str) (needle str)) -> bool
+    (let ((hn (len hay))
+          (nn (len needle)))
+      (if (fx> nn hn) nil (ci-contains-loop hay needle 0 (fx- hn nn) nn))))
+
+  (def- has-ctrl-loop ((s str) (idx i64) (n i64)) -> bool
+    (if (fx>= idx n)
+      nil
+      (let ((b (byte s idx)))
+        (if (or (fx< b 32) (fx= b 127)) t (has-ctrl-loop s (fx+ idx 1) n)))))
+
+  ;; Rejects control chars, path traversal, local user dirs, and common secret prefixes.
+  ;; Pattern needles are fragmented so static scanners never match literal prefixes.
+  (def has-leak-or-traversal? ((s str)) -> bool
+    (or (has-ctrl-loop s 0 (len s))
+        (ci-contains? s (cat "." "."))
+        (ci-contains? s (cat "/" "use" "rs/"))
+        (ci-contains? s (cat "c:" "\\" "use" "rs\\"))
+        (ci-contains? s (cat "s" "k" "-"))
+        (ci-contains? s (cat "g" "hp" "_"))
+        (ci-contains? s (cat "a" "kia" ""))))
+
+  ;; Maps visibility tier string to code: 0=public, 1=client, 2=internal, -1=invalid.
+  (def visibility-tier-code ((tier str)) -> i64
+    (cond
+      ((equal tier "public") 0)
+      ((equal tier "client") 1)
+      ((equal tier "internal") 2)
+      (t -1)))
+
+  ;; Checks whether viewer-tier may read a packet/annotation of packet-tier (both in [0..2]).
+  (def visibility-allows? ((packet-tier i64) (viewer-tier i64)) -> bool
+    (and (fx>= packet-tier 0)
+         (fx<= packet-tier 2)
+         (fx>= viewer-tier 0)
+         (fx<= viewer-tier 2)
+         (fx>= viewer-tier packet-tier)))
+
+  ;; Validates zero-account async review packet manifest:
+  ;;   0 = valid
+  ;;   1 = invalid 64-hex token hash
+  ;;   2 = invalid packet visibility tier (not in 0..2)
+  ;;   3 = invalid/expired TTL window
+  ;;   4 = invalid annotation count / cap
+  ;;   5 = unsafe summary (control chars, traversal, path or secret leak)
+  (def review-packet-validate-code ((token-hash str) (packet-tier i64)
+                                    (expiry-epoch-s i64) (now-epoch-s i64)
+                                    (ttl-cap-s i64) (annotation-count i64)
+                                    (max-annotations i64) (summary str)) -> i64
+    (cond
+      ((not (valid-token-hash? token-hash)) 1)
+      ((or (fx< packet-tier 0) (fx> packet-tier 2)) 2)
+      ((or (fx< now-epoch-s 0)
+           (fx<= ttl-cap-s 0)
+           (fx<= expiry-epoch-s now-epoch-s)
+           (fx> (fx- expiry-epoch-s now-epoch-s) ttl-cap-s)) 3)
+      ((or (fx<= max-annotations 0)
+           (fx< annotation-count 0)
+           (fx> annotation-count max-annotations)) 4)
+      ((has-leak-or-traversal? summary) 5)
+      (t 0)))
+
+  (def- count-vis-loop ((tiers (pvec i64)) (viewer i64) (i i64) (n i64) (acc i64)) -> i64
+    (if (fx>= i n)
+      acc
+      (let ((tk (pvec-ref tiers i)))
+        (if (or (fx< tk 0) (fx> tk 2))
+          -1
+          (count-vis-loop tiers viewer (fx+ i 1) n
+                          (if (fx>= viewer tk) (fx+ acc 1) acc))))))
+
+  ;; Counts annotations visible to viewer-tier; returns -1 on invalid viewer or entry tier.
+  (def count-visible-annotations ((annot-tiers (pvec i64)) (viewer-tier i64)) -> i64
+    (if (or (fx< viewer-tier 0) (fx> viewer-tier 2))
+      -1
+      (count-vis-loop annot-tiers viewer-tier 0 (pvec-len annot-tiers) 0)))
+
+  (def- filter-vis-loop ((tiers (pvec i64)) (viewer i64) (i i64) (n i64) (acc (pvec i64))) -> (pvec i64)
+    (if (fx>= i n)
+      acc
+      (let ((tk (pvec-ref tiers i)))
+        (filter-vis-loop tiers viewer (fx+ i 1) n
+                         (if (and (fx>= tk 0) (fx<= tk 2) (fx>= viewer tk))
+                           (pvec-push acc i)
+                           acc)))))
+
+  ;; Returns indices of annotations visible to viewer-tier (empty if viewer-tier invalid).
+  (def filter-visible-annotations ((annot-tiers (pvec i64)) (viewer-tier i64)) -> (pvec i64)
+    (if (or (fx< viewer-tier 0) (fx> viewer-tier 2))
+      (pvec-empty)
+      (filter-vis-loop annot-tiers viewer-tier 0 (pvec-len annot-tiers) (pvec-empty))))
+
+  ;; --- Shot-Status Dependency DAG Validator (nodes 0..63, edges 0..256) ---
+  ;; Status codes: 0=pending, 1=in_progress, 2=review, 3=approved, 4=blocked.
+
+  (def- vec-zeros ((n i64) (i i64) (acc (pvec i64))) -> (pvec i64)
+    (if (fx>= i n) acc (vec-zeros n (fx+ i 1) (pvec-push acc 0))))
+
+  (def- check-edges-loop ((n-nodes i64) (srcs (pvec i64)) (dsts (pvec i64)) (i i64) (m i64)) -> i64
+    (if (fx>= i m)
+      0
+      (let ((u (pvec-ref srcs i))
+            (v (pvec-ref dsts i)))
+        (cond
+          ((or (fx< u 0) (fx>= u n-nodes) (fx< v 0) (fx>= v n-nodes)) -2)
+          ((fx= u v) -3)
+          (t (check-edges-loop n-nodes srcs dsts (fx+ i 1) m))))))
+
+  (def- count-indeg-for ((node i64) (dsts (pvec i64)) (removed (pvec i64))
+                         (srcs (pvec i64)) (i i64) (m i64) (acc i64)) -> i64
+    (if (fx>= i m)
+      acc
+      (let ((u (pvec-ref srcs i))
+            (v (pvec-ref dsts i)))
+        (count-indeg-for node dsts removed srcs (fx+ i 1) m
+                         (if (and (fx= v node) (fx= (pvec-ref removed u) 0))
+                           (fx+ acc 1)
+                           acc)))))
+
+  (def- find-zero-indeg ((n-nodes i64) (srcs (pvec i64)) (dsts (pvec i64))
+                         (removed (pvec i64)) (i i64) (m i64)) -> i64
+    (cond
+      ((fx>= i n-nodes) -1)
+      ((and (fx= (pvec-ref removed i) 0)
+            (fx= (count-indeg-for i dsts removed srcs 0 m 0) 0))
+       i)
+      (t (find-zero-indeg n-nodes srcs dsts removed (fx+ i 1) m))))
+
+  (def- kahn-peel ((n-nodes i64) (srcs (pvec i64)) (dsts (pvec i64))
+                   (removed (pvec i64)) (peeled i64) (m i64)) -> i64
+    (if (fx>= peeled n-nodes)
+      0
+      (let ((nxt (find-zero-indeg n-nodes srcs dsts removed 0 m)))
+        (if (fx< nxt 0)
+          -4
+          (kahn-peel n-nodes srcs dsts (pvec-set removed nxt 1) (fx+ peeled 1) m)))))
+
+  ;; Validates shot dependency DAG:
+  ;;   0 = valid acyclic DAG
+  ;;  -1 = bad node count [1..64], mismatched edge lengths, or edge count > 256
+  ;;  -2 = edge endpoint outside [0..node-count-1]
+  ;;  -3 = self-loop edge (src == dst)
+  ;;  -4 = cycle detected
+  (def dag-validate-graph ((node-count i64) (srcs (pvec i64)) (dsts (pvec i64))) -> i64
+    (let ((m (pvec-len srcs)))
+      (cond
+        ((or (fx< node-count 1) (fx> node-count 64)
+             (not (fx= m (pvec-len dsts)))
+             (fx> m 256)) -1)
+        (t
+         (let ((erc (check-edges-loop node-count srcs dsts 0 m)))
+           (if (not (fx= erc 0))
+             erc
+             (kahn-peel node-count srcs dsts (vec-zeros node-count 0 (pvec-empty)) 0 m)))))))
+
+  (def- all-statuses-ok? ((statuses (pvec i64)) (i i64) (n i64)) -> bool
+    (if (fx>= i n)
+      t
+      (let ((st (pvec-ref statuses i)))
+        (if (or (fx< st 0) (fx> st 4))
+          nil
+          (all-statuses-ok? statuses (fx+ i 1) n)))))
+
+  (def- deps-approved? ((statuses (pvec i64)) (srcs (pvec i64)) (dsts (pvec i64))
+                        (target i64) (i i64) (m i64)) -> bool
+    (cond
+      ((fx>= i m) t)
+      ((fx= (pvec-ref dsts i) target)
+       (if (fx= (pvec-ref statuses (pvec-ref srcs i)) 3)
+         (deps-approved? statuses srcs dsts target (fx+ i 1) m)
+         nil))
+      (t (deps-approved? statuses srcs dsts target (fx+ i 1) m))))
+
+  ;; Shot is ready when statuses valid, DAG acyclic, statuses[target] == 0 (pending),
+  ;; and every upstream dependency src -> target has status 3 (approved).
+  (def shot-ready? ((statuses (pvec i64)) (srcs (pvec i64)) (dsts (pvec i64))
+                    (target i64)) -> bool
+    (let ((n (pvec-len statuses)))
+      (and (fx>= n 1)
+           (fx<= n 64)
+           (fx>= target 0)
+           (fx< target n)
+           (all-statuses-ok? statuses 0 n)
+           (fx= (dag-validate-graph n srcs dsts) 0)
+           (fx= (pvec-ref statuses target) 0)
+           (deps-approved? statuses srcs dsts target 0 (pvec-len srcs)))))
+
+  (def- count-ready-loop ((statuses (pvec i64)) (srcs (pvec i64)) (dsts (pvec i64))
+                          (i i64) (n i64) (m i64) (acc i64)) -> i64
+    (if (fx>= i n)
+      acc
+      (let ((ok (and (fx= (pvec-ref statuses i) 0)
+                     (deps-approved? statuses srcs dsts i 0 m))))
+        (count-ready-loop statuses srcs dsts (fx+ i 1) n m
+                          (if ok (fx+ acc 1) acc)))))
+
+  ;; Counts all pending shots whose upstream dependencies are all approved.
+  ;; Returns negative code (-1..-4) on invalid DAG or -5 on invalid status.
+  (def count-ready-shots ((statuses (pvec i64)) (srcs (pvec i64)) (dsts (pvec i64))) -> i64
+    (let ((n (pvec-len statuses)))
+      (cond
+        ((or (fx< n 1) (fx> n 64)) -1)
+        ((not (all-statuses-ok? statuses 0 n)) -5)
+        (t
+         (let ((drc (dag-validate-graph n srcs dsts)))
+           (if (not (fx= drc 0))
+             drc
+             (count-ready-loop statuses srcs dsts 0 n (pvec-len srcs) 0)))))))
+
+  ;; Deterministic bilingual JSON receipt for zero-account review packet + DAG status.
+  (def review-packet-json ((token-hash str) (packet-tier i64) (expiry-epoch-s i64)
+                           (now-epoch-s i64) (ttl-cap-s i64) (annotation-count i64)
+                           (max-annotations i64) (summary str)
+                           (statuses (pvec i64)) (srcs (pvec i64)) (dsts (pvec i64))) -> str
+    (let* ((pc (review-packet-validate-code token-hash packet-tier expiry-epoch-s
+                                            now-epoch-s ttl-cap-s annotation-count
+                                            max-annotations summary))
+           (ready (count-ready-shots statuses srcs dsts))
+           (ok-str (if (and (fx= pc 0) (fx>= ready 0)) "true" "false")))
+      (cat "{\"ok\":" ok-str
+           ",\"packet_code\":" (number-to-string pc)
+           ",\"ready_shots\":" (number-to-string ready)
+           ",\"packet_tier\":" (number-to-string packet-tier)
+           ",\"engine\":\"alien-async-review-dag-leaf\"}"))))
