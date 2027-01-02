@@ -1,0 +1,205 @@
+;;; wasm/ops/core_doctrine_gate.aln -- [LEAF] Pure-Alien (--caps none --strict-types)
+;;; AIKitLLC/lumilink-be#8033 Core Principles v1.0 deterministic gate & 30-axis scorer parity leaf.
+;;; Zero internal world.* or sibling imports. Exact i64 integer math only (no floats, no libm).
+;;;
+;;; Binary packet layout for 30-axis weighted scorer parity (4 + 4*axis_count bytes, max 124 B):
+;;;   header[0]    = axis_count  (u8, 1..30)
+;;;   header[1]    = level_count (u8, 1..6)
+;;;   header[2..3] = reserved    (u16le, must be 0)
+;;;   entry i @ 4+4*i:
+;;;     +0         = score       (u8, 0..100)
+;;;     +1         = level_idx   (u8, 0..level_count-1)
+;;;     +2..+3     = weight_bps  (u16le, 0..10000; sum across all axes == 10000)
+;;; Error codes:
+;;;   -1 bad length/reserved   -2 bad axis_count/level_count
+;;;   -3 score out of 0..100   -4 level_idx out of range
+;;;   -5 weight out of range or sum != 10000   -7 empty level (0 weight)
+
+(module ops.core_doctrine_gate
+  (export score-ice-x100
+          doctrine-sky-check
+          doctrine-has-leak?
+          doctrine-anti-inflation-ok?
+          doctrine-score-packet-validate
+          doctrine-weighted-total-x100
+          doctrine-weighted-level-x100
+          doctrine-score-packet-json
+          doctrine-eval-gate-json)
+
+  ;; Decodes unsigned 16-bit little-endian integer at byte offset off.
+  (def- dec-u16-le ((s str) (off i64)) -> i64
+    (fx+ (byte s off) (fxshl (byte s (fx+ off 1)) 8)))
+
+  ;; Exact #8033 Decision Doctrine scoring: floor(Impact * Confidence * 100 / Effort).
+  ;; Scale is integer 1..5 for each parameter.
+  ;; Returns -1 (bad impact), -2 (bad confidence), -3 (bad effort).
+  (def score-ice-x100 ((impact i64) (confidence i64) (effort i64)) -> i64
+    (cond
+      ((or (fx< impact 1) (fx> impact 5)) -1)
+      ((or (fx< confidence 1) (fx> confidence 5)) -2)
+      ((or (fx< effort 1) (fx> effort 5)) -3)
+      (t (fx/ (fx* (fx* impact confidence) 100) effort))))
+
+  ;; Evaluates #8033 SKY / Root WHY / 2-Tier Reflective Symbiosis / 3-Layer Security gate.
+  ;; Returns 0 on pass, else bitmask:
+  ;;   1  = missing Root WHY
+  ;;   2  = missing SKY verified evidence
+  ;;   4  = owner-boundary action without owner approval
+  ;;   8  = untrusted-data filter violation
+  ;;   16 = secret or local-path leak detected
+  (def doctrine-sky-check ((has-why bool) (has-evidence bool)
+                           (owner-approved bool) (needs-owner-gate bool)
+                           (untrusted-clean bool) (leak-free bool)) -> i64
+    (let* ((m0 0)
+           (m1 (if has-why m0 (fxor m0 1)))
+           (m2 (if has-evidence m1 (fxor m1 2)))
+           (m3 (if (and needs-owner-gate (not owner-approved)) (fxor m2 4) m2))
+           (m4 (if untrusted-clean m3 (fxor m3 8)))
+           (m5 (if leak-free m4 (fxor m4 16))))
+      m5))
+
+  ;; Matches needle inside hay starting strictly at offset pos.
+  (def- match-at? ((hay str) (needle str) (pos i64) (i i64) (nn i64)) -> bool
+    (cond
+      ((fx>= i nn) t)
+      ((fx= (byte hay (fx+ pos i)) (byte needle i))
+       (match-at? hay needle pos (fx+ i 1) nn))
+      (t nil)))
+
+  (def- contains-loop? ((hay str) (needle str) (hn i64) (nn i64) (pos i64)) -> bool
+    (cond
+      ((fx> (fx+ pos nn) hn) nil)
+      ((match-at? hay needle pos 0 nn) t)
+      (t (contains-loop? hay needle hn nn (fx+ pos 1)))))
+
+  (def- contains-str? ((hay str) (needle str)) -> bool
+    (let ((hn (len hay))
+          (nn (len needle)))
+      (if (fx> nn hn)
+        nil
+        (contains-loop? hay needle hn nn 0))))
+
+  ;; Scans text for common local-path or API token leak prefixes.
+  (def doctrine-has-leak? ((s str)) -> bool
+    (cond
+      ((contains-str? s "/Users/") t)
+      ((contains-str? s "ghp_") t)
+      ((contains-str? s "github_pat_") t)
+      ((contains-str? s "sk-") t)
+      ((contains-str? s "AIza") t)
+      (t nil)))
+
+  ;; Anti-inflation guard: all scores in [0..10000] and self craft must not exceed best peer craft
+  ;; when calibrating honestly against specialized creative incumbents.
+  (def doctrine-anti-inflation-ok? ((self-craft-x100 i64) (best-peer-craft-x100 i64)
+                                    (self-total-x100 i64)) -> bool
+    (and (fx>= self-craft-x100 0)
+         (fx<= self-craft-x100 10000)
+         (fx>= best-peer-craft-x100 0)
+         (fx<= best-peer-craft-x100 10000)
+         (fx>= self-total-x100 0)
+         (fx<= self-total-x100 10000)
+         (fx<= self-craft-x100 best-peer-craft-x100)))
+
+  ;; Validates each axis entry and verifies sum(weight_bps) == 10000.
+  (def- validate-pkt-entries ((pkt str) (i i64) (n i64) (level-count i64) (w-sum i64)) -> i64
+    (if (fx>= i n)
+      (if (fx= w-sum 10000) 0 -5)
+      (let* ((off (fx+ 4 (fx* i 4)))
+             (sc (byte pkt off))
+             (lv (byte pkt (fx+ off 1)))
+             (w (dec-u16-le pkt (fx+ off 2))))
+        (cond
+          ((fx> sc 100) -3)
+          ((fx>= lv level-count) -4)
+          ((fx> w 10000) -5)
+          (t (validate-pkt-entries pkt (fx+ i 1) n level-count (fx+ w-sum w)))))))
+
+  ;; Public packet validator returning 0 if valid or negative error code (-1..-5).
+  (def doctrine-score-packet-validate ((pkt str)) -> i64
+    (let ((plen (len pkt)))
+      (if (fx< plen 4)
+        -1
+        (let ((ac (byte pkt 0))
+              (lc (byte pkt 1))
+              (rsv (dec-u16-le pkt 2)))
+          (cond
+            ((not (fx= rsv 0)) -1)
+            ((or (fx< ac 1) (fx> ac 30) (fx< lc 1) (fx> lc 6)) -2)
+            ((not (fx= plen (fx+ 4 (fx* ac 4)))) -1)
+            (t (validate-pkt-entries pkt 0 ac lc 0)))))))
+
+  (def- sum-pkt-weighted ((pkt str) (i i64) (n i64) (acc i64)) -> i64
+    (if (fx>= i n)
+      acc
+      (let* ((off (fx+ 4 (fx* i 4)))
+             (sc (byte pkt off))
+             (w (dec-u16-le pkt (fx+ off 2))))
+        (sum-pkt-weighted pkt (fx+ i 1) n (fx+ acc (fx* sc w))))))
+
+  ;; Exact integer total_x100 = floor(sum(score_i * weight_bps_i) / 100).
+  (def doctrine-weighted-total-x100 ((pkt str)) -> i64
+    (let ((err (doctrine-score-packet-validate pkt)))
+      (if (fx< err 0)
+        err
+        (fx/ (sum-pkt-weighted pkt 0 (byte pkt 0) 0) 100))))
+
+  (def- sum-pkt-level ((pkt str) (target i64) (i i64) (n i64) (w-acc i64) (sw-acc i64)) -> (pair i64 i64)
+    (if (fx>= i n)
+      (cons w-acc sw-acc)
+      (let* ((off (fx+ 4 (fx* i 4)))
+             (sc (byte pkt off))
+             (lv (byte pkt (fx+ off 1)))
+             (w (dec-u16-le pkt (fx+ off 2))))
+        (if (fx= lv target)
+          (sum-pkt-level pkt target (fx+ i 1) n (fx+ w-acc w) (fx+ sw-acc (fx* sc w)))
+          (sum-pkt-level pkt target (fx+ i 1) n w-acc sw-acc)))))
+
+  ;; Exact integer level_score_x100 = floor(level_sum * 100 / level_weight_bps).
+  (def doctrine-weighted-level-x100 ((pkt str) (level-idx i64)) -> i64
+    (let ((err (doctrine-score-packet-validate pkt)))
+      (cond
+        ((fx< err 0) err)
+        ((or (fx< level-idx 0) (fx>= level-idx (byte pkt 1))) -4)
+        (t
+         (let* ((ws (sum-pkt-level pkt level-idx 0 (byte pkt 0) 0 0))
+                (lw (car ws))
+                (lsw (cdr ws)))
+           (if (fx<= lw 0) -7 (fx/ (fx* lsw 100) lw)))))))
+
+  (def- levels-json-loop ((pkt str) (lv i64) (lc i64) (ac i64) (acc str)) -> str
+    (if (fx>= lv lc)
+      (cat acc "]")
+      (let* ((ws (sum-pkt-level pkt lv 0 ac 0 0))
+             (lw (car ws))
+             (lsw (cdr ws))
+             (s100 (if (fx<= lw 0) 0 (fx/ (fx* lsw 100) lw)))
+             (sep (if (fx= lv 0) "" ","))
+             (item (cat sep "{\"level\":" (number-to-string lv)
+                        ",\"weight_bps\":" (number-to-string lw)
+                        ",\"score_x100\":" (number-to-string s100) "}")))
+        (levels-json-loop pkt (fx+ lv 1) lc ac (cat acc item)))))
+
+  ;; Full JSON rollup for parity verification against Node.js Wave 4 scorer.
+  (def doctrine-score-packet-json ((pkt str)) -> str
+    (let ((err (doctrine-score-packet-validate pkt)))
+      (if (fx< err 0)
+        (cat "{\"valid\":false,\"error_code\":" (number-to-string err) "}")
+        (let* ((ac (byte pkt 0))
+               (lc (byte pkt 1))
+               (ws (sum-pkt-weighted pkt 0 ac 0))
+               (t100 (fx/ ws 100)))
+          (cat "{\"valid\":true,\"axis_count\":" (number-to-string ac)
+               ",\"level_count\":" (number-to-string lc)
+               ",\"weighted_sum\":" (number-to-string ws)
+               ",\"total_x100\":" (number-to-string t100)
+               ",\"levels\":" (levels-json-loop pkt 0 lc ac "[")
+               ",\"engine\":\"alien-core-doctrine-gate\"}")))))
+
+  ;; Emits #8033 Core Principles evaluation JSON combining SKY bitmask, I*C/E, and anti-inflation.
+  (def doctrine-eval-gate-json ((sky-mask i64) (ice-x100 i64) (anti-inflation-ok bool)) -> str
+    (let ((pass (and (fx= sky-mask 0) (fx> ice-x100 0) anti-inflation-ok)))
+      (cat "{\"doctrine\":\"8033-v1.0\",\"pass\":" (if pass "true" "false")
+           ",\"sky_mask\":" (number-to-string sky-mask)
+           ",\"ice_x100\":" (number-to-string ice-x100)
+           ",\"anti_inflation_ok\":" (if anti-inflation-ok "true" "false") "}"))))

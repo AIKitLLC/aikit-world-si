@@ -1,0 +1,54 @@
+;;; tests/core_doctrine_cli.aln -- Tiny CLI wrapper around ops.core_doctrine_gate for parity verification.
+;;; Modes:
+;;;   packet <hex-bytes>
+;;;   ice <I> <C> <E>
+;;;   leak <string>
+;;;   anti-inflation <self-craft-x100> <best-peer-craft-x100> <self-total-x100>
+
+(import ops.core_doctrine_gate :as cd)
+
+(def- hex-val ((c i64)) -> i64
+  (cond
+    ((and (fx>= c 48) (fx<= c 57)) (fx- c 48))
+    ((and (fx>= c 97) (fx<= c 102)) (fx+ (fx- c 97) 10))
+    ((and (fx>= c 65) (fx<= c 70)) (fx+ (fx- c 65) 10))
+    (t -1)))
+
+(def- decode-hex-loop ((h str) (i i64) (n i64) (acc str)) -> str
+  (if (fx>= i n)
+    acc
+    (let ((hi (hex-val (byte h i)))
+          (lo (hex-val (byte h (fx+ i 1)))))
+      (if (or (fx< hi 0) (fx< lo 0))
+        ""
+        (decode-hex-loop h (fx+ i 2) n (cat acc (bytes-byte (fxor (fxshl hi 4) lo))))))))
+
+(def- decode-hex ((h str)) -> str
+  (let ((n (len h)))
+    (if (or (fx= n 0) (not (fx= (fxmod n 2) 0)))
+      ""
+      (decode-hex-loop h 0 n ""))))
+
+(def main () -> i64 !io
+  (let* ((raw (sys-argv))
+         (args (if (null raw) nil (cdr raw))))
+    (if (null args)
+      (progn (print "{\"error\":\"usage\"}") 1)
+      (let ((cmd (car args))
+            (rest (cdr args)))
+        (cond
+          ((and (equal cmd "packet") (not (null rest)))
+           (progn (print (cd/doctrine-score-packet-json (decode-hex (car rest)))) 0))
+          ((and (equal cmd "ice") (not (null rest)) (not (null (cdr rest))) (not (null (cdr (cdr rest)))))
+           (let ((imp (string-to-number (car rest)))
+                 (conf (string-to-number (car (cdr rest))))
+                 (eff (string-to-number (car (cdr (cdr rest))))))
+             (progn (print (number-to-string (cd/score-ice-x100 imp conf eff))) 0)))
+          ((and (equal cmd "leak") (not (null rest)))
+           (progn (print (if (cd/doctrine-has-leak? (car rest)) "true" "false")) 0))
+          ((and (equal cmd "anti-inflation") (not (null rest)) (not (null (cdr rest))) (not (null (cdr (cdr rest)))))
+           (let ((sc (string-to-number (car rest)))
+                 (pc (string-to-number (car (cdr rest))))
+                 (st (string-to-number (car (cdr (cdr rest))))))
+             (progn (print (if (cd/doctrine-anti-inflation-ok? sc pc st) "true" "false")) 0)))
+          (t (progn (print "{\"error\":\"bad-cmd\"}") 1)))))))

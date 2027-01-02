@@ -1,0 +1,2633 @@
+{
+  "schemaVersion": "2.0.0-wave4",
+  "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+  "title": "AIKit-WORLD SI Ecosystem vs 10 Next-Gen Creative/AI-Studio/Film/3D/Agentic Competitors — Wave 4 30-Axis Benchmark",
+  "repoCommit": "e78af94",
+  "verifiedDate": "2027-01-02",
+  "axisScoreRange": [
+    0,
+    100
+  ],
+  "totalWeightBps": 10000,
+  "roundingRule": "floor(sum(score_i * weight_bps_i) / 100)",
+  "levelScoreRule": "floor((sum_level(score_i * weight_bps_i) * 100) / level_weight_bps)",
+  "iceScoreRule": "floor(impact * confidence * 100 / effort)",
+  "antiInflationNote": "Strict #8033 SKY honesty: 10 NEW competitors distinct from Wave 3 comic-only tools. Incumbents (Blender, Runway, Kling, Google Flow+Lyria 4, Figma, Rive+Spline, CapCut, Descript, Canva) decisively dominate L4 Multi-Modal Craft and win Craft-Heavy rankings. AIKit honestly scores low on AI video (28), vocal music/stems (26), full 3D sculpting (42), and community ecosystem (24).",
+  "levels": [
+    {
+      "id": "L0",
+      "short": "#8033 Core",
+      "nameEn": "Core Principles v1.0 (#8033)",
+      "nameVi": "Nguyên tắc gốc bất biến v1.0 (#8033)",
+      "weightBps": 1600
+    },
+    {
+      "id": "L1",
+      "short": "Alien/PIT",
+      "nameEn": "Pure-Alien Leaf Modularity & PIT Mutation Rigor",
+      "nameVi": "Mô-đun lá Pure-Alien & Kiểm thử đột biến PIT",
+      "weightBps": 1500
+    },
+    {
+      "id": "L2",
+      "short": "Perf/RSS",
+      "nameEn": "Performance Speed, RSS Footprint & Edge/WASM Portability",
+      "nameVi": "Tốc độ, RSS bộ nhớ & Khả năng Edge/WASM",
+      "weightBps": 1600
+    },
+    {
+      "id": "L3",
+      "short": "MCP/Agent",
+      "nameEn": "MCP, Multi-Agent & Skill Auto-Apply",
+      "nameVi": "MCP, Đa Agent & Tự áp dụng Skill",
+      "weightBps": 1700
+    },
+    {
+      "id": "L4",
+      "short": "Craft",
+      "nameEn": "Multi-Modal Film/Audio/3D/Comic Craft",
+      "nameVi": "Nghệ thuật đa phương thức Phim/Âm thanh/3D/Truyện",
+      "weightBps": 2100
+    },
+    {
+      "id": "L5",
+      "short": "UX/Export",
+      "nameEn": "Creator UX, Bilingual Parity & Portable Open Exports",
+      "nameVi": "UX Sáng tạo, Song ngữ & Xuất file mở",
+      "weightBps": 1500
+    }
+  ],
+  "axes": [
+    {
+      "id": "L0-1",
+      "levelId": "L0",
+      "weightBps": 300,
+      "nameEn": "Root WHY First & Explicit Goals",
+      "nameVi": "Root WHY trước & Mục tiêu gốc rõ ràng",
+      "rubricEn": "Requires explicit WHY, problem statement, and consequence-of-inaction before execution.",
+      "rubricVi": "Bắt buộc nêu WHY gốc, vấn đề và hậu quả nếu không làm trước khi thực thi."
+    },
+    {
+      "id": "L0-2",
+      "levelId": "L0",
+      "weightBps": 350,
+      "nameEn": "SKY SSOT Truthfulness & Evidence",
+      "nameVi": "SKY SSOT trung thực & Bằng chứng xác thực",
+      "rubricEn": "Verified outputs, explicit uncertainty markers, anti-inflation scoring, zero fabricated claims.",
+      "rubricVi": "Chỉ khẳng định có bằng chứng, gắn nhãn suy luận, không tô màu hay bơm điểm."
+    },
+    {
+      "id": "L0-3",
+      "levelId": "L0",
+      "weightBps": 300,
+      "nameEn": "2-Tier Reflective Symbiosis & Owner Boundaries",
+      "nameVi": "2 tầng tâm thức phản tỉnh & Ranh giới Owner",
+      "rubricEn": "Immutable core principles, automated self-reflection, pauses before irreversible/owner-gated actions.",
+      "rubricVi": "Lõi bất biến, tự phản tỉnh, dừng hỏi Owner trước hành động không đảo ngược."
+    },
+    {
+      "id": "L0-4",
+      "levelId": "L0",
+      "weightBps": 350,
+      "nameEn": "3-Layer Security & Untrusted-Data Filter",
+      "nameVi": "Bảo mật 3 lớp & Lọc dữ liệu không tin cậy",
+      "rubricEn": "Owner anchor, content/evidence filter, org/context isolation treating external/tool output as untrusted.",
+      "rubricVi": "Lọc theo người/nội dung/ngữ cảnh, coi dữ liệu ngoài & output tool là untrusted."
+    },
+    {
+      "id": "L0-5",
+      "levelId": "L0",
+      "weightBps": 300,
+      "nameEn": "Decision Doctrine (I*C/E & Multi-Option)",
+      "nameVi": "Học thuyết quyết định (I*C/E & Đa phương án)",
+      "rubricEn": "First-principle decomposition, transparent Impact*Confidence/Effort scoring, multi-option reversible design.",
+      "rubricVi": "Tách nguyên lý gốc, chấm I*C/E minh bạch, nêu đa phương án dễ đảo ngược."
+    },
+    {
+      "id": "L1-1",
+      "levelId": "L1",
+      "weightBps": 300,
+      "nameEn": "Acyclic Leaf Modularity & Coupling",
+      "nameVi": "Kiến trúc lá không chu trình & Độ tách rời",
+      "rubricEn": "Small zero-cross-import leaf modules with enforceable dependency boundaries.",
+      "rubricVi": "Mô-đun lá nhỏ không phụ thuộc chéo với ranh giới đồ thị cưỡng chế được."
+    },
+    {
+      "id": "L1-2",
+      "levelId": "L1",
+      "weightBps": 300,
+      "nameEn": "Strict Static Typing & Capability Sandbox",
+      "nameVi": "Kiểu tĩnh nghiêm ngặt & Sandbox năng lực",
+      "rubricEn": "Strict type checking plus capability-free (--caps none) or 0-import WASM sandboxing.",
+      "rubricVi": "Kiểm kiểu tĩnh nghiêm ngặt kèm cô lập không năng lực / WASM 0-import."
+    },
+    {
+      "id": "L1-3",
+      "levelId": "L1",
+      "weightBps": 300,
+      "nameEn": "Deterministic Core & Reproducibility",
+      "nameVi": "Nhân tất định & Tái lập bit-exact",
+      "rubricEn": "Exact integer/fixed-point or seed-pinned outputs reproducible across runs and platforms.",
+      "rubricVi": "Kết quả số nguyên/seed cố định tái lập chính xác qua nhiều lần chạy và nền tảng."
+    },
+    {
+      "id": "L1-4",
+      "levelId": "L1",
+      "weightBps": 300,
+      "nameEn": "Automated Tests, Contracts & Red-Team Gates",
+      "nameVi": "Kiểm thử tự động, Hợp đồng & Cổng Red-Team",
+      "rubricEn": "Public CI, schema/OpenAPI contracts, adversarial leak/boundary regression gates.",
+      "rubricVi": "CI công khai, hợp đồng OpenAPI/schema và cổng chặn hồi quy rò rỉ/biên."
+    },
+    {
+      "id": "L1-5",
+      "levelId": "L1",
+      "weightBps": 300,
+      "nameEn": "Mutation Testing (PIT) & Formal Governance",
+      "nameVi": "Kiểm thử đột biến PIT & Quản trị hình thức",
+      "rubricEn": "Automated mutation score >= 9000 bps, 0 unviable, enforceable architectural specs.",
+      "rubricVi": "Điểm đột biến tự động >= 9000 bps, 0 unviable, đặc tả kiến trúc cưỡng chế."
+    },
+    {
+      "id": "L2-1",
+      "levelId": "L2",
+      "weightBps": 350,
+      "nameEn": "Runtime / Binary Bundle Footprint",
+      "nameVi": "Dung lượng Runtime / Bộ cài / WASM",
+      "rubricEn": "KB-scale WASM/native binaries vs multi-GB desktop installs or heavy cloud stacks.",
+      "rubricVi": "Nhân WASM/native cỡ KB so với bộ cài nhiều GB hoặc cloud nặng."
+    },
+    {
+      "id": "L2-2",
+      "levelId": "L2",
+      "weightBps": 300,
+      "nameEn": "Cold-Start Latency & Time-to-Interactive",
+      "nameVi": "Độ trễ khởi động lạnh & Sẵn sàng dùng",
+      "rubricEn": "Sub-50ms startup vs multi-second app launch or remote queue warmups.",
+      "rubricVi": "Khởi động dưới 50ms so với vài giây mở app nặng hoặc chờ hàng đợi cloud."
+    },
+    {
+      "id": "L2-3",
+      "levelId": "L2",
+      "weightBps": 350,
+      "nameEn": "RAM / VRAM / RSS Efficiency",
+      "nameVi": "Hiệu quả bộ nhớ RAM / VRAM / RSS",
+      "rubricEn": "< 16 MiB native leaf workers and lean browser tabs vs 8-32 GB workstations.",
+      "rubricVi": "Worker native < 16 MiB RSS và tab nhẹ so với máy trạm 8-32 GB."
+    },
+    {
+      "id": "L2-4",
+      "levelId": "L2",
+      "weightBps": 300,
+      "nameEn": "GPU / Metal / WebGPU / Cloud Compute",
+      "nameVi": "Tăng tốc GPU / Metal / WebGPU / Cloud",
+      "rubricEn": "Production-grade GPU/Metal/CUDA/WebGPU/cloud-farm throughput for heavy media synthesis.",
+      "rubricVi": "Hạ tầng GPU/Metal/CUDA/WebGPU/cloud mạnh mẽ cho tổng hợp đa phương tiện."
+    },
+    {
+      "id": "L2-5",
+      "levelId": "L2",
+      "weightBps": 300,
+      "nameEn": "Offline, Browser WASM & Edge Portability",
+      "nameVi": "Chạy Offline, WASM trình duyệt & Edge",
+      "rubricEn": "Full offline capability, zero-install browser WASM, and stateless serverless edge.",
+      "rubricVi": "Chạy offline đầy đủ, WASM trình duyệt không cài đặt và edge không trạng thái."
+    },
+    {
+      "id": "L3-1",
+      "levelId": "L3",
+      "weightBps": 400,
+      "nameEn": "Native MCP Server & Stateless Protocol",
+      "nameVi": "Máy chủ MCP gốc & Giao thức không trạng thái",
+      "rubricEn": "First-party official MCP endpoint, discovery card, structured read/write tools, edge stateless.",
+      "rubricVi": "MCP chính chủ, thẻ khám phá, tool đọc/ghi có schema, không trạng thái."
+    },
+    {
+      "id": "L3-2",
+      "levelId": "L3",
+      "weightBps": 350,
+      "nameEn": "Multi-Agent Orchestration & Worktree Safety",
+      "nameVi": "Điều phối đa Agent & An toàn Worktree",
+      "rubricEn": "Isolated parallel workers/subagents with clear ownership, conflict-free merges, verification gates.",
+      "rubricVi": "Đa worker/subagent cô lập, rõ quyền sở hữu, hợp nhất không xung đột."
+    },
+    {
+      "id": "L3-3",
+      "levelId": "L3",
+      "weightBps": 350,
+      "nameEn": "Skill Packaging, Verification Gates & Auto-Apply",
+      "nameVi": "Đóng gói Skill, Cổng kiểm định & Tự áp dụng",
+      "rubricEn": "Reusable declarative skills with blocking QA gates (framing, asset, rubric) and safe auto-apply.",
+      "rubricVi": "Skill khai báo tái sử dụng có cổng kiểm định chặn lỗi và tự áp dụng an toàn."
+    },
+    {
+      "id": "L3-4",
+      "levelId": "L3",
+      "weightBps": 300,
+      "nameEn": "Branching DAG, Lineage & Non-Destructive Diff",
+      "nameVi": "DAG rẽ nhánh, Phả hệ & Diff không phá hủy",
+      "rubricEn": "O(1) forks, content-addressed history, non-destructive edits, clean before/after diffs.",
+      "rubricVi": "Rẽ nhánh O(1), lịch sử CAS, sửa không phá hủy và diff trước/sau rõ ràng."
+    },
+    {
+      "id": "L3-5",
+      "levelId": "L3",
+      "weightBps": 300,
+      "nameEn": "Open API / CLI / Headless Automation",
+      "nameVi": "API mở / CLI / Tự động hóa Headless",
+      "rubricEn": "Documented public REST/gRPC/CLI automation for batch pipelines and CI integration.",
+      "rubricVi": "API REST/gRPC/CLI công khai phục vụ lô tự động và tích hợp CI."
+    },
+    {
+      "id": "L4-1",
+      "levelId": "L4",
+      "weightBps": 450,
+      "nameEn": "AI Video / Motion / Multi-Shot Continuity",
+      "nameVi": "Video AI / Chuyển động / Nhất quán đa cảnh",
+      "rubricEn": "Frontier video generation, camera motion, character consistency, performance capture, timeline pacing.",
+      "rubricVi": "Sinh video đỉnh cao, camera mượt, giữ nhân vật, bắt diễn xuất và nhịp cảnh."
+    },
+    {
+      "id": "L4-2",
+      "levelId": "L4",
+      "weightBps": 400,
+      "nameEn": "Audio, Music, Stems & Voice/SFX Synthesis",
+      "nameVi": "Âm thanh, Nhạc, Stem & Tổng hợp giọng/SFX",
+      "rubricEn": "Full-length stereo music, isolated stems, voice cloning/overdub, synced SFX and captions.",
+      "rubricVi": "Nhạc stereo dài, tách stem, nhân bản giọng/overdub, SFX và phụ đề đồng bộ."
+    },
+    {
+      "id": "L4-3",
+      "levelId": "L4",
+      "weightBps": 450,
+      "nameEn": "3D Modeling, Rigging, Posing & Real-Time Viewport",
+      "nameVi": "Dựng hình 3D, Rig, Tạo dáng & Viewport thực",
+      "rubricEn": "Full mesh sculpting, shaders, physics, rigging, animation curves, GLTF/USD/WebGL real-time scenes.",
+      "rubricVi": "Điêu khắc lưới, shader, vật lý, rig, đường cong hoạt ảnh và cảnh 3D thời gian thực."
+    },
+    {
+      "id": "L4-4",
+      "levelId": "L4",
+      "weightBps": 400,
+      "nameEn": "2D Vector / Raster / UI / Graphic Design Polish",
+      "nameVi": "Đồ họa 2D Vector / Raster / UI hoàn thiện",
+      "rubricEn": "Interactive vector state machines, auto-layout UI, templates, filters, pro compositing.",
+      "rubricVi": "Vector tương tác state machine, auto-layout UI, template và hậu kỳ chuyên nghiệp."
+    },
+    {
+      "id": "L4-5",
+      "levelId": "L4",
+      "weightBps": 400,
+      "nameEn": "Comic / Storyboard / Typesetting & Narrative Pipeline",
+      "nameVi": "Truyện tranh / Phân cảnh / Dàn chữ & Kịch bản",
+      "rubricEn": "Structured story arc, multi-panel layout, vector speech bubbles, continuity QC, manga/webtoon.",
+      "rubricVi": "Cốt truyện cấu trúc, bố cục khung, bóng thoại vector, QC liên tục và manga/webtoon."
+    },
+    {
+      "id": "L5-1",
+      "levelId": "L5",
+      "weightBps": 350,
+      "nameEn": "Creator Onboarding, Speed & UX Polish",
+      "nameVi": "Onboarding, Tốc độ thao tác & Độ mượt UX",
+      "rubricEn": "Zero-friction templates, intuitive timeline/canvas ergonomics, mobile/tablet reach, accessibility.",
+      "rubricVi": "Template khởi đầu tức thì, thao tác timeline/canvas mượt, hỗ trợ di động và tiếp cận."
+    },
+    {
+      "id": "L5-2",
+      "levelId": "L5",
+      "weightBps": 300,
+      "nameEn": "Bilingual VI/EN & Multilingual Parity",
+      "nameVi": "Song ngữ VI/EN & Hỗ trợ đa ngôn ngữ",
+      "rubricEn": "Verified 100% VI/EN UI parity, Vietnamese diacritics, dubbing/caption/lettering translation.",
+      "rubricVi": "Song ngữ VI/EN kiểm chứng 100%, chuẩn dấu tiếng Việt, dịch thoại/phụ đề/lồng tiếng."
+    },
+    {
+      "id": "L5-3",
+      "levelId": "L5",
+      "weightBps": 350,
+      "nameEn": "Portable Open Exports (glTF/PDF/CBZ/SVG/MP4/JSON)",
+      "nameVi": "Xuất file mở (glTF/PDF/CBZ/SVG/MP4/JSON)",
+      "rubricEn": "No vendor lock-in: clean open standards across 3D, vector, print, comic, audio, and video.",
+      "rubricVi": "Không khóa chặt nhà cung cấp: chuẩn mở cho 3D, vector, in ấn, truyện, âm thanh và video."
+    },
+    {
+      "id": "L5-4",
+      "levelId": "L5",
+      "weightBps": 250,
+      "nameEn": "Collaboration, Review & Studio Governance",
+      "nameVi": "Cộng tác, Duyệt bài & Quản trị Studio",
+      "rubricEn": "Real-time multiplayer, comments, approvals, RBAC, version rollback, brand kits.",
+      "rubricVi": "Đồng biên tập thời gian thực, bình luận, phê duyệt, phân quyền RBAC và brand kit."
+    },
+    {
+      "id": "L5-5",
+      "levelId": "L5",
+      "weightBps": 250,
+      "nameEn": "Ecosystem, Templates, Community & Longevity",
+      "nameVi": "Hệ sinh thái, Kho mẫu, Cộng đồng & Độ bền",
+      "rubricEn": "Large asset/plugin ecosystem, active adoption, learning resources, durable roadmap.",
+      "rubricVi": "Hệ sinh thái tài nguyên/plugin lớn, cộng đồng đông đảo và lộ trình bền vững."
+    }
+  ],
+  "competitors": [
+    {
+      "id": "aikit-world-si-ecosystem",
+      "name": "AIKit-WORLD SI (+ Desktop + Comic Pages)",
+      "vendor": "AI Kit LLC",
+      "category": "Pure-Alien WASM + Desktop Creative OS",
+      "status": "active",
+      "version": "Wave 4 (e78af94+)",
+      "license": "Apache-2.0",
+      "pricingSummary": "$0 open-source / BYO Cloudflare R2 & local Metal",
+      "isSelf": true,
+      "sources": [
+        "https://github.com/AIKitLLC/aikit-world-si",
+        "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+        "https://aikit-world-si.tony-6ab.workers.dev/.well-known/mcp/server-card.json",
+        "https://aikitllc.github.io/aikit-world-si/arcade/arcade-report.html"
+      ],
+      "scores": {
+        "L0-1": {
+          "score": 94,
+          "rationale": "Root WHY required in #8033 doctrine gate leaf (core_doctrine_gate.aln) and repo issue/PR templates.",
+          "url": "https://github.com/AIKitLLC/lumilink-be/issues/8033"
+        },
+        "L0-2": {
+          "score": 94,
+          "rationale": "SKY SSOT truthfulness enforced by exact integer scorer parity, anti-inflation check, and cited benchmark JSON.",
+          "url": "https://github.com/AIKitLLC/lumilink-be/issues/8033"
+        },
+        "L0-3": {
+          "score": 92,
+          "rationale": "2-tier Reflective Symbiosis bitmask gate requires owner approval flag for irreversible actions.",
+          "url": "https://github.com/AIKitLLC/lumilink-be/issues/8033"
+        },
+        "L0-4": {
+          "score": 90,
+          "rationale": "3-layer untrusted-data & leak guard rejects /Users/, ghp_, github_pat_, sk-, AIza; lacks SOC 2 audit yet.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L0-5": {
+          "score": 95,
+          "rationale": "Exact integer I*C*100/E scorer in core_doctrine_gate.aln ranks all 30 add-ons with multi-option governance.",
+          "url": "https://github.com/AIKitLLC/lumilink-be/issues/8033"
+        },
+        "L1-1": {
+          "score": 96,
+          "rationale": "17 zero-cross-import wasm/ops/*.aln leaves (+ core_doctrine_gate & skill_3d_gate) with ARCADE 0.8966, 0 cycles.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L1-2": {
+          "score": 96,
+          "rationale": "All leaves pass alien --check-only --caps none --strict-types; 0-import wasm32-web kernels with strict C-ABI.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L1-3": {
+          "score": 95,
+          "rationale": "100% deterministic i64 integer math across scoring, 3D skill gates, CRC32C checkpoints, and 14-bone projection.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L1-4": {
+          "score": 93,
+          "rationale": "Automated world_test, ops_leaf_test, wave4_leaf_test (default + --gc-size 65536), redteam, and i18n checks.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L1-5": {
+          "score": 92,
+          "rationale": "alien-pit v0.3.0 achieves 100.00% on core_doctrine_gate and 94.69% on skill_3d_gate (0 unviable, 0 suppressed).",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L2-1": {
+          "score": 94,
+          "rationale": "Core WASM ~223 KB, studio-ops ~287 KB, native leaf test binaries ~101-134 KB; zero Python/multi-GB mandatory install.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L2-2": {
+          "score": 93,
+          "rationale": "Sub-50ms WASM compile/instantiation and fast native startup; lazy quick-create drawer keeps initial paint lean.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L2-3": {
+          "score": 92,
+          "rationale": "Native leaf workers run well under 16 MiB RSS (3.9-7.1 MiB baseline); WASM linear memory churn is 0 B.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L2-4": {
+          "score": 54,
+          "rationale": "Optional local Metal 4/WebGPU helpers exist, but far behind Runway/Kling/Blender GPU & cloud inference farms.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L2-5": {
+          "score": 95,
+          "rationale": "Runs offline in browser WASM, on Cloudflare Workers edge, and as native Apple Silicon binaries.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L3-1": {
+          "score": 96,
+          "rationale": "First-party stateless MCP 2026-07-28 server (/mcp/v2) with 23 tools, resources, and server-card.json.",
+          "url": "https://aikit-world-si.tony-6ab.workers.dev/.well-known/mcp/server-card.json"
+        },
+        "L3-2": {
+          "score": 91,
+          "rationale": "Isolated git worktree swarm architecture with independent read-only verifier gates; still maturing UI controls.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L3-3": {
+          "score": 90,
+          "rationale": "New skill_3d_gate.aln delivers deterministic framing/multi-angle/detailInventory/watertight blocking gates (#41).",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L3-4": {
+          "score": 92,
+          "rationale": "O(1) ADBW v3 branch forks, FastCDC CAS media chunks, canonical recipe diff, and HLC LWW sync.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L3-5": {
+          "score": 88,
+          "rationale": "OpenAPI 3.1 REST routes, native CLI binaries (core-doctrine-cli, story-graph-cli), and bob-alien bridge.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L4-1": {
+          "score": 28,
+          "rationale": "HONEST GAP: Stylized/static SVG & 2-frame storyboard preview only; NO frontier AI video gen or performance capture.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L4-2": {
+          "score": 26,
+          "rationale": "HONEST GAP: Basic PCM chime WAV leaf only; NO 48kHz vocal music generation, stem separation, or voice overdub.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L4-3": {
+          "score": 42,
+          "rationale": "HONEST GAP: Deterministic 3D .pipe blocking & 14-bone pinhole projection; NO sculpting, full rigging, or PBR viewport.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L4-4": {
+          "score": 52,
+          "rationale": "HONEST GAP: Clean SVG templates & lightweight pointer pad; lacks Figma auto-layout, Rive state machines, or pro raster.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L4-5": {
+          "score": 82,
+          "rationale": "Strong 7-stage comic pipeline, vector speech bubbles, continuity QC, and manga/webtoon layout presets.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L5-1": {
+          "score": 66,
+          "rationale": "Fast Quick Create drawer and Command Palette, but lacks native consumer polish of Canva/CapCut/Figma.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L5-2": {
+          "score": 86,
+          "rationale": "Verified 100% VI/EN studio UI parity (i18n test) plus 4-locale comic bubbles (VI/EN/JA/KO).",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L5-3": {
+          "score": 84,
+          "rationale": "Clean open exports: SVG, CBZ, print PDF, Webtoon HTML, SRT, WAV, JSON backup, .pipe; lacks native glTF/PSD/ProRes.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L5-4": {
+          "score": 58,
+          "rationale": "Has Episode Library, Owner Gate, and LWW sync, but lacks real-time multiplayer cursors, @mentions, or SSO.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        },
+        "L5-5": {
+          "score": 24,
+          "rationale": "HONEST GAP: Early OSS ecosystem with tiny community and no public marketplace or template network.",
+          "url": "https://github.com/AIKitLLC/aikit-world-si"
+        }
+      }
+    },
+    {
+      "id": "google-flow-music-pillowfort",
+      "name": "Google Flow Agent + Flow Music (Lyria 4) + Pillowfort",
+      "vendor": "Google / DeepMind / Labs",
+      "category": "AI Film, 48kHz Music & Playable Game Studio",
+      "status": "active",
+      "version": "Flow + Lyria 4 (Dec 2026) + Pillowfort",
+      "license": "Proprietary SaaS",
+      "pricingSummary": "Google AI subscription tiers / experimental Labs access",
+      "isSelf": false,
+      "sources": [
+        "https://labs.google/",
+        "https://blog.google/technology/google-deepmind/",
+        "https://flowmusic.app/"
+      ],
+      "scores": {
+        "L0-1": {
+          "score": 56,
+          "rationale": "Agentic producer prompts explore creative goals, but no explicit Root-WHY gate prior to execution.",
+          "url": "https://blog.google/technology/google-deepmind/"
+        },
+        "L0-2": {
+          "score": 58,
+          "rationale": "DeepMind publishes safety/model cards, though proprietary cloud outputs lack deterministic SSOT audit logs.",
+          "url": "https://blog.google/technology/google-deepmind/"
+        },
+        "L0-3": {
+          "score": 50,
+          "rationale": "Cloud-hosted creative studio with safety filters; no 2-tier immutable owner-principle reflection API.",
+          "url": "https://blog.google/technology/google-deepmind/"
+        },
+        "L0-4": {
+          "score": 78,
+          "rationale": "Enterprise Google security and watermarking (SynthID), yet no untrusted-tool-output contract for external agents.",
+          "url": "https://blog.google/technology/google-deepmind/"
+        },
+        "L0-5": {
+          "score": 48,
+          "rationale": "Creative chat suggestions exist, but no transparent I*C/E scoring or multi-option governance ledger.",
+          "url": "https://blog.google/technology/google-deepmind/"
+        },
+        "L1-1": {
+          "score": 44,
+          "rationale": "Closed multi-product suite (Flow, Flow Music, Pillowfort) with no public leaf module architecture.",
+          "url": "https://blog.google/technology/google-deepmind/"
+        },
+        "L1-2": {
+          "score": 52,
+          "rationale": "Managed browser/cloud sandbox execution, though opaque internals without --caps none verification.",
+          "url": "https://blog.google/technology/google-deepmind/"
+        },
+        "L1-3": {
+          "score": 34,
+          "rationale": "Stochastic generative video, Lyria 4 audio, and LLM game codegen are non-deterministic across calls.",
+          "url": "https://blog.google/technology/google-deepmind/"
+        },
+        "L1-4": {
+          "score": 54,
+          "rationale": "Google internal QA and red-teaming exist, but zero public CI, OpenAPI contract, or reproducible test suite.",
+          "url": "https://blog.google/technology/google-deepmind/"
+        },
+        "L1-5": {
+          "score": 30,
+          "rationale": "No public mutation testing score or enforceable open architectural specification.",
+          "url": "https://blog.google/technology/google-deepmind/"
+        },
+        "L2-1": {
+          "score": 62,
+          "rationale": "Zero-install web apps for end users, though backed by massive proprietary server-side bundles.",
+          "url": "https://blog.google/technology/google-deepmind/"
+        },
+        "L2-2": {
+          "score": 52,
+          "rationale": "Web UI loads rapidly, while deep-thinking Flow Agent & video/music generation queue in cloud.",
+          "url": "https://blog.google/technology/google-deepmind/"
+        },
+        "L2-3": {
+          "score": 66,
+          "rationale": "Offloads inference to TPUs so client browser tabs stay relatively light during creation.",
+          "url": "https://blog.google/technology/google-deepmind/"
+        },
+        "L2-4": {
+          "score": 96,
+          "rationale": "Google TPU/GPU hyperscale inference powering Veo/Flow video, 48kHz Lyria 4 music, and Gemini 4 gamegen.",
+          "url": "https://blog.google/technology/google-deepmind/"
+        },
+        "L2-5": {
+          "score": 28,
+          "rationale": "Cloud-only inference; zero offline mode, zero self-hostable WASM kernel, zero edge worker deployment.",
+          "url": "https://blog.google/technology/google-deepmind/"
+        },
+        "L3-1": {
+          "score": 34,
+          "rationale": "No public first-party stateless MCP server or discovery card for external AI agents.",
+          "url": "https://blog.google/technology/google-deepmind/"
+        },
+        "L3-2": {
+          "score": 64,
+          "rationale": "Flow Agent deep-thinking mode coordinates multi-shot storyboard, music timing, and scene generation.",
+          "url": "https://blog.google/technology/google-deepmind/"
+        },
+        "L3-3": {
+          "score": 56,
+          "rationale": "Integrated Producer persona keeps genre/character context across prompts; no declarative blocking QA gates.",
+          "url": "https://blog.google/technology/google-deepmind/"
+        },
+        "L3-4": {
+          "score": 60,
+          "rationale": "Iterative stem/lyric revisions and shot-by-shot regeneration; no content-addressed O(1) DAG branch diff.",
+          "url": "https://blog.google/technology/google-deepmind/"
+        },
+        "L3-5": {
+          "score": 40,
+          "rationale": "Limited experimental Labs API access compared to open developer ecosystems.",
+          "url": "https://blog.google/technology/google-deepmind/"
+        },
+        "L4-1": {
+          "score": 92,
+          "rationale": "End-to-end multi-shot AI filmmaking, frame-to-video consistency, and soundtrack-synced cuts.",
+          "url": "https://labs.google/"
+        },
+        "L4-2": {
+          "score": 96,
+          "rationale": "Lyria 4 generates full-length 48kHz stereo songs with vocals, isolated stems, lyric edits & translation.",
+          "url": "https://flowmusic.app/"
+        },
+        "L4-3": {
+          "score": 72,
+          "rationale": "Pillowfort turns prompts/sketches into playable 2D/3D web games with live playtesting; not pro 3D CAD.",
+          "url": "https://blog.google/technology/google-deepmind/"
+        },
+        "L4-4": {
+          "score": 64,
+          "rationale": "Strong generative visual styling and game sprite synthesis, without vector node editing or pro raster layers.",
+          "url": "https://blog.google/technology/google-deepmind/"
+        },
+        "L4-5": {
+          "score": 72,
+          "rationale": "Multi-shot visual storyboarding excels for cinema, but lacks comic speech balloons, gutters, or print layout.",
+          "url": "https://blog.google/technology/google-deepmind/"
+        },
+        "L5-1": {
+          "score": 82,
+          "rationale": "Approachable chat-driven creative canvases with instant playtest and audio preview loops.",
+          "url": "https://blog.google/technology/google-deepmind/"
+        },
+        "L5-2": {
+          "score": 76,
+          "rationale": "Lyria 4 translates vocals preserving rhythm/melody; broader multilingual UI than most startups.",
+          "url": "https://blog.google/technology/google-deepmind/"
+        },
+        "L5-3": {
+          "score": 54,
+          "rationale": "Exports media clips/audio, though proprietary project graphs lock creators inside Google Labs.",
+          "url": "https://blog.google/technology/google-deepmind/"
+        },
+        "L5-4": {
+          "score": 58,
+          "rationale": "Cloud project sharing and playback links; limited studio RBAC or enterprise review workflows.",
+          "url": "https://blog.google/technology/google-deepmind/"
+        },
+        "L5-5": {
+          "score": 74,
+          "rationale": "Backed by Google ecosystem reach, though Labs products carry experimental deprecation risk.",
+          "url": "https://blog.google/technology/google-deepmind/"
+        }
+      }
+    },
+    {
+      "id": "runway-gen4-act-two",
+      "name": "Runway Gen-4 / Act-Two Studio",
+      "vendor": "Runway AI, Inc.",
+      "category": "Generative Cinema & Performance Capture",
+      "status": "active",
+      "version": "Gen-4 / Gen-4.5 + Act-Two",
+      "license": "Proprietary Subscription + Credit API",
+      "pricingSummary": "$15-$95/mo plans (625-9,500 credits) + Team $69/seat/mo",
+      "isSelf": false,
+      "sources": [
+        "https://runwayml.com/",
+        "https://runwayml.com/pricing",
+        "https://docs.dev.runwayml.com/"
+      ],
+      "scores": {
+        "L0-1": {
+          "score": 44,
+          "rationale": "Focused on cinematic shot generation without explicit Root-WHY decision gates.",
+          "url": "https://runwayml.com/"
+        },
+        "L0-2": {
+          "score": 52,
+          "rationale": "Clear credit-per-second pricing docs, though probabilistic video outputs vary widely per seed.",
+          "url": "https://runwayml.com/"
+        },
+        "L0-3": {
+          "score": 42,
+          "rationale": "Cloud studio with automated content moderation; no 2-tier owner-boundary principle engine.",
+          "url": "https://runwayml.com/"
+        },
+        "L0-4": {
+          "score": 72,
+          "rationale": "Enterprise team workspaces and moderation guardrails; no public untrusted-tool-data isolation spec.",
+          "url": "https://runwayml.com/"
+        },
+        "L0-5": {
+          "score": 38,
+          "rationale": "Prompt workflows and shot controls exist, without I*C/E scoring or multi-option governance.",
+          "url": "https://runwayml.com/"
+        },
+        "L1-1": {
+          "score": 42,
+          "rationale": "Closed commercial SaaS + metered API; internal architecture is not open leaf modules.",
+          "url": "https://runwayml.com/"
+        },
+        "L1-2": {
+          "score": 48,
+          "rationale": "Typed developer REST SDKs exist, without capability-free sandboxed kernel proofs.",
+          "url": "https://runwayml.com/"
+        },
+        "L1-3": {
+          "score": 36,
+          "rationale": "Cloud diffusion renders are stochastic across model revisions despite reference anchors.",
+          "url": "https://runwayml.com/"
+        },
+        "L1-4": {
+          "score": 58,
+          "rationale": "Official API docs and commercial SLA testing, no public CI or red-team suite.",
+          "url": "https://runwayml.com/"
+        },
+        "L1-5": {
+          "score": 28,
+          "rationale": "No public mutation testing or open formal architecture scorecard.",
+          "url": "https://runwayml.com/"
+        },
+        "L2-1": {
+          "score": 60,
+          "rationale": "Thin browser studio client; heavy model weights remain solely in Runway cloud.",
+          "url": "https://runwayml.com/"
+        },
+        "L2-2": {
+          "score": 46,
+          "rationale": "Fast web load, but Gen-4.5 renders incur queue latency and per-second generation time.",
+          "url": "https://runwayml.com/"
+        },
+        "L2-3": {
+          "score": 64,
+          "rationale": "Runs on standard laptops via cloud GPU offload without local VRAM requirements.",
+          "url": "https://runwayml.com/"
+        },
+        "L2-4": {
+          "score": 94,
+          "rationale": "Dedicated cloud GPU clusters powering Gen-4.5, Act-Two motion capture, and 4K upscaling.",
+          "url": "https://runwayml.com/"
+        },
+        "L2-5": {
+          "score": 24,
+          "rationale": "Requires internet and credit balance; zero offline mode, WASM kernel, or edge worker execution.",
+          "url": "https://runwayml.com/"
+        },
+        "L3-1": {
+          "score": 68,
+          "rationale": "Max tier offers official Runway MCP integration for agent-driven generation workflows.",
+          "url": "https://runwayml.com/pricing"
+        },
+        "L3-2": {
+          "score": 48,
+          "rationale": "Agent workspace drafts sequences, yet lacks isolated multi-agent worktree/verifier orchestration.",
+          "url": "https://runwayml.com/"
+        },
+        "L3-3": {
+          "score": 46,
+          "rationale": "Reusable character/world references and workflow presets; no blocking 3D/framing QA gate spec.",
+          "url": "https://runwayml.com/"
+        },
+        "L3-4": {
+          "score": 56,
+          "rationale": "Asset management and multi-clip timeline versions, without CAS DAG forks or structural diffing.",
+          "url": "https://runwayml.com/"
+        },
+        "L3-5": {
+          "score": 78,
+          "rationale": "Well-documented metered REST API (Gen-4 Turbo ~$0.05/s, Act-Two ~$0.05/s, Gen-4.5 ~$0.12/s).",
+          "url": "https://docs.dev.runwayml.com/"
+        },
+        "L4-1": {
+          "score": 97,
+          "rationale": "Category leader in world-consistent Gen-4/4.5 cinema video and Act-Two actor performance transfer.",
+          "url": "https://runwayml.com/"
+        },
+        "L4-2": {
+          "score": 58,
+          "rationale": "Supports custom voice clones and synced dialogue/audio tooling, behind Lyria 4 & Descript.",
+          "url": "https://runwayml.com/"
+        },
+        "L4-3": {
+          "score": 52,
+          "rationale": "Implicit 3D camera coherence in video models, but not an editable mesh/rig/scene 3D workspace.",
+          "url": "https://runwayml.com/"
+        },
+        "L4-4": {
+          "score": 62,
+          "rationale": "Strong style consistency and Aleph video-to-video editing; no vector design or pro raster brush stack.",
+          "url": "https://runwayml.com/"
+        },
+        "L4-5": {
+          "score": 54,
+          "rationale": "Great for cinematic storyboards and animatics; lacks comic panel gutters, balloons, or print typesetting.",
+          "url": "https://runwayml.com/"
+        },
+        "L5-1": {
+          "score": 80,
+          "rationale": "Clean studio Apps layout with fast Act-Two actor-to-character workflow and parallel jobs.",
+          "url": "https://runwayml.com/"
+        },
+        "L5-2": {
+          "score": 56,
+          "rationale": "Primarily English-first UI; limited Vietnamese localization parity.",
+          "url": "https://runwayml.com/"
+        },
+        "L5-3": {
+          "score": 76,
+          "rationale": "Max tier exports studio-grade ProRes, image sequences, and 16-bit HDR; project graph stays proprietary.",
+          "url": "https://runwayml.com/"
+        },
+        "L5-4": {
+          "score": 72,
+          "rationale": "Team tier adds pooled credits, shared workspaces, and 1 TB cloud storage.",
+          "url": "https://runwayml.com/"
+        },
+        "L5-5": {
+          "score": 84,
+          "rationale": "Strong film/VFX creator community, Gen:48 festivals, and broad industry visibility.",
+          "url": "https://runwayml.com/"
+        }
+      }
+    },
+    {
+      "id": "kling-ai-4-elements",
+      "name": "Kling AI (Kling 4.0 + Elements)",
+      "vendor": "Kuaishou Technology",
+      "category": "Multi-Element AI Video & Commercial Studio",
+      "status": "active",
+      "version": "Kling 4.0 / Omni Reference",
+      "license": "Proprietary Subscription + API",
+      "pricingSummary": "Free daily tier + paid subscription & metered API credits",
+      "isSelf": false,
+      "sources": [
+        "https://klingai.com/",
+        "https://app.klingai.com/global/dev"
+      ],
+      "scores": {
+        "L0-1": {
+          "score": 40,
+          "rationale": "Generation-first UI with no explicit Root-WHY framing gate.",
+          "url": "https://klingai.com/"
+        },
+        "L0-2": {
+          "score": 44,
+          "rationale": "Marketing benchmarks and credit tables exist; no anti-inflation SSOT verification logs.",
+          "url": "https://klingai.com/"
+        },
+        "L0-3": {
+          "score": 36,
+          "rationale": "Closed cloud platform with moderation filters; no 2-tier immutable owner reflection layer.",
+          "url": "https://klingai.com/"
+        },
+        "L0-4": {
+          "score": 58,
+          "rationale": "API authentication and moderation exist; lacks transparent C2PA/SOC 2/untrusted-data documentation.",
+          "url": "https://klingai.com/"
+        },
+        "L0-5": {
+          "score": 34,
+          "rationale": "Element swap controls offer tactical choices without I*C/E or multi-option doctrine.",
+          "url": "https://klingai.com/"
+        },
+        "L1-1": {
+          "score": 36,
+          "rationale": "Closed proprietary service with no open modular leaf breakdown.",
+          "url": "https://klingai.com/"
+        },
+        "L1-2": {
+          "score": 40,
+          "rationale": "Cloud-isolated execution and typed API endpoints; zero capability-free static proofs.",
+          "url": "https://klingai.com/"
+        },
+        "L1-3": {
+          "score": 34,
+          "rationale": "Stochastic video synthesis with element locks; outputs vary across model updates.",
+          "url": "https://klingai.com/"
+        },
+        "L1-4": {
+          "score": 48,
+          "rationale": "Developer API docs exist, with no public CI, open contract test suite, or red-team reports.",
+          "url": "https://klingai.com/"
+        },
+        "L1-5": {
+          "score": 24,
+          "rationale": "Zero public mutation testing or enforceable open architectural specification.",
+          "url": "https://klingai.com/"
+        },
+        "L2-1": {
+          "score": 58,
+          "rationale": "Lightweight browser client; multi-element video inference lives entirely on Kuaishou servers.",
+          "url": "https://klingai.com/"
+        },
+        "L2-2": {
+          "score": 42,
+          "rationale": "Cloud render queues vary from seconds to minutes under peak traffic.",
+          "url": "https://klingai.com/"
+        },
+        "L2-3": {
+          "score": 62,
+          "rationale": "Minimal local RAM needed since generation is 100% cloud-offloaded.",
+          "url": "https://klingai.com/"
+        },
+        "L2-4": {
+          "score": 94,
+          "rationale": "Massive cloud GPU clusters driving Kling 4.0 Omni Reference and tracking-point video edits.",
+          "url": "https://klingai.com/"
+        },
+        "L2-5": {
+          "score": 22,
+          "rationale": "Strict internet + credit dependency; zero offline, WASM, or edge worker portability.",
+          "url": "https://klingai.com/"
+        },
+        "L3-1": {
+          "score": 26,
+          "rationale": "No official first-party stateless MCP server or discovery card.",
+          "url": "https://klingai.com/"
+        },
+        "L3-2": {
+          "score": 34,
+          "rationale": "Automated element tracking pipeline, but no multi-agent worktree or verifier swarm.",
+          "url": "https://klingai.com/"
+        },
+        "L3-3": {
+          "score": 44,
+          "rationale": "Omni Reference binds up to 15 assets (images, videos, voice styles); no declarative blocking QA gates.",
+          "url": "https://klingai.com/"
+        },
+        "L3-4": {
+          "score": 48,
+          "rationale": "Point-tracked element swap/delete edits preserve untouched video regions; no CAS DAG diffing.",
+          "url": "https://klingai.com/"
+        },
+        "L3-5": {
+          "score": 74,
+          "rationale": "Dedicated Multi-Element Video Editing REST APIs allow programmatic marking and swapping.",
+          "url": "https://app.klingai.com/global/dev"
+        },
+        "L4-1": {
+          "score": 96,
+          "rationale": "Leading multi-element video consistency, Omni Reference (15 assets), motion physics, and clear text.",
+          "url": "https://klingai.com/"
+        },
+        "L4-2": {
+          "score": 66,
+          "rationale": "Integrated lip-sync, voice style refs, and audio cues; below Lyria 4 music & Descript editing.",
+          "url": "https://klingai.com/"
+        },
+        "L4-3": {
+          "score": 48,
+          "rationale": "Strong implicit 3D camera motion and occlusion tracking, not an editable 3D scene/mesh tool.",
+          "url": "https://klingai.com/"
+        },
+        "L4-4": {
+          "score": 58,
+          "rationale": "Preserves brand logos, products, and typography cleanly in frames; no vector/layer design suite.",
+          "url": "https://klingai.com/"
+        },
+        "L4-5": {
+          "score": 46,
+          "rationale": "Useful for dynamic trailers/animatics; lacks comic paneling, speech bubbles, or print workflows.",
+          "url": "https://klingai.com/"
+        },
+        "L5-1": {
+          "score": 76,
+          "rationale": "Intuitive mask-and-swap UX makes complex VFX replacements accessible to solo creators.",
+          "url": "https://klingai.com/"
+        },
+        "L5-2": {
+          "score": 68,
+          "rationale": "Strong EN/ZH parity and clear text rendering; partial Vietnamese support.",
+          "url": "https://klingai.com/"
+        },
+        "L5-3": {
+          "score": 52,
+          "rationale": "Standard MP4 downloads; no open editable project graph, glTF, SVG, or CBZ exports.",
+          "url": "https://klingai.com/"
+        },
+        "L5-4": {
+          "score": 46,
+          "rationale": "Account-based asset history; limited enterprise review, comments, or RBAC.",
+          "url": "https://klingai.com/"
+        },
+        "L5-5": {
+          "score": 80,
+          "rationale": "Rapidly growing global AI video creator community and strong commercial ad adoption.",
+          "url": "https://klingai.com/"
+        }
+      }
+    },
+    {
+      "id": "capcut-jianying-pro",
+      "name": "CapCut / Jianying Pro",
+      "vendor": "ByteDance",
+      "category": "Short-Form AI Video Editor & Social Suite",
+      "status": "active",
+      "version": "Desktop + Mobile + Web",
+      "license": "Proprietary Freemium Subscription",
+      "pricingSummary": "Free tier + CapCut Pro (~$9.99-$19.99/mo, region varies)",
+      "isSelf": false,
+      "sources": [
+        "https://www.capcut.com/",
+        "https://www.capcut.com/tools/ai-video-generator"
+      ],
+      "scores": {
+        "L0-1": {
+          "score": 36,
+          "rationale": "Template-speed focused editor with no explicit Root-WHY goal-verification doctrine.",
+          "url": "https://www.capcut.com/"
+        },
+        "L0-2": {
+          "score": 42,
+          "rationale": "Clear Pro feature gating UI, though terms/privacy policies attract recurring creator scrutiny.",
+          "url": "https://www.capcut.com/"
+        },
+        "L0-3": {
+          "score": 34,
+          "rationale": "No 2-tier immutable owner-boundary reflection layer; cloud templates push ecosystem lock-in.",
+          "url": "https://www.capcut.com/"
+        },
+        "L0-4": {
+          "score": 48,
+          "rationale": "Commercial app sandboxing exists, but ByteDance cloud data-residency concerns lower enterprise trust.",
+          "url": "https://www.capcut.com/"
+        },
+        "L0-5": {
+          "score": 34,
+          "rationale": "One-click presets favor speed over transparent I*C/E scoring or multi-option trade-offs.",
+          "url": "https://www.capcut.com/"
+        },
+        "L1-1": {
+          "score": 48,
+          "rationale": "Mature native + Web editor engine shared with Jianying, closed proprietary internals.",
+          "url": "https://www.capcut.com/"
+        },
+        "L1-2": {
+          "score": 52,
+          "rationale": "Compiled C++/mobile/Wasm runtime without capability-free static proofs.",
+          "url": "https://www.capcut.com/"
+        },
+        "L1-3": {
+          "score": 64,
+          "rationale": "Timeline cuts, keyframes, and captions render deterministically; cloud AI effects vary.",
+          "url": "https://www.capcut.com/"
+        },
+        "L1-4": {
+          "score": 54,
+          "rationale": "Large-scale commercial QA across millions of users; no public CI or open contract suite.",
+          "url": "https://www.capcut.com/"
+        },
+        "L1-5": {
+          "score": 24,
+          "rationale": "No public mutation testing score or open architectural specification.",
+          "url": "https://www.capcut.com/"
+        },
+        "L2-1": {
+          "score": 46,
+          "rationale": "Desktop installers plus cached effects/models span multiple GBs.",
+          "url": "https://www.capcut.com/"
+        },
+        "L2-2": {
+          "score": 72,
+          "rationale": "Very snappy mobile/desktop startup for timeline editing compared to heavy NLEs.",
+          "url": "https://www.capcut.com/"
+        },
+        "L2-3": {
+          "score": 66,
+          "rationale": "Optimized for consumer phones and mid-range laptops with proxy playback.",
+          "url": "https://www.capcut.com/"
+        },
+        "L2-4": {
+          "score": 82,
+          "rationale": "Strong hardware encode/decode, Metal/NVENC acceleration, plus cloud AI relight/slow-mo.",
+          "url": "https://www.capcut.com/"
+        },
+        "L2-5": {
+          "score": 60,
+          "rationale": "Runs offline for local editing on mobile/desktop plus a web client; no serverless edge worker.",
+          "url": "https://www.capcut.com/"
+        },
+        "L3-1": {
+          "score": 18,
+          "rationale": "No official first-party stateless MCP server or agent discovery card.",
+          "url": "https://www.capcut.com/"
+        },
+        "L3-2": {
+          "score": 26,
+          "rationale": "Single-user AI helpers (script-to-video, auto-cut); no multi-agent orchestration.",
+          "url": "https://www.capcut.com/"
+        },
+        "L3-3": {
+          "score": 50,
+          "rationale": "Massive reusable template/effect presets, yet zero blocking QA or formal skill gates.",
+          "url": "https://www.capcut.com/"
+        },
+        "L3-4": {
+          "score": 42,
+          "rationale": "Standard undo history and draft copies; no O(1) DAG branch diffing or CAS chunks.",
+          "url": "https://www.capcut.com/"
+        },
+        "L3-5": {
+          "score": 24,
+          "rationale": "Very limited public headless REST/CLI automation for external studio pipelines.",
+          "url": "https://www.capcut.com/"
+        },
+        "L4-1": {
+          "score": 88,
+          "rationale": "Best-in-class fast short-form cuts, auto-reframe, smart cutouts, stabilization & AI slow-mo.",
+          "url": "https://www.capcut.com/"
+        },
+        "L4-2": {
+          "score": 82,
+          "rationale": "Hyper-accurate auto-captions, expressive TTS voices, beat-sync markers & SFX library.",
+          "url": "https://www.capcut.com/"
+        },
+        "L4-3": {
+          "score": 24,
+          "rationale": "Minimal 3D camera/sticker effects only; no real 3D modeling, rigging, or scene pipeline.",
+          "url": "https://www.capcut.com/"
+        },
+        "L4-4": {
+          "score": 72,
+          "rationale": "Polished kinetic titles, masks, templates, color LUTs & filters; not a vector design tool.",
+          "url": "https://www.capcut.com/"
+        },
+        "L4-5": {
+          "score": 34,
+          "rationale": "Great for vertical motion teasers; lacks comic paneling, speech balloons, or narrative DAGs.",
+          "url": "https://www.capcut.com/"
+        },
+        "L5-1": {
+          "score": 96,
+          "rationale": "Gold standard onboarding and effortless mobile/desktop UX for viral short-form creators.",
+          "url": "https://www.capcut.com/"
+        },
+        "L5-2": {
+          "score": 88,
+          "rationale": "Strong Vietnamese, English, Chinese, and global UI + auto-caption accuracy (Jianying/CapCut).",
+          "url": "https://www.capcut.com/"
+        },
+        "L5-3": {
+          "score": 64,
+          "rationale": "Clean MP4/MOV/SRT/WAV exports; proprietary draft format locks project editing inside CapCut.",
+          "url": "https://www.capcut.com/"
+        },
+        "L5-4": {
+          "score": 66,
+          "rationale": "Cloud Spaces support team review comments and shared brand templates.",
+          "url": "https://www.capcut.com/"
+        },
+        "L5-5": {
+          "score": 96,
+          "rationale": "Enormous global creator community, TikTok/Douyin distribution, and vast template library.",
+          "url": "https://www.capcut.com/"
+        }
+      }
+    },
+    {
+      "id": "descript-underlord",
+      "name": "Descript (+ Underlord & Overdub)",
+      "vendor": "Descript, Inc.",
+      "category": "Text-Based Audio/Video Studio & AI Co-Editor",
+      "status": "active",
+      "version": "Underlord + Overdub",
+      "license": "Proprietary Subscription",
+      "pricingSummary": "Free tier + Hobbyist/Creator/Business ~$16-$50/user/mo",
+      "isSelf": false,
+      "sources": [
+        "https://www.descript.com/",
+        "https://www.descript.com/underlord",
+        "https://www.descript.com/pricing"
+      ],
+      "scores": {
+        "L0-1": {
+          "score": 50,
+          "rationale": "Custom Instructions let creators state editing goals, without a strict Root-WHY gate.",
+          "url": "https://www.descript.com/"
+        },
+        "L0-2": {
+          "score": 58,
+          "rationale": "Transcript-locked media edits are verifiable, though AI clip suggestions remain subjective.",
+          "url": "https://www.descript.com/"
+        },
+        "L0-3": {
+          "score": 54,
+          "rationale": "Consent-verified voice cloning (Overdub) sets strong ethical identity boundaries.",
+          "url": "https://www.descript.com/"
+        },
+        "L0-4": {
+          "score": 70,
+          "rationale": "Enterprise Business tier offers security controls and voice-clone consent verification.",
+          "url": "https://www.descript.com/"
+        },
+        "L0-5": {
+          "score": 42,
+          "rationale": "Multi-take transcript editing works nicely, without I*C/E scoring doctrine.",
+          "url": "https://www.descript.com/"
+        },
+        "L1-1": {
+          "score": 50,
+          "rationale": "Closed Electron/web + cloud backend; no public leaf module architecture.",
+          "url": "https://www.descript.com/"
+        },
+        "L1-2": {
+          "score": 50,
+          "rationale": "Commercial TypeScript/native shell; lacks capability-free WASM verification.",
+          "url": "https://www.descript.com/"
+        },
+        "L1-3": {
+          "score": 60,
+          "rationale": "Text-to-timeline cuts are deterministic once transcribed; Overdub/AI edits are stochastic.",
+          "url": "https://www.descript.com/"
+        },
+        "L1-4": {
+          "score": 54,
+          "rationale": "Commercial QA and enterprise reliability, without public CI or red-team suite.",
+          "url": "https://www.descript.com/"
+        },
+        "L1-5": {
+          "score": 24,
+          "rationale": "Zero public mutation testing or open architectural specification.",
+          "url": "https://www.descript.com/"
+        },
+        "L2-1": {
+          "score": 44,
+          "rationale": "Electron desktop app + local caches take hundreds of MBs to GBs.",
+          "url": "https://www.descript.com/"
+        },
+        "L2-2": {
+          "score": 56,
+          "rationale": "Decent web/desktop boot, with cloud transcription latency on fresh uploads.",
+          "url": "https://www.descript.com/"
+        },
+        "L2-3": {
+          "score": 54,
+          "rationale": "Electron + media buffers use noticeable RAM on long multi-track podcasts.",
+          "url": "https://www.descript.com/"
+        },
+        "L2-4": {
+          "score": 70,
+          "rationale": "Cloud GPU inference powers Underlord, Studio Sound, Eye Contact & Overdub.",
+          "url": "https://www.descript.com/"
+        },
+        "L2-5": {
+          "score": 38,
+          "rationale": "Browser editor available, but transcription/Overdub/Underlord require cloud connectivity.",
+          "url": "https://www.descript.com/"
+        },
+        "L3-1": {
+          "score": 22,
+          "rationale": "No official first-party stateless MCP server or agent discovery card.",
+          "url": "https://www.descript.com/"
+        },
+        "L3-2": {
+          "score": 52,
+          "rationale": "Underlord co-editor chains multi-step audio/video edits from Custom Instructions.",
+          "url": "https://www.descript.com/"
+        },
+        "L3-3": {
+          "score": 60,
+          "rationale": "Reusable Underlord Custom Instructions learn brand rules; no formal blocking QA gates.",
+          "url": "https://www.descript.com/"
+        },
+        "L3-4": {
+          "score": 68,
+          "rationale": "Transcript-synced non-destructive edit history and version recovery; no CAS DAG forks.",
+          "url": "https://www.descript.com/"
+        },
+        "L3-5": {
+          "score": 42,
+          "rationale": "Exports XML/EDL/SRT and has limited API integrations; not a full headless CLI studio.",
+          "url": "https://www.descript.com/"
+        },
+        "L4-1": {
+          "score": 74,
+          "rationale": "Excellent dialogue-driven video cuts, Eye Contact, Green Screen & social clip extraction.",
+          "url": "https://www.descript.com/"
+        },
+        "L4-2": {
+          "score": 92,
+          "rationale": "Best-in-class transcript-based audio editing, filler removal, Studio Sound & Overdub voice patching.",
+          "url": "https://www.descript.com/"
+        },
+        "L4-3": {
+          "score": 14,
+          "rationale": "No 3D modeling, rigging, or viewport capabilities.",
+          "url": "https://www.descript.com/"
+        },
+        "L4-4": {
+          "score": 54,
+          "rationale": "Clean podcast/video layout scenes, lower thirds & audiograms; not a vector/raster editor.",
+          "url": "https://www.descript.com/"
+        },
+        "L4-5": {
+          "score": 40,
+          "rationale": "Script-first paradigm resembles storyboarding, but no comic paneling or speech balloons.",
+          "url": "https://www.descript.com/"
+        },
+        "L5-1": {
+          "score": 90,
+          "rationale": "Pioneering edit-media-like-a-doc UX cuts podcast/interview editing friction dramatically.",
+          "url": "https://www.descript.com/"
+        },
+        "L5-2": {
+          "score": 62,
+          "rationale": "Supports 20+ transcription languages including Vietnamese; UI remains English-primary.",
+          "url": "https://www.descript.com/"
+        },
+        "L5-3": {
+          "score": 74,
+          "rationale": "Exports MP4, WAV, SRT/VTT, HTML transcript, Premiere/Resolve XML & EDL timelines.",
+          "url": "https://www.descript.com/"
+        },
+        "L5-4": {
+          "score": 82,
+          "rationale": "Strong collaborative comments, review links, shared Drives & team brand templates.",
+          "url": "https://www.descript.com/"
+        },
+        "L5-5": {
+          "score": 84,
+          "rationale": "Beloved category leader among podcasters, educators, and marketing teams.",
+          "url": "https://www.descript.com/"
+        }
+      }
+    },
+    {
+      "id": "figma-design-make-buzz",
+      "name": "Figma (Design + Make + Buzz)",
+      "vendor": "Figma, Inc.",
+      "category": "Collaborative Design, Prompt-to-App & Brand Bulk Studio",
+      "status": "active",
+      "version": "Design + Make + Buzz (Beta) + MCP",
+      "license": "Proprietary Subscription",
+      "pricingSummary": "Free Starter + Pro/Org/Ent ($15-$90/seat/mo)",
+      "isSelf": false,
+      "sources": [
+        "https://www.figma.com/",
+        "https://www.figma.com/make/",
+        "https://developers.figma.com/docs/figma-mcp-server/"
+      ],
+      "scores": {
+        "L0-1": {
+          "score": 56,
+          "rationale": "Design system specs and FigJam capture product goals, without enforced Root-WHY gates.",
+          "url": "https://www.figma.com/"
+        },
+        "L0-2": {
+          "score": 66,
+          "rationale": "Structured design tokens, variables, and Code Connect give strong SSOT for UI handoff.",
+          "url": "https://www.figma.com/"
+        },
+        "L0-3": {
+          "score": 58,
+          "rationale": "Locked Buzz templates enforce brand boundaries, though no 2-tier AI principle reflection.",
+          "url": "https://www.figma.com/"
+        },
+        "L0-4": {
+          "score": 82,
+          "rationale": "Enterprise SOC 2/SSO/RBAC and mature permissioned MCP access (remote + desktop).",
+          "url": "https://www.figma.com/"
+        },
+        "L0-5": {
+          "score": 50,
+          "rationale": "Branching reviews aid design options, without I*C/E scoring doctrine.",
+          "url": "https://www.figma.com/"
+        },
+        "L1-1": {
+          "score": 72,
+          "rationale": "Exemplary component/variable/slot modularity for design systems; closed C++/WASM core.",
+          "url": "https://www.figma.com/"
+        },
+        "L1-2": {
+          "score": 76,
+          "rationale": "Sandboxed plugin iframe + WASM graphics engine + strict REST/MCP schemas.",
+          "url": "https://www.figma.com/"
+        },
+        "L1-3": {
+          "score": 78,
+          "rationale": "Vector/auto-layout constraints render deterministically; Figma Make LLM codegen varies.",
+          "url": "https://www.figma.com/"
+        },
+        "L1-4": {
+          "score": 68,
+          "rationale": "Mature enterprise QA and documented MCP/REST APIs; no public core CI or red-team suite.",
+          "url": "https://www.figma.com/"
+        },
+        "L1-5": {
+          "score": 34,
+          "rationale": "No public mutation testing score or open architectural specification.",
+          "url": "https://www.figma.com/"
+        },
+        "L2-1": {
+          "score": 64,
+          "rationale": "Heavy multi-MB browser WASM graphics engine, far larger than 223 KB core but zero local install.",
+          "url": "https://www.figma.com/"
+        },
+        "L2-2": {
+          "score": 68,
+          "rationale": "Impressive browser WebAssembly canvas load speed for complex design files.",
+          "url": "https://www.figma.com/"
+        },
+        "L2-3": {
+          "score": 56,
+          "rationale": "Large design files routinely consume 1-4 GB browser RAM despite WASM optimization.",
+          "url": "https://www.figma.com/"
+        },
+        "L2-4": {
+          "score": 78,
+          "rationale": "Custom WebGL/WebGPU-class browser renderer delivers silky 60fps zoom/pan on huge canvases.",
+          "url": "https://www.figma.com/"
+        },
+        "L2-5": {
+          "score": 58,
+          "rationale": "Browser-first WASM engine with limited offline editing; cloud required for sync, Make & Buzz.",
+          "url": "https://www.figma.com/"
+        },
+        "L3-1": {
+          "score": 90,
+          "rationale": "Official Figma MCP (remote + desktop) with get_design_context, get_variable_defs, screenshot & write-to-canvas beta.",
+          "url": "https://developers.figma.com/docs/figma-mcp-server/"
+        },
+        "L3-2": {
+          "score": 66,
+          "rationale": "Code Connect maps design nodes directly to prod components for Claude Code/Cursor/Codex agents.",
+          "url": "https://www.figma.com/"
+        },
+        "L3-3": {
+          "score": 72,
+          "rationale": "Design System Rules & locked Buzz templates guide agents; lacks formal 3D/watertight blocking gates.",
+          "url": "https://www.figma.com/"
+        },
+        "L3-4": {
+          "score": 82,
+          "rationale": "First-class design branching, visual diff review, merge approvals & full version history.",
+          "url": "https://www.figma.com/"
+        },
+        "L3-5": {
+          "score": 84,
+          "rationale": "Mature REST API, Plugin API, Widget API, Code Connect CLI & remote MCP endpoint.",
+          "url": "https://www.figma.com/"
+        },
+        "L4-1": {
+          "score": 36,
+          "rationale": "Smart Animate & prototype transitions only; no AI cinema video generation or audio timelines.",
+          "url": "https://www.figma.com/"
+        },
+        "L4-2": {
+          "score": 14,
+          "rationale": "No native music, stem, voice cloning, or audio production engine.",
+          "url": "https://www.figma.com/"
+        },
+        "L4-3": {
+          "score": 24,
+          "rationale": "Limited 2.5D/plugin embeds; no native 3D modeling, sculpting, or rigged viewport.",
+          "url": "https://www.figma.com/"
+        },
+        "L4-4": {
+          "score": 98,
+          "rationale": "Industry gold standard for vector UI, auto-layout, variables, Make prompt-to-app & Buzz bulk graphics.",
+          "url": "https://www.figma.com/"
+        },
+        "L4-5": {
+          "score": 48,
+          "rationale": "Strong for storyboards/slides/wireframes, lacks comic speech-balloon engines or manga halftones.",
+          "url": "https://www.figma.com/"
+        },
+        "L5-1": {
+          "score": 94,
+          "rationale": "World-class collaborative canvas ergonomics, instant onboarding & Buzz spreadsheet bulk creation.",
+          "url": "https://www.figma.com/"
+        },
+        "L5-2": {
+          "score": 68,
+          "rationale": "Full Unicode/Vietnamese typography; UI remains EN/JA/KO/ES/FR-focused without official VI UI.",
+          "url": "https://www.figma.com/"
+        },
+        "L5-3": {
+          "score": 78,
+          "rationale": "Clean SVG/PNG/PDF/CSS/React exports; proprietary .fig binary retains full interactive state.",
+          "url": "https://www.figma.com/"
+        },
+        "L5-4": {
+          "score": 98,
+          "rationale": "Unmatched real-time multiplayer cursors, inline comments, dev handoff, approvals & enterprise RBAC.",
+          "url": "https://www.figma.com/"
+        },
+        "L5-5": {
+          "score": 98,
+          "rationale": "Massive global plugin, community file, design-system, and developer integration ecosystem.",
+          "url": "https://www.figma.com/"
+        }
+      }
+    },
+    {
+      "id": "blender-gp-mcp",
+      "name": "Blender + Grease Pencil + MCP",
+      "vendor": "Blender Foundation + Community MCP",
+      "category": "Open-Source 3D Creation, 2D/3D Grease Pencil & Scripting",
+      "status": "active",
+      "version": "Blender 4.x/5.x + mcp-for-blender",
+      "license": "GPL-3.0 (Free OSS)",
+      "pricingSummary": "$0 forever (open-source, donations)",
+      "isSelf": false,
+      "sources": [
+        "https://www.blender.org/",
+        "https://docs.blender.org/manual/en/latest/grease_pencil/index.html",
+        "https://github.com/ahujasid/mcp-for-blender"
+      ],
+      "scores": {
+        "L0-1": {
+          "score": 64,
+          "rationale": "Open RFC/design tasks document why changes happen, though no runtime Root-WHY gate.",
+          "url": "https://www.blender.org/"
+        },
+        "L0-2": {
+          "score": 76,
+          "rationale": "Open source code, public benchmarks, and reproducible .blend files with zero credit traps.",
+          "url": "https://www.blender.org/"
+        },
+        "L0-3": {
+          "score": 62,
+          "rationale": "Full local ownership & freedom, though community MCP runs arbitrary bpy Python without owner gates.",
+          "url": "https://www.blender.org/"
+        },
+        "L0-4": {
+          "score": 50,
+          "rationale": "HONEST RISK: Arbitrary bpy Python execution over local socket (port 9876) lacks capability sandboxing.",
+          "url": "https://www.blender.org/"
+        },
+        "L0-5": {
+          "score": 60,
+          "rationale": "Open roadmap & RFCs exist, without formal I*C/E scoring inside the tool.",
+          "url": "https://www.blender.org/"
+        },
+        "L1-1": {
+          "score": 72,
+          "rationale": "Decades-evolved C/C++/Python modules (Geometry Nodes, Cycles, Grease Pencil v3), high internal complexity.",
+          "url": "https://www.blender.org/"
+        },
+        "L1-2": {
+          "score": 48,
+          "rationale": "Strong C++ core, yet dynamic untrusted Python add-ons & MCP bpy scripts have full OS access.",
+          "url": "https://www.blender.org/"
+        },
+        "L1-3": {
+          "score": 84,
+          "rationale": "Deterministic procedural Geometry Nodes, simulations, keyframe rigs & Cycles/EEVEE seed rendering.",
+          "url": "https://www.blender.org/"
+        },
+        "L1-4": {
+          "score": 82,
+          "rationale": "Public buildbot CI, regression render tests & issue tracker; no formal red-team MCP sandbox tests.",
+          "url": "https://www.blender.org/"
+        },
+        "L1-5": {
+          "score": 42,
+          "rationale": "Mature regression suite, yet zero PIT mutation testing score or capability-sandbox spec.",
+          "url": "https://www.blender.org/"
+        },
+        "L2-1": {
+          "score": 34,
+          "rationale": "Desktop install ~350-900 MB unpacked plus add-ons/caches/assets (multi-GB in studio pipelines).",
+          "url": "https://www.blender.org/"
+        },
+        "L2-2": {
+          "score": 52,
+          "rationale": "Native C++ launches in ~1-3 seconds, far slower than KB WASM edge startup.",
+          "url": "https://www.blender.org/"
+        },
+        "L2-3": {
+          "score": 44,
+          "rationale": "Heavy scenes, simulations & Cycles baking routinely demand 8-64 GB RAM + dedicated GPU VRAM.",
+          "url": "https://www.blender.org/"
+        },
+        "L2-4": {
+          "score": 96,
+          "rationale": "Gold-standard CUDA/OptiX/HIP/Apple Metal/OneAPI hardware raytracing & viewport acceleration.",
+          "url": "https://www.blender.org/"
+        },
+        "L2-5": {
+          "score": 50,
+          "rationale": "100% offline desktop + headless CLI render farms; zero browser WASM or serverless edge worker.",
+          "url": "https://www.blender.org/"
+        },
+        "L3-1": {
+          "score": 64,
+          "rationale": "Popular community ahujasid/mcp-for-blender bridges Claude/Cursor via socket + bpy; unofficial GPL-3.0.",
+          "url": "https://github.com/ahujasid/mcp-for-blender"
+        },
+        "L3-2": {
+          "score": 42,
+          "rationale": "Single-instance socket server (port 9876); not built for parallel isolated multi-agent worktrees.",
+          "url": "https://www.blender.org/"
+        },
+        "L3-3": {
+          "score": 62,
+          "rationale": "Add-on & community blender-skills ecosystem inspired #41 framing/turntable/QA concepts; needs external wiring.",
+          "url": "https://www.blender.org/"
+        },
+        "L3-4": {
+          "score": 66,
+          "rationale": "Library overrides, non-destructive modifiers & Geometry Nodes; lacks O(1) CAS DAG diffing.",
+          "url": "https://www.blender.org/"
+        },
+        "L3-5": {
+          "score": 94,
+          "rationale": "Unmatched Python bpy scripting, headless CLI (`blender -b`), render farm & asset automation.",
+          "url": "https://www.blender.org/"
+        },
+        "L4-1": {
+          "score": 84,
+          "rationale": "Pro 3D character animation, camera rigs, VSE editing & physics sims; not text-to-video AI.",
+          "url": "https://www.blender.org/"
+        },
+        "L4-2": {
+          "score": 40,
+          "rationale": "Basic VSE audio mixing and sound strips only; no AI music, stems, or voice synthesis.",
+          "url": "https://www.blender.org/"
+        },
+        "L4-3": {
+          "score": 99,
+          "rationale": "Unbeatable open-source 3D modeling, sculpting, rigging, Geometry Nodes, shading & Cycles rendering.",
+          "url": "https://www.blender.org/"
+        },
+        "L4-4": {
+          "score": 92,
+          "rationale": "Grease Pencil v3 unifies 2D vector drawing directly inside 3D space with onion skinning & modifiers.",
+          "url": "https://www.blender.org/"
+        },
+        "L4-5": {
+          "score": 74,
+          "rationale": "Strong 3D-to-2D storyboarding/previs via Grease Pencil; lacks native comic speech balloons & Webtoon slicing.",
+          "url": "https://www.blender.org/"
+        },
+        "L5-1": {
+          "score": 56,
+          "rationale": "Powerful pro UI with steep learning curve compared to browser-first tools.",
+          "url": "https://www.blender.org/"
+        },
+        "L5-2": {
+          "score": 76,
+          "rationale": "Community translations cover many languages including partial Vietnamese; EN-first docs.",
+          "url": "https://www.blender.org/"
+        },
+        "L5-3": {
+          "score": 96,
+          "rationale": "Gold-standard open exports: glTF/GLB, USD, FBX, OBJ, Alembic, SVG/Grease Pencil, EXR, MP4 & PDF.",
+          "url": "https://www.blender.org/"
+        },
+        "L5-4": {
+          "score": 62,
+          "rationale": "Blender Studio/Flamingo git/SVN asset pipelines and library overrides; no live browser multiplayer.",
+          "url": "https://www.blender.org/"
+        },
+        "L5-5": {
+          "score": 98,
+          "rationale": "Enormous global OSS community, Blender Studio open movies, Poly Haven, and tutorial ecosystem.",
+          "url": "https://www.blender.org/"
+        }
+      }
+    },
+    {
+      "id": "canva-magic-bulk",
+      "name": "Canva Magic Studio + Bulk Create",
+      "vendor": "Canva Pty Ltd",
+      "category": "Mass-Market Design Automation & Brand Studio",
+      "status": "active",
+      "version": "Magic Studio + Bulk Create",
+      "license": "Proprietary Subscription",
+      "pricingSummary": "Free tier + Pro (~$15/mo) / Teams / Enterprise",
+      "isSelf": false,
+      "sources": [
+        "https://www.canva.com/magic-home/",
+        "https://www.canva.com/developers/",
+        "https://www.canva.com/pricing/"
+      ],
+      "scores": {
+        "L0-1": {
+          "score": 42,
+          "rationale": "Template-first creation UX without explicit Root-WHY goal verification.",
+          "url": "https://www.canva.com/magic-home/"
+        },
+        "L0-2": {
+          "score": 54,
+          "rationale": "Clear brand-kit governance and Canva Shield enterprise assurances; AI outputs remain non-deterministic.",
+          "url": "https://www.canva.com/magic-home/"
+        },
+        "L0-3": {
+          "score": 48,
+          "rationale": "Enterprise brand approvals exist, without 2-tier immutable owner-principle reflection.",
+          "url": "https://www.canva.com/magic-home/"
+        },
+        "L0-4": {
+          "score": 76,
+          "rationale": "SOC 2/SSO/Canva Shield IP protection for enterprise teams; closed untrusted-data internals.",
+          "url": "https://www.canva.com/magic-home/"
+        },
+        "L0-5": {
+          "score": 38,
+          "rationale": "Magic Design generates variants, without transparent I*C/E scoring or open weights.",
+          "url": "https://www.canva.com/magic-home/"
+        },
+        "L1-1": {
+          "score": 48,
+          "rationale": "Closed web platform with structured Apps SDK; no open leaf module graph.",
+          "url": "https://www.canva.com/magic-home/"
+        },
+        "L1-2": {
+          "score": 58,
+          "rationale": "Sandboxed Canva Apps iframe SDK + typed REST API; no capability-free kernel proofs.",
+          "url": "https://www.canva.com/magic-home/"
+        },
+        "L1-3": {
+          "score": 62,
+          "rationale": "CSV Bulk Create template binding is deterministic; Magic Media generation is stochastic.",
+          "url": "https://www.canva.com/magic-home/"
+        },
+        "L1-4": {
+          "score": 58,
+          "rationale": "Mature commercial testing & documented Connect API; no public CI or red-team suite.",
+          "url": "https://www.canva.com/magic-home/"
+        },
+        "L1-5": {
+          "score": 26,
+          "rationale": "No public mutation testing score or open architectural specification.",
+          "url": "https://www.canva.com/magic-home/"
+        },
+        "L2-1": {
+          "score": 64,
+          "rationale": "Zero-install browser app with lazy template assets; proprietary server stack.",
+          "url": "https://www.canva.com/magic-home/"
+        },
+        "L2-2": {
+          "score": 76,
+          "rationale": "Fast web launch and responsive editing on Chromebooks and low-end laptops.",
+          "url": "https://www.canva.com/magic-home/"
+        },
+        "L2-3": {
+          "score": 68,
+          "rationale": "Efficient consumer browser tab memory usage vs heavy native creative suites.",
+          "url": "https://www.canva.com/magic-home/"
+        },
+        "L2-4": {
+          "score": 78,
+          "rationale": "Cloud GPU inference powers Magic Media, Magic Edit, Magic Grab, and 3D icons.",
+          "url": "https://www.canva.com/magic-home/"
+        },
+        "L2-5": {
+          "score": 36,
+          "rationale": "Cloud-dependent browser/mobile apps; minimal offline editing, no self-hosted WASM/edge.",
+          "url": "https://www.canva.com/magic-home/"
+        },
+        "L3-1": {
+          "score": 56,
+          "rationale": "Official Canva Connect/developer MCP integrations emerging; not stateless edge-native.",
+          "url": "https://www.canva.com/developers/"
+        },
+        "L3-2": {
+          "score": 34,
+          "rationale": "Single-prompt Magic assistants; no multi-agent worktree or verifier swarm.",
+          "url": "https://www.canva.com/magic-home/"
+        },
+        "L3-3": {
+          "score": 58,
+          "rationale": "Brand Kits and locked templates constrain layout drift; no formal blocking 3D/code QA gates.",
+          "url": "https://www.canva.com/magic-home/"
+        },
+        "L3-4": {
+          "score": 54,
+          "rationale": "Version history and design copies; lacks O(1) DAG branch diffing or CAS chunk reuse.",
+          "url": "https://www.canva.com/magic-home/"
+        },
+        "L3-5": {
+          "score": 72,
+          "rationale": "Canva Connect REST APIs and Autofill automate bulk branded asset generation from data feeds.",
+          "url": "https://www.canva.com/magic-home/"
+        },
+        "L4-1": {
+          "score": 58,
+          "rationale": "Magic Animate & basic social video timeline; far behind Runway/Kling/CapCut for cinema.",
+          "url": "https://www.canva.com/magic-home/"
+        },
+        "L4-2": {
+          "score": 40,
+          "rationale": "Stock audio library and basic beat/voiceover helpers; no stems, Lyria music, or Overdub.",
+          "url": "https://www.canva.com/magic-home/"
+        },
+        "L4-3": {
+          "score": 34,
+          "rationale": "Magic Media generates static rotatable 3D icons only; not a real 3D modeling/rigging tool.",
+          "url": "https://www.canva.com/magic-home/"
+        },
+        "L4-4": {
+          "score": 86,
+          "rationale": "Unmatched velocity for marketing graphics, presentations, Magic Grab & CSV Bulk Create.",
+          "url": "https://www.canva.com/magic-home/"
+        },
+        "L4-5": {
+          "score": 50,
+          "rationale": "Includes basic comic strip templates, lacks structured story DAG, balloons QC, or manga tools.",
+          "url": "https://www.canva.com/magic-home/"
+        },
+        "L5-1": {
+          "score": 98,
+          "rationale": "Gold-standard zero-friction onboarding for non-designers across web, desktop, iOS & Android.",
+          "url": "https://www.canva.com/magic-home/"
+        },
+        "L5-2": {
+          "score": 90,
+          "rationale": "Full Vietnamese UI localization, font support, and Magic Translate across 100+ languages.",
+          "url": "https://www.canva.com/magic-home/"
+        },
+        "L5-3": {
+          "score": 74,
+          "rationale": "Exports PDF/Print, PNG/JPG, SVG, PPTX, MP4, GIF; proprietary Canva design graph stays locked.",
+          "url": "https://www.canva.com/magic-home/"
+        },
+        "L5-4": {
+          "score": 88,
+          "rationale": "Strong team comments, approvals, Brand Kits, SSO & enterprise workspace governance.",
+          "url": "https://www.canva.com/magic-home/"
+        },
+        "L5-5": {
+          "score": 98,
+          "rationale": "Massive global user base, template marketplace, stock library & education adoption.",
+          "url": "https://www.canva.com/magic-home/"
+        }
+      }
+    },
+    {
+      "id": "cursor-claude-code-mcp",
+      "name": "Cursor / Claude Code + MCP Agentic Studios",
+      "vendor": "Anysphere / Anthropic",
+      "category": "Agentic Coding IDE, Terminal Agent & MCP Swarm",
+      "status": "active",
+      "version": "2026 Agentic Stack + MCP",
+      "license": "Proprietary Subscription + API",
+      "pricingSummary": "$20-$200/mo tiers + optional metered LLM API",
+      "isSelf": false,
+      "sources": [
+        "https://www.cursor.com/",
+        "https://docs.anthropic.com/en/docs/claude-code/overview",
+        "https://modelcontextprotocol.io/"
+      ],
+      "scores": {
+        "L0-1": {
+          "score": 78,
+          "rationale": "Plan Mode and CLAUDE.md/.cursorrules enforce specs before edits, though WHY depth depends on author.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        },
+        "L0-2": {
+          "score": 76,
+          "rationale": "Tool-grounded test/build verification loops reduce hallucination, but LLM claims still need human audit.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        },
+        "L0-3": {
+          "score": 78,
+          "rationale": "Explicit permission prompts pause destructive/prod actions; no built-in #8033 SKY bitmask gate.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        },
+        "L0-4": {
+          "score": 82,
+          "rationale": "Enterprise SOC 2, sandboxed bash, permission tiers & MCP scoping; prompt-injection remains non-zero.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        },
+        "L0-5": {
+          "score": 68,
+          "rationale": "Plan Mode proposes multi-step options cleanly; lacks native integer I*C/E scoring gate.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        },
+        "L1-1": {
+          "score": 72,
+          "rationale": "Supports arbitrary modular repos cleanly; IDE/CLI core itself is closed source.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        },
+        "L1-2": {
+          "score": 74,
+          "rationale": "Strong LSP/typecheck feedback loops & CLI permission sandboxes; not --caps none WASM.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        },
+        "L1-3": {
+          "score": 62,
+          "rationale": "Shell/test executions are deterministic; LLM-generated edits remain probabilistic.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        },
+        "L1-4": {
+          "score": 84,
+          "rationale": "Built around autonomous CI/test/lint/diff-review verification loops across repositories.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        },
+        "L1-5": {
+          "score": 62,
+          "rationale": "Can orchestrate PIT/mutation runners externally, yet has no built-in formal mutation gate.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        },
+        "L2-1": {
+          "score": 56,
+          "rationale": "Claude Code CLI is lean Node/binary, while Cursor (VS Code fork) + extensions take ~500 MB-2 GB.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        },
+        "L2-2": {
+          "score": 74,
+          "rationale": "CLI starts quickly; IDE indexing adds warmup time on large monorepos.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        },
+        "L2-3": {
+          "score": 62,
+          "rationale": "CLI is light; IDE + language servers + parallel subagents consume 1-6 GB RAM.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        },
+        "L2-4": {
+          "score": 76,
+          "rationale": "Backed by frontier cloud GPU LLM inference (Claude/GPT/Composer), not media/video GPUs.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        },
+        "L2-5": {
+          "score": 42,
+          "rationale": "Local file editing works offline, yet core agent intelligence requires cloud LLM APIs.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        },
+        "L3-1": {
+          "score": 96,
+          "rationale": "First-class MCP ecosystem leaders supporting stdio/HTTP MCP servers, resources & tool discovery.",
+          "url": "https://modelcontextprotocol.io/"
+        },
+        "L3-2": {
+          "score": 96,
+          "rationale": "Gold standard for parallel subagents, git worktrees, background tasks & terminal orchestration.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        },
+        "L3-3": {
+          "score": 88,
+          "rationale": "CLAUDE.md, SKILL.md, slash commands, hooks & .cursorrules enable composable auto-applied skills.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        },
+        "L3-4": {
+          "score": 88,
+          "rationale": "Git-native checkpoints, inline diff review, multi-file rollback & PR workflows.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        },
+        "L3-5": {
+          "score": 94,
+          "rationale": "Scriptable headless CLI (`claude -p`), MCP stdio/SSE/HTTP, hooks & JSON output for CI pipelines.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        },
+        "L4-1": {
+          "score": 22,
+          "rationale": "Only generates code/scripts (e.g. Remotion/FFmpeg); no native AI video or motion studio.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        },
+        "L4-2": {
+          "score": 18,
+          "rationale": "Can wire audio tools via MCP/code, but zero native music, stem, or voice studio.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        },
+        "L4-3": {
+          "score": 34,
+          "rationale": "Writes Three.js/Blender/WebGPU code via MCP, with no native interactive 3D sculpting viewport.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        },
+        "L4-4": {
+          "score": 42,
+          "rationale": "Builds React/Tailwind/SVG UI in code cleanly, lacking direct visual canvas manipulation.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        },
+        "L4-5": {
+          "score": 44,
+          "rationale": "Strong at markdown/JSON/SVG comic-as-code scripting, no visual panel/balloon studio UX.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        },
+        "L5-1": {
+          "score": 84,
+          "rationale": "Beloved developer ergonomics: visual diffs, Composer, fast shell loop & inline approvals.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        },
+        "L5-2": {
+          "score": 74,
+          "rationale": "LLMs handle Vietnamese/English prompts fluently; IDE/CLI chrome is English-primary.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        },
+        "L5-3": {
+          "score": 92,
+          "rationale": "Works directly on open source files, JSON, YAML, SVG, HTML, GLSL — zero proprietary format lock-in.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        },
+        "L5-4": {
+          "score": 80,
+          "rationale": "Integrates tightly with GitHub PRs, Linear, Slack, Jira & enterprise team admin controls.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        },
+        "L5-5": {
+          "score": 96,
+          "rationale": "Massive developer adoption, MCP server directory, community skills & rapid iteration.",
+          "url": "https://docs.anthropic.com/en/docs/claude-code/overview"
+        }
+      }
+    },
+    {
+      "id": "rive-spline-3d",
+      "name": "Rive + Spline 3D",
+      "vendor": "Rive Inc. / Spline Inc.",
+      "category": "Interactive State-Machine Vectors & Browser 3D",
+      "status": "active",
+      "version": "Rive Editor + Spline 3D AI",
+      "license": "Proprietary Freemium (OSS Rive Runtimes MIT)",
+      "pricingSummary": "Free tiers + paid creator/team subscriptions (~$9-$50/mo)",
+      "isSelf": false,
+      "sources": [
+        "https://rive.app/",
+        "https://rive.app/docs/runtimes/web/web-js",
+        "https://spline.design/"
+      ],
+      "scores": {
+        "L0-1": {
+          "score": 44,
+          "rationale": "Design-and-animate tools with no explicit Root-WHY gate doctrine.",
+          "url": "https://rive.app/"
+        },
+        "L0-2": {
+          "score": 58,
+          "rationale": "Open MIT Rive runtimes make playback inspectable; proprietary editors/AI remain closed.",
+          "url": "https://rive.app/"
+        },
+        "L0-3": {
+          "score": 46,
+          "rationale": "No 2-tier immutable owner-principle reflection or irreversible-action gate.",
+          "url": "https://rive.app/"
+        },
+        "L0-4": {
+          "score": 64,
+          "rationale": "Cloud workspaces with team permissions; no untrusted-tool-data filter contract.",
+          "url": "https://rive.app/"
+        },
+        "L0-5": {
+          "score": 42,
+          "rationale": "Interactive logic branching exists, without I*C/E scoring doctrine.",
+          "url": "https://rive.app/"
+        },
+        "L1-1": {
+          "score": 74,
+          "rationale": "Clean separation between authoring editor, compact `.riv` binary, and multi-platform MIT runtimes.",
+          "url": "https://rive.app/"
+        },
+        "L1-2": {
+          "score": 78,
+          "rationale": "Rive Web runtime ships tiny typed WASM/JS bindings; Spline runs WebGL/WebGPU in browser.",
+          "url": "https://rive.app/"
+        },
+        "L1-3": {
+          "score": 88,
+          "rationale": "Rive State Machines evaluate deterministically from inputs/data-binding across Web/iOS/Flutter/Unity.",
+          "url": "https://rive.app/"
+        },
+        "L1-4": {
+          "score": 64,
+          "rationale": "Public OSS runtime repos with CI tests; editors themselves are closed commercial apps.",
+          "url": "https://rive.app/"
+        },
+        "L1-5": {
+          "score": 34,
+          "rationale": "No public mutation testing score or open architectural specification.",
+          "url": "https://rive.app/"
+        },
+        "L2-1": {
+          "score": 82,
+          "rationale": "Rive `.riv` assets are tens of KB + compact WASM runtime; Spline scenes are heavier MB payloads.",
+          "url": "https://rive.app/"
+        },
+        "L2-2": {
+          "score": 82,
+          "rationale": "Instant playback start for Rive interactive vectors in apps/web; Spline loadsWebGL shaders quickly.",
+          "url": "https://rive.app/"
+        },
+        "L2-3": {
+          "score": 78,
+          "rationale": "Rive uses minimal RAM/CPU on mobile/web; Spline complex 3D physics scenes require more GPU memory.",
+          "url": "https://rive.app/"
+        },
+        "L2-4": {
+          "score": 86,
+          "rationale": "Native GPU/WebGL/WebGPU/Metal rendering pipelines for smooth 60-120fps vector & 3D scenes.",
+          "url": "https://rive.app/"
+        },
+        "L2-5": {
+          "score": 72,
+          "rationale": "Browser-first runtimes run offline once cached across web/mobile/embedded; zero edge worker studio.",
+          "url": "https://rive.app/"
+        },
+        "L3-1": {
+          "score": 24,
+          "rationale": "No official first-party stateless MCP server or discovery card yet.",
+          "url": "https://rive.app/"
+        },
+        "L3-2": {
+          "score": 28,
+          "rationale": "AI helpers for 3D prompt generation; no multi-agent worktree or verifier swarm.",
+          "url": "https://rive.app/"
+        },
+        "L3-3": {
+          "score": 64,
+          "rationale": "Rive State Machine + Data Binding encode reusable interactive rules; no formal QA blocking gate.",
+          "url": "https://rive.app/"
+        },
+        "L3-4": {
+          "score": 58,
+          "rationale": "State transitions, nested artboards & component overrides; lacks CAS DAG branch diffing.",
+          "url": "https://rive.app/"
+        },
+        "L3-5": {
+          "score": 66,
+          "rationale": "Strong runtime embedding SDKs (React, Flutter, Swift, Unity, Web); limited headless authoring CLI.",
+          "url": "https://rive.app/"
+        },
+        "L4-1": {
+          "score": 78,
+          "rationale": "Silky interactive motion graphics, IK rigging, bones & physics-driven real-time animation.",
+          "url": "https://rive.app/"
+        },
+        "L4-2": {
+          "score": 28,
+          "rationale": "Rive supports basic audio event triggers; no music/stem/voice synthesis engine.",
+          "url": "https://rive.app/"
+        },
+        "L4-3": {
+          "score": 90,
+          "rationale": "Spline excels at browser-native 3D modeling, materials, physics, AI 3D gen & interactive web scenes.",
+          "url": "https://spline.design/"
+        },
+        "L4-4": {
+          "score": 94,
+          "rationale": "Rive is the industry gold standard for lightweight interactive vector animations & state machines.",
+          "url": "https://rive.app/"
+        },
+        "L4-5": {
+          "score": 44,
+          "rationale": "Useful for interactive story cards/hotspots, lacks comic multi-panel layout or print lettering.",
+          "url": "https://rive.app/"
+        },
+        "L5-1": {
+          "score": 88,
+          "rationale": "Smooth 'Canva for 3D' Spline UX paired with expressive designer-friendly Rive timeline/state editor.",
+          "url": "https://rive.app/"
+        },
+        "L5-2": {
+          "score": 58,
+          "rationale": "Unicode text works inside components; editor UIs remain English-primary.",
+          "url": "https://rive.app/"
+        },
+        "L5-3": {
+          "score": 74,
+          "rationale": "Open MIT Rive runtimes + Spline GLTF/USDZ/React/HTML exports; authoring source files remain proprietary.",
+          "url": "https://rive.app/"
+        },
+        "L5-4": {
+          "score": 78,
+          "rationale": "Real-time cloud collaboration in Spline and shared team workspaces/libraries in Rive.",
+          "url": "https://rive.app/"
+        },
+        "L5-5": {
+          "score": 86,
+          "rationale": "Vibrant web/game/UI motion community, marketplace templates, and broad framework integrations.",
+          "url": "https://rive.app/"
+        }
+      }
+    }
+  ],
+  "addons": [
+    {
+      "id": "w4-01",
+      "competitorId": "google-flow-music-pillowfort",
+      "titleEn": "Beat-Synced 60s Multi-Shot Timeline Spec",
+      "titleVi": "Dòng thời gian đa cảnh 60 giây đồng bộ nhịp",
+      "impact": 5,
+      "confidence": 4,
+      "effort": 2,
+      "iceX100": 1000,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-world-si-desktop",
+      "targetModule": "alien/lib/timeline_stem_leaf.aln",
+      "whyEn": "Unifies comic/film pacing into deterministic integer-ms shot blocks synced to beat grids.",
+      "sourceUrl": "https://labs.google/"
+    },
+    {
+      "id": "w4-02",
+      "competitorId": "google-flow-music-pillowfort",
+      "titleEn": "4-Stem Non-Destructive Audio Patcher (Vocals/Drums/Bass/Synth)",
+      "titleVi": "Trình vá âm thanh 4-stem không phá hủy",
+      "impact": 5,
+      "confidence": 4,
+      "effort": 3,
+      "iceX100": 666,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-world-si-desktop",
+      "targetModule": "alien/lib/timeline_stem_leaf.aln",
+      "whyEn": "Enables surgical lyric/genre/stem swaps without re-generating intact audio tracks.",
+      "sourceUrl": "https://flowmusic.app/"
+    },
+    {
+      "id": "w4-03",
+      "competitorId": "google-flow-music-pillowfort",
+      "titleEn": "Prompt-to-Playable Story/Mini-Game Branch Sandbox",
+      "titleVi": "Hộp cát biến prompt thành truyện/mini-game rẽ nhánh",
+      "impact": 4,
+      "confidence": 3,
+      "effort": 3,
+      "iceX100": 400,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-comic-pages",
+      "targetModule": "alien/lib/pipe_hotspot_leaf.aln",
+      "whyEn": "Turns storyboard scenes into interactive clickable branch demos directly in zero-import WASM.",
+      "sourceUrl": "https://blog.google/technology/google-deepmind/"
+    },
+    {
+      "id": "w4-04",
+      "competitorId": "runway-gen4-act-two",
+      "titleEn": "Performance-Transfer Pose Keyframe Adapter (Act-Two style)",
+      "titleVi": "Bộ chuyển diễn xuất thành keyframe dáng nhân vật",
+      "impact": 5,
+      "confidence": 4,
+      "effort": 4,
+      "iceX100": 500,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-world-si",
+      "targetModule": "cloud/studio_pose_solver.mjs",
+      "whyEn": "Maps lightweight actor landmarks onto our 14-bone ROM-clamped pose solver without cloud lock-in.",
+      "sourceUrl": "https://runwayml.com/"
+    },
+    {
+      "id": "w4-05",
+      "competitorId": "runway-gen4-act-two",
+      "titleEn": "World-Consistent Shot Lighting & Anchor Lock Sheet",
+      "titleVi": "Bảng khóa ánh sáng & nhận diện nhân vật xuyên cảnh",
+      "impact": 5,
+      "confidence": 5,
+      "effort": 2,
+      "iceX100": 1250,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-world-si",
+      "targetModule": "wasm/ops/comic_recipe_graph.aln",
+      "whyEn": "Prevents character/lighting drift across multi-shot episodes using deterministic anchor tokens.",
+      "sourceUrl": "https://runwayml.com/"
+    },
+    {
+      "id": "w4-06",
+      "competitorId": "runway-gen4-act-two",
+      "titleEn": "Metered Per-Second Cost Estimator Before Render",
+      "titleVi": "Ước lượng chi phí theo giây trước khi render",
+      "impact": 4,
+      "confidence": 5,
+      "effort": 1,
+      "iceX100": 2000,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-world-si",
+      "targetModule": "wasm/ops/core_doctrine_gate.aln",
+      "whyEn": "Enforces #8033 budget transparency before launching external GPU/API video jobs.",
+      "sourceUrl": "https://docs.dev.runwayml.com/"
+    },
+    {
+      "id": "w4-07",
+      "competitorId": "kling-ai-4-elements",
+      "titleEn": "15-Asset Omni Reference Binding Manifest",
+      "titleVi": "Bảng liên kết Omni Reference tối đa 15 tài sản",
+      "impact": 5,
+      "confidence": 4,
+      "effort": 2,
+      "iceX100": 1000,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-world-si",
+      "targetModule": "wasm/ops/comic_recipe_graph.aln",
+      "whyEn": "Standardizes multi-character, prop, logo, and voice style references per shot in one deterministic hash.",
+      "sourceUrl": "https://klingai.com/"
+    },
+    {
+      "id": "w4-08",
+      "competitorId": "kling-ai-4-elements",
+      "titleEn": "Region-Locked Mask Swap Spec (Preserve Untouched Pixels)",
+      "titleVi": "Đặc tả thay thế vùng mặt nạ giữ nguyên nền gốc",
+      "impact": 5,
+      "confidence": 4,
+      "effort": 3,
+      "iceX100": 666,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-comic-pages",
+      "targetModule": "alien/lib/pipe_hotspot_leaf.aln",
+      "whyEn": "Matches surgical layer-only editing so swapping a prop never corrupts surrounding panels.",
+      "sourceUrl": "https://app.klingai.com/global/dev"
+    },
+    {
+      "id": "w4-09",
+      "competitorId": "kling-ai-4-elements",
+      "titleEn": "Brand & Typography Lock Validator for Commercial Frames",
+      "titleVi": "Cổng khóa logo & chữ rõ nét cho khung thương mại",
+      "impact": 4,
+      "confidence": 4,
+      "effort": 2,
+      "iceX100": 800,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-world-si",
+      "targetModule": "wasm/ops/comic_panel_qc.aln",
+      "whyEn": "Flags distorted lettering or cropped brand logos before final export.",
+      "sourceUrl": "https://klingai.com/"
+    },
+    {
+      "id": "w4-10",
+      "competitorId": "capcut-jianying-pro",
+      "titleEn": "Auto-Reframe Safe-Zone Cropper (16:9 <-> 9:16 <-> 4:5)",
+      "titleVi": "Tự động cắt khung vùng an toàn đa tỉ lệ",
+      "impact": 5,
+      "confidence": 5,
+      "effort": 2,
+      "iceX100": 1250,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-world-si",
+      "targetModule": "wasm/ops/skill_3d_gate.aln",
+      "whyEn": "Extends deterministic framing gate to compute safe crop windows across Webtoon/Reels/Shorts.",
+      "sourceUrl": "https://www.capcut.com/"
+    },
+    {
+      "id": "w4-11",
+      "competitorId": "capcut-jianying-pro",
+      "titleEn": "Kinetic Bilingual Subtitle & Beat-Cut Exporter (SRT/VTT)",
+      "titleVi": "Trình xuất phụ đề song ngữ động & cắt theo nhịp",
+      "impact": 4,
+      "confidence": 5,
+      "effort": 2,
+      "iceX100": 1000,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-world-si-desktop",
+      "targetModule": "alien/lib/timeline_stem_leaf.aln",
+      "whyEn": "Generates VI/EN karaoke-ready captions aligned to integer-ms shot boundaries.",
+      "sourceUrl": "https://www.capcut.com/tools/ai-video-generator"
+    },
+    {
+      "id": "w4-12",
+      "competitorId": "capcut-jianying-pro",
+      "titleEn": "One-Click Teaser Template Pack for Comic Episodes",
+      "titleVi": "Bộ template teaser 1-click cho tập truyện tranh",
+      "impact": 4,
+      "confidence": 4,
+      "effort": 2,
+      "iceX100": 800,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-world-si",
+      "targetModule": "wasm/ops/comic_panel_templates.aln",
+      "whyEn": "Turns static comic episodes into shareable 9:16 vertical teasers instantly.",
+      "sourceUrl": "https://www.capcut.com/"
+    },
+    {
+      "id": "w4-13",
+      "competitorId": "descript-underlord",
+      "titleEn": "Transcript-as-Timeline Bidirectional Panel Editor",
+      "titleVi": "Soạn thảo truyện/video hai chiều theo kịch bản chữ",
+      "impact": 5,
+      "confidence": 4,
+      "effort": 2,
+      "iceX100": 1000,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-world-si",
+      "targetModule": "wasm/ops/comic_story_graph.aln",
+      "whyEn": "Cutting or reordering dialogue lines deterministically rewrites shot/panel durations and links.",
+      "sourceUrl": "https://www.descript.com/"
+    },
+    {
+      "id": "w4-14",
+      "competitorId": "descript-underlord",
+      "titleEn": "Filler-Word & Pacing Dead-Air Trimmer Leaf",
+      "titleVi": "Lá cắt từ thừa & khoảng lặng nhịp thoại",
+      "impact": 4,
+      "confidence": 5,
+      "effort": 1,
+      "iceX100": 2000,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-world-si",
+      "targetModule": "wasm/ops/comic_text_qc.aln",
+      "whyEn": "Tightens dialogue pacing in VI/EN scripts and voiceover captions with pure integer rules.",
+      "sourceUrl": "https://www.descript.com/underlord"
+    },
+    {
+      "id": "w4-15",
+      "competitorId": "descript-underlord",
+      "titleEn": "Consent-Anchored Voice Profile Gate & Audit Hash",
+      "titleVi": "Cổng xác minh đồng thuận giọng nói & mã băm kiểm toán",
+      "impact": 4,
+      "confidence": 5,
+      "effort": 2,
+      "iceX100": 1000,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-world-si",
+      "targetModule": "wasm/ops/core_doctrine_gate.aln",
+      "whyEn": "Applies #8033 3-layer security & owner anchor before any voice synthesis/overdub job.",
+      "sourceUrl": "https://www.descript.com/"
+    },
+    {
+      "id": "w4-16",
+      "competitorId": "figma-design-make-buzz",
+      "titleEn": "MCP get_design_context & Variable Token Exporter",
+      "titleVi": "Xuất ngữ cảnh thiết kế & biến token qua MCP",
+      "impact": 5,
+      "confidence": 5,
+      "effort": 2,
+      "iceX100": 1250,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-world-si",
+      "targetModule": "cloud/studio_mcp_server.mjs",
+      "whyEn": "Gives external agents compact structured layout/palette tokens instead of bloated raw screenshots.",
+      "sourceUrl": "https://developers.figma.com/docs/figma-mcp-server/"
+    },
+    {
+      "id": "w4-17",
+      "competitorId": "figma-design-make-buzz",
+      "titleEn": "Locked Brand-Kit Bulk Variant Generator (Buzz style)",
+      "titleVi": "Sinh hàng loạt ấn phẩm từ template khóa brand (kiểu Buzz)",
+      "impact": 4,
+      "confidence": 4,
+      "effort": 2,
+      "iceX100": 800,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-world-si",
+      "targetModule": "wasm/ops/comic_panel_templates.aln",
+      "whyEn": "Batch-generates localized VI/EN/JA/KO promo cards from CSV/JSON while locking safe zones.",
+      "sourceUrl": "https://www.figma.com/"
+    },
+    {
+      "id": "w4-18",
+      "competitorId": "figma-design-make-buzz",
+      "titleEn": "Interactive Visual Branch Diff & Component Map",
+      "titleVi": "Diff trực quan giữa nhánh thiết kế & bản đồ component",
+      "impact": 4,
+      "confidence": 4,
+      "effort": 3,
+      "iceX100": 533,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-world-si",
+      "targetModule": "site/studio_production.mjs",
+      "whyEn": "Surfaces side-by-side layout/token diffs before merging episode branches.",
+      "sourceUrl": "https://www.figma.com/make/"
+    },
+    {
+      "id": "w4-19",
+      "competitorId": "blender-gp-mcp",
+      "titleEn": "Deterministic 3D Skill Gate (Framing/Multi-Angle/DetailInventory/Watertight)",
+      "titleVi": "Cổng kiểm định skill 3D tất định (#41)",
+      "impact": 5,
+      "confidence": 5,
+      "effort": 2,
+      "iceX100": 1250,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-world-si",
+      "targetModule": "wasm/ops/skill_3d_gate.aln",
+      "whyEn": "Brings blender-skills/img2threejs QA rigor to bob-alien .pipe assets without GPL/Python socket risk.",
+      "sourceUrl": "https://github.com/ahujasid/mcp-for-blender"
+    },
+    {
+      "id": "w4-20",
+      "competitorId": "blender-gp-mcp",
+      "titleEn": "Sandboxed .pipe Turntable Contact-Sheet Renderer",
+      "titleVi": "Trình xuất bảng 4 góc quay kiểm tra .pipe cô lập",
+      "impact": 4,
+      "confidence": 4,
+      "effort": 2,
+      "iceX100": 800,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-world-si",
+      "targetModule": "wasm/ops/comic_camera_3d.aln",
+      "whyEn": "Generates 4-angle verification contact sheets deterministically in pure integer math.",
+      "sourceUrl": "https://www.blender.org/"
+    },
+    {
+      "id": "w4-21",
+      "competitorId": "blender-gp-mcp",
+      "titleEn": "2D Grease-Pencil-over-3D Blocking Layer Schema",
+      "titleVi": "Lược đồ lớp phác thảo 2D chồng lên khối 3D",
+      "impact": 4,
+      "confidence": 4,
+      "effort": 3,
+      "iceX100": 533,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-world-si",
+      "targetModule": "wasm/ops/comic_layer_stack.aln",
+      "whyEn": "Pairs lightweight SVG ink strokes with Z-up 3D blocking cameras for comic drafts.",
+      "sourceUrl": "https://docs.blender.org/manual/en/latest/grease_pencil/index.html"
+    },
+    {
+      "id": "w4-22",
+      "competitorId": "canva-magic-bulk",
+      "titleEn": "CSV/JSON Batch Episode Cover & Social Card Builder",
+      "titleVi": "Trình tạo hàng loạt bìa tập & thẻ xã hội từ CSV/JSON",
+      "impact": 4,
+      "confidence": 5,
+      "effort": 2,
+      "iceX100": 1000,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-world-si",
+      "targetModule": "wasm/ops/comic_panel_templates.aln",
+      "whyEn": "Eliminates repetitive manual card creation for multi-episode launches.",
+      "sourceUrl": "https://www.canva.com/magic-home/"
+    },
+    {
+      "id": "w4-23",
+      "competitorId": "canva-magic-bulk",
+      "titleEn": "One-Click Brand Kit Palette & Contrast Auto-Checker",
+      "titleVi": "Kiểm tra tương phản WCAG & bảng màu thương hiệu 1-click",
+      "impact": 4,
+      "confidence": 5,
+      "effort": 1,
+      "iceX100": 2000,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-world-si",
+      "targetModule": "wasm/ops/comic_color_contrast.aln",
+      "whyEn": "Combines locked brand palettes with our integer WCAG 2.1 contrast leaf.",
+      "sourceUrl": "https://www.canva.com/magic-home/"
+    },
+    {
+      "id": "w4-24",
+      "competitorId": "canva-magic-bulk",
+      "titleEn": "Zero-Blank-Screen Localized VI/EN Starter Deck Gallery",
+      "titleVi": "Thư viện mẫu khởi đầu song ngữ VI/EN không màn hình trắng",
+      "impact": 4,
+      "confidence": 4,
+      "effort": 2,
+      "iceX100": 800,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-world-si",
+      "targetModule": "site/studio_quick_create.js",
+      "whyEn": "Speeds creator time-to-first-panel using curated starter kits.",
+      "sourceUrl": "https://www.canva.com/pricing/"
+    },
+    {
+      "id": "w4-25",
+      "competitorId": "cursor-claude-code-mcp",
+      "titleEn": "MCP Startup corePrinciples + Hash Change Detection (#8033)",
+      "titleVi": "Truyền corePrinciples & mã băm thay đổi khi khởi động MCP (#8033)",
+      "impact": 5,
+      "confidence": 5,
+      "effort": 1,
+      "iceX100": 2500,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-world-si-desktop",
+      "targetModule": "alien/lib/core_principles_8033.aln",
+      "whyEn": "Ensures every external agent inherits immutable #8033 Core Principles on connect via SSOT.",
+      "sourceUrl": "https://modelcontextprotocol.io/"
+    },
+    {
+      "id": "w4-26",
+      "competitorId": "cursor-claude-code-mcp",
+      "titleEn": "Fail-Closed Pre-Apply Verification & PIT Mutation Gate",
+      "titleVi": "Cổng kiểm định chặn lỗi & đột biến PIT trước khi áp dụng",
+      "impact": 5,
+      "confidence": 5,
+      "effort": 2,
+      "iceX100": 1250,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-world-si",
+      "targetModule": "wasm/ops/core_doctrine_gate.aln",
+      "whyEn": "Prevents autonomous agents from marking tasks done without verified test & mutation evidence.",
+      "sourceUrl": "https://docs.anthropic.com/en/docs/claude-code/overview"
+    },
+    {
+      "id": "w4-27",
+      "competitorId": "cursor-claude-code-mcp",
+      "titleEn": "Isolated Worktree Diff Review Card for Creative Assets",
+      "titleVi": "Thẻ duyệt diff worktree cô lập cho tài sản sáng tạo",
+      "impact": 4,
+      "confidence": 5,
+      "effort": 2,
+      "iceX100": 1000,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-world-si",
+      "targetModule": "cloud/studio_mcp_server.mjs",
+      "whyEn": "Brings 60-second senior diff review discipline to multi-agent comic/3D asset edits.",
+      "sourceUrl": "https://www.cursor.com/"
+    },
+    {
+      "id": "w4-28",
+      "competitorId": "rive-spline-3d",
+      "titleEn": "Isometric Dollhouse 3-Phase Lighting & Hotspot Picker",
+      "titleVi": "Góc nhìn Isometric 3 pha sáng & bắt điểm chạm tương tác",
+      "impact": 5,
+      "confidence": 5,
+      "effort": 2,
+      "iceX100": 1250,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-comic-pages",
+      "targetModule": "alien/lib/pipe_hotspot_leaf.aln",
+      "whyEn": "Brings Rive-like interactive branching hotspots to zero-import <64 KB comic WASM.",
+      "sourceUrl": "https://rive.app/"
+    },
+    {
+      "id": "w4-29",
+      "competitorId": "rive-spline-3d",
+      "titleEn": "Compact Deterministic State-Machine Format for Story Graphs",
+      "titleVi": "Định dạng state machine nhỏ gọn tất định cho đồ thị truyện",
+      "impact": 5,
+      "confidence": 4,
+      "effort": 2,
+      "iceX100": 1000,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-world-si",
+      "targetModule": "wasm/ops/comic_story_graph.aln",
+      "whyEn": "Encodes conditional choices, transitions, and triggers in tiny cross-platform binaries.",
+      "sourceUrl": "https://rive.app/docs/runtimes/web/web-js"
+    },
+    {
+      "id": "w4-30",
+      "competitorId": "rive-spline-3d",
+      "titleEn": "Pause-and-Circle-to-Edit Normalized BBox Patch JSON",
+      "titleVi": "Chạm khoanh vùng (u,v,r) tạo patch JSON sửa 3D/khung",
+      "impact": 5,
+      "confidence": 4,
+      "effort": 2,
+      "iceX100": 1000,
+      "doctrineRef": "AIKitLLC/lumilink-be#8033",
+      "targetRepo": "aikit-comic-pages",
+      "targetModule": "alien/lib/pipe_hotspot_leaf.aln",
+      "whyEn": "Lets creators circle any 3D prop to emit deterministic MCP patch coordinates.",
+      "sourceUrl": "https://spline.design/"
+    }
+  ]
+}
