@@ -1,0 +1,567 @@
+{
+  "schemaVersion": "6.0.0-redteam",
+  "repoCommit": "5d5d1a2",
+  "verifiedDate": "2027-01-02",
+  "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+  "roundingRule": "exact integer floor: total_x100 = floor(sum(score_i * weight_bps_i) / 100); level_x100 = floor(sum_level(score_i * weight_bps_i) * 100 / level_weight_bps); ice_x100 = floor((impact * confidence * 100) / effort)",
+  "totalWeightBps": 10000,
+  "defaultPreset": "adversarial-studio-publisher-buyer",
+  "antiInflationRule": "Under the default Adversarial Studio & Publisher Buyer preset, AIKit-WORLD SI MUST NOT rank #1 (aiKitRank > 1). Scores penalize verified deficits on origin/main (5d5d1a2): unmerged Wave 4-5 PRs (#59, #66), 19 live perf_vitals_bench.mjs --strict violations, zero CMYK/PDF-X/EPUB3 rendering pipeline on main, zero 2.5D mesh/skeletal rig, zero mobile/iPad apps, zero monetization/distribution platform, and zero 400+ connector visual workflow debugger.",
+  "presets": {
+    "adversarial-studio-publisher-buyer": {
+      "nameEn": "Adversarial Studio & Publisher Buyer (Default Red-Team)",
+      "nameVi": "Khach hang Studio & Nha xuat ban kho tinh (Mac dinh Red-Team)",
+      "levelWeightsBps": {
+        "L0": 1400,
+        "L1": 1400,
+        "L2": 1600,
+        "L3": 2000,
+        "L4": 2000,
+        "L5": 1600
+      }
+    },
+    "zero-dep-edge-sovereign-ai": {
+      "nameEn": "Zero-Dep Edge / Sovereign AI (Secondary)",
+      "nameVi": "Uu tien Edge 0-phu-thuoc / AI chu quyen (Phu)",
+      "levelWeightsBps": {
+        "L0": 2500,
+        "L1": 2400,
+        "L2": 2200,
+        "L3": 700,
+        "L4": 600,
+        "L5": 1600
+      }
+    }
+  },
+  "levels": [
+    {
+      "id": "L0",
+      "weightBps": 1400,
+      "secondaryWeightBps": 2500,
+      "nameEn": "#8033 Governance, Security & Reliability",
+      "nameVi": "Quan tri #8033, Bao mat & Do tin cay"
+    },
+    {
+      "id": "L1",
+      "weightBps": 1400,
+      "secondaryWeightBps": 2400,
+      "nameEn": "Engineering Discipline, Leaf Isolation & Budget Hygiene",
+      "nameVi": "Ky luat Ky thuat, Cach ly Leaf & Ngan sach"
+    },
+    {
+      "id": "L2",
+      "weightBps": 1600,
+      "secondaryWeightBps": 2200,
+      "nameEn": "Real-Time Perf, Runtime Footprint & Multi-Platform Reach",
+      "nameVi": "Hieu nang Thoi gian thuc, Bo nho & Da nen tang"
+    },
+    {
+      "id": "L3",
+      "weightBps": 2000,
+      "secondaryWeightBps": 700,
+      "nameEn": "Broadcast/Print/2.5D/Audio/Engine Craft",
+      "nameVi": "Chat luong Broadcast/In/2.5D/Audio/Engine"
+    },
+    {
+      "id": "L4",
+      "weightBps": 2000,
+      "secondaryWeightBps": 600,
+      "nameEn": "Multi-User Collab, Visual Debugging UX & Monetization/Publishing",
+      "nameVi": "Cong tac da nguoi, Debug truc quan & Kiem tien/Xuat ban"
+    },
+    {
+      "id": "L5",
+      "weightBps": 1600,
+      "secondaryWeightBps": 1600,
+      "nameEn": "Open Standards, MCP/Orchestration & Ecosystem Depth",
+      "nameVi": "Chuan mo, MCP/Dieu phoi & Chieu sau he sinh thai"
+    }
+  ],
+  "axes": [
+    {"id": "L0.1", "level": "L0", "weightBps": 300, "secondaryWeightBps": 500, "nameEn": "Fail-Closed Secret & Path Leak Hygiene", "nameVi": "Bao mat Secret & Chan ro ri duong dan"},
+    {"id": "L0.2", "level": "L0", "weightBps": 300, "secondaryWeightBps": 500, "nameEn": "Data Sovereignty, Offline & Local Ownership", "nameVi": "Chu quyen du lieu & Chay offline"},
+    {"id": "L0.3", "level": "L0", "weightBps": 300, "secondaryWeightBps": 500, "nameEn": "IP, Licensing Clarity & Provenance", "nameVi": "Ban quyen ro rang & Truy xuat nguon goc"},
+    {"id": "L0.4", "level": "L0", "weightBps": 250, "secondaryWeightBps": 500, "nameEn": "Deterministic Replay & Crash Recovery", "nameVi": "Tai lap tat dinh & Phuc hoi su co"},
+    {"id": "L0.5", "level": "L0", "weightBps": 250, "secondaryWeightBps": 500, "nameEn": "Zero-Account Access Control & Auditability", "nameVi": "Kiem soat truy cap & Kiem toan"},
+
+    {"id": "L1.1", "level": "L1", "weightBps": 300, "secondaryWeightBps": 500, "nameEn": "Pure-Leaf / Zero-Dep Modular Isolation", "nameVi": "Cach ly mo-dun / Khong phu thuoc"},
+    {"id": "L1.2", "level": "L1", "weightBps": 300, "secondaryWeightBps": 500, "nameEn": "Automated Regression & Mutation Gate Rigor", "nameVi": "Cong chong hoi quy & Mutation test"},
+    {"id": "L1.3", "level": "L1", "weightBps": 300, "secondaryWeightBps": 500, "nameEn": "Strict Memory/Bundle Budget Enforcement", "nameVi": "Kiem soat ngan sach bo nho/bundle"},
+    {"id": "L1.4", "level": "L1", "weightBps": 250, "secondaryWeightBps": 450, "nameEn": "Release Cadence & PR Merge Health", "nameVi": "Nhip phat hanh & Tinh trang merge PR"},
+    {"id": "L1.5", "level": "L1", "weightBps": 250, "secondaryWeightBps": 450, "nameEn": "Deterministic Integer/ABI Contract Discipline", "nameVi": "Ky luat hop dong ABI & so nguyen"},
+
+    {"id": "L2.1", "level": "L2", "weightBps": 350, "secondaryWeightBps": 500, "nameEn": "Cold-Start Latency & Interactive Responsiveness", "nameVi": "Do tre khoi dong & Phan hoi tuong tac"},
+    {"id": "L2.2", "level": "L2", "weightBps": 350, "secondaryWeightBps": 450, "nameEn": "Runtime RSS / WASM Footprint Efficiency", "nameVi": "Hieu qua RSS & kich thuoc WASM"},
+    {"id": "L2.3", "level": "L2", "weightBps": 300, "secondaryWeightBps": 450, "nameEn": "GPU/Metal/Vulkan/WebGL2 Acceleration", "nameVi": "Tang toc GPU/Metal/Vulkan/WebGL2"},
+    {"id": "L2.4", "level": "L2", "weightBps": 300, "secondaryWeightBps": 400, "nameEn": "Desktop + Web Export Parity", "nameVi": "Tuong duong Desktop & Web Export"},
+    {"id": "L2.5", "level": "L2", "weightBps": 300, "secondaryWeightBps": 400, "nameEn": "Mobile / iPad / Tablet Native Reach", "nameVi": "Ho tro Mobile / iPad / Tablet native"},
+
+    {"id": "L3.1", "level": "L3", "weightBps": 400, "secondaryWeightBps": 140, "nameEn": "Broadcast Finishing, Color & Compositing", "nameVi": "Hau ky Broadcast, Mau & Compositing"},
+    {"id": "L3.2", "level": "L3", "weightBps": 400, "secondaryWeightBps": 140, "nameEn": "Print Preflight, CMYK/PDF-X & EPUB3 Quality", "nameVi": "Che ban in, CMYK/PDF-X & EPUB3"},
+    {"id": "L3.3", "level": "L3", "weightBps": 400, "secondaryWeightBps": 140, "nameEn": "2.5D Mesh Deformation, IK & Skeletal Rigging", "nameVi": "Rigging xuong 2.5D, Mesh & IK"},
+    {"id": "L3.4", "level": "L3", "weightBps": 400, "secondaryWeightBps": 140, "nameEn": "AI Music, Vocal Synthesis & Multi-Track Audio", "nameVi": "Nhac AI, Giong hat & Am thanh da kenh"},
+    {"id": "L3.5", "level": "L3", "weightBps": 400, "secondaryWeightBps": 140, "nameEn": "Real-Time Engine Camera, Lighting & Sequencing", "nameVi": "Camera Engine, Anh sang & Sequencer"},
+
+    {"id": "L4.1", "level": "L4", "weightBps": 400, "secondaryWeightBps": 120, "nameEn": "Multi-User Concurrent Editing & Cloud Review", "nameVi": "Chinh sua da nguoi & Review Cloud"},
+    {"id": "L4.2", "level": "L4", "weightBps": 400, "secondaryWeightBps": 120, "nameEn": "Visual Workflow / Node-Graph Debugging UX", "nameVi": "UX Debug workflow/node-graph truc quan"},
+    {"id": "L4.3", "level": "L4", "weightBps": 400, "secondaryWeightBps": 120, "nameEn": "Onboarding Polish, Docs & Learning Curve", "nameVi": "Onboarding, Tai lieu & Do de hoc"},
+    {"id": "L4.4", "level": "L4", "weightBps": 400, "secondaryWeightBps": 120, "nameEn": "Built-In Distribution, Audience & Discovery", "nameVi": "Phan phoi, Doc gia & Kham pha san co"},
+    {"id": "L4.5", "level": "L4", "weightBps": 400, "secondaryWeightBps": 120, "nameEn": "Monetization, Royalties & Storefront Integration", "nameVi": "Kiem tien, Ban quyen & Cua hang"},
+
+    {"id": "L5.1", "level": "L5", "weightBps": 350, "secondaryWeightBps": 350, "nameEn": "Open Industry Formats (USD/glTF/EPUB3/XML/AAF)", "nameVi": "Chuan mo nganh (USD/glTF/EPUB3/XML/AAF)"},
+    {"id": "L5.2", "level": "L5", "weightBps": 350, "secondaryWeightBps": 350, "nameEn": "MCP, Agentic API & Tool-Calling Interop", "nameVi": "Lien thong MCP, API Agent & Tool-calling"},
+    {"id": "L5.3", "level": "L5", "weightBps": 300, "secondaryWeightBps": 300, "nameEn": "Third-Party Connectors, Plugins & Runtimes", "nameVi": "Connector, Plugin & Runtime ben thu 3"},
+    {"id": "L5.4", "level": "L5", "weightBps": 300, "secondaryWeightBps": 300, "nameEn": "Cross-Tool Pipeline Hand-Off & Round-Tripping", "nameVi": "Chuyen tiep pipeline & Round-trip"},
+    {"id": "L5.5", "level": "L5", "weightBps": 300, "secondaryWeightBps": 300, "nameEn": "Community, Marketplace & Production Adoption", "nameVi": "Cong dong, Cho tai nguyen & Do pho bien"}
+  ],
+  "competitors": [
+    {
+      "id": "aikit-world-si",
+      "name": "AIKit-WORLD SI Ecosystem",
+      "isAIKit": true,
+      "pricingSummary": "OSS / local-first sovereign runtime (BYO keys/models)",
+      "sourceUrl": "https://github.com/AIKitLLC/aikit-world-si",
+      "redTeamNote": "BRUTAL HONESTY (origin/main 5d5d1a2): Wave 4 (#59) & Wave 5 (#66) PRs remain unmerged; perf_vitals_bench.mjs --strict reports 19 live budget violations on 5d5d1a2 (wasm.aikit-world-si raw=217244B > 208896B, layered_svg_json p95=29.295ms > 25ms, 13 eager HTML boot regressions across index/admin/architecture, 2 missing native test binaries). Zero CMYK/PDF-X/EPUB3 rendering on main, zero 2.5D mesh/skeletal rig, zero mobile/iPad apps, zero monetization/distribution platform, zero AI vocal DAW, and zero 400+ connector visual workflow debugger.",
+      "scores": {
+        "L0.1": 88, "L0.2": 92, "L0.3": 78, "L0.4": 74, "L0.5": 62,
+        "L1.1": 90, "L1.2": 84, "L1.3": 38, "L1.4": 42, "L1.5": 88,
+        "L2.1": 62, "L2.2": 86, "L2.3": 45, "L2.4": 68, "L2.5": 10,
+        "L3.1": 24, "L3.2": 18, "L3.3": 22, "L3.4": 15, "L3.5": 42,
+        "L4.1": 20, "L4.2": 22, "L4.3": 35, "L4.4": 8,  "L4.5": 12,
+        "L5.1": 48, "L5.2": 86, "L5.3": 26, "L5.4": 40, "L5.5": 14
+      }
+    },
+    {
+      "id": "davinci-resolve-studio",
+      "name": "DaVinci Resolve Studio (Fusion + Fairlight + Cloud)",
+      "isAIKit": false,
+      "pricingSummary": "Free tier $0; Studio $295 one-time; Blackmagic Cloud extra storage/libraries",
+      "sourceUrl": "https://www.blackmagicdesign.com/products/davinciresolve",
+      "redTeamNote": "Dominant finishing, color grading, Fusion node VFX, Fairlight DAW & Blackmagic Cloud Presentations benchmark. Closed-source binary with no native MCP server.",
+      "scores": {
+        "L0.1": 74, "L0.2": 78, "L0.3": 88, "L0.4": 82, "L0.5": 76,
+        "L1.1": 60, "L1.2": 78, "L1.3": 74, "L1.4": 84, "L1.5": 72,
+        "L2.1": 80, "L2.2": 58, "L2.3": 98, "L2.4": 68, "L2.5": 76,
+        "L3.1": 99, "L3.2": 25, "L3.3": 30, "L3.4": 88, "L3.5": 74,
+        "L4.1": 90, "L4.2": 86, "L4.3": 84, "L4.4": 55, "L4.5": 50,
+        "L5.1": 88, "L5.2": 32, "L5.3": 80, "L5.4": 90, "L5.5": 95
+      }
+    },
+    {
+      "id": "toon-boom-harmony-storyboard",
+      "name": "Toon Boom Harmony + Storyboard Pro",
+      "isAIKit": false,
+      "pricingSummary": "Harmony Essentials ~$31/mo, Advanced ~$79/mo, Premium ~$143/mo; Storyboard Pro ~$90/mo",
+      "sourceUrl": "https://www.toonboom.com/products/harmony",
+      "redTeamNote": "Industry gold standard for TV/feature 2D rigging, Master Controllers, Node View compositing, and animatic storyboarding with USD/EDL/AAF/XML export.",
+      "scores": {
+        "L0.1": 70, "L0.2": 74, "L0.3": 86, "L0.4": 78, "L0.5": 70,
+        "L1.1": 58, "L1.2": 74, "L1.3": 70, "L1.4": 80, "L1.5": 70,
+        "L2.1": 74, "L2.2": 62, "L2.3": 82, "L2.4": 48, "L2.5": 35,
+        "L3.1": 86, "L3.2": 40, "L3.3": 92, "L3.4": 48, "L3.5": 80,
+        "L4.1": 74, "L4.2": 84, "L4.3": 72, "L4.4": 38, "L4.5": 42,
+        "L5.1": 82, "L5.2": 28, "L5.3": 74, "L5.4": 88, "L5.5": 88
+      }
+    },
+    {
+      "id": "live2d-cubism-vtube-studio",
+      "name": "Live2D Cubism + VTube Studio",
+      "isAIKit": false,
+      "pricingSummary": "Cubism Free/Pro subscription; VTube Studio free base + Steam DLC/Pro",
+      "sourceUrl": "https://docs.live2d.com/",
+      "redTeamNote": "Unmatched 2.5D anime face/hair mesh rigging, physics3.json secondary motion, ARKit/ARCore tracking, and .moc3 external API live preview loop.",
+      "scores": {
+        "L0.1": 66, "L0.2": 80, "L0.3": 78, "L0.4": 70, "L0.5": 54,
+        "L1.1": 64, "L1.2": 68, "L1.3": 76, "L1.4": 76, "L1.5": 74,
+        "L2.1": 86, "L2.2": 80, "L2.3": 82, "L2.4": 70, "L2.5": 84,
+        "L3.1": 45, "L3.2": 20, "L3.3": 96, "L3.4": 25, "L3.5": 60,
+        "L4.1": 48, "L4.2": 68, "L4.3": 74, "L4.4": 68, "L4.5": 62,
+        "L5.1": 60, "L5.2": 30, "L5.3": 76, "L5.4": 70, "L5.5": 86
+      }
+    },
+    {
+      "id": "godot-engine-4",
+      "name": "Godot Engine 4 (+ GDScript / WebExport / MCP)",
+      "isAIKit": false,
+      "pricingSummary": "MIT open-source, $0 forever, zero royalties",
+      "sourceUrl": "https://godotengine.org/",
+      "redTeamNote": "Strongest open-source real-time engine benchmark: MIT license, small binary, WebGL2 Compatibility WASM export, scene tree, AnimationPlayer, and active community MCP plugins.",
+      "scores": {
+        "L0.1": 82, "L0.2": 96, "L0.3": 98, "L0.4": 80, "L0.5": 72,
+        "L1.1": 84, "L1.2": 86, "L1.3": 84, "L1.4": 90, "L1.5": 82,
+        "L2.1": 88, "L2.2": 84, "L2.3": 90, "L2.4": 92, "L2.5": 80,
+        "L3.1": 68, "L3.2": 20, "L3.3": 80, "L3.4": 48, "L3.5": 90,
+        "L4.1": 62, "L4.2": 82, "L4.3": 86, "L4.4": 54, "L4.5": 48,
+        "L5.1": 86, "L5.2": 68, "L5.3": 88, "L5.4": 80, "L5.5": 94
+      }
+    },
+    {
+      "id": "unity-6-cinemachine-muse",
+      "name": "Unity 6 (+ Cinemachine + Timeline + Muse)",
+      "isAIKit": false,
+      "pricingSummary": "Personal free (<$200k rev); Pro/Enterprise annual seat subscriptions",
+      "sourceUrl": "https://docs.unity3d.com/Packages/com.unity.cinemachine@3.1/manual/index.html",
+      "redTeamNote": "Deepest commercial cross-platform engine + Cinemachine camera rigs + Timeline cut/blend tracks + massive Asset Store & mobile/console reach; heavy runtime footprint & past pricing trust scars.",
+      "scores": {
+        "L0.1": 70, "L0.2": 68, "L0.3": 66, "L0.4": 78, "L0.5": 76,
+        "L1.1": 62, "L1.2": 80, "L1.3": 58, "L1.4": 84, "L1.5": 76,
+        "L2.1": 72, "L2.2": 48, "L2.3": 96, "L2.4": 88, "L2.5": 94,
+        "L3.1": 82, "L3.2": 18, "L3.3": 88, "L3.4": 56, "L3.5": 98,
+        "L4.1": 78, "L4.2": 86, "L4.3": 86, "L4.4": 72, "L4.5": 78,
+        "L5.1": 86, "L5.2": 50, "L5.3": 96, "L5.4": 88, "L5.5": 98
+      }
+    },
+    {
+      "id": "spine-2d",
+      "name": "Spine 2D (Esoteric Software)",
+      "isAIKit": false,
+      "pricingSummary": "Pro ~$379 one-time (<$500k rev); Enterprise $2,499 base + $379/user/yr",
+      "sourceUrl": "https://esotericsoftware.com/",
+      "redTeamNote": "Best-in-class compact 2D skeletal runtime ecosystem with skins, weighted meshes, IK/path constraints, animation mixing, and official source runtimes for every game engine.",
+      "scores": {
+        "L0.1": 72, "L0.2": 88, "L0.3": 82, "L0.4": 76, "L0.5": 58,
+        "L1.1": 82, "L1.2": 76, "L1.3": 90, "L1.4": 80, "L1.5": 86,
+        "L2.1": 92, "L2.2": 92, "L2.3": 84, "L2.4": 86, "L2.5": 82,
+        "L3.1": 40, "L3.2": 15, "L3.3": 98, "L3.4": 18, "L3.5": 68,
+        "L4.1": 46, "L4.2": 74, "L4.3": 80, "L4.4": 40, "L4.5": 48,
+        "L5.1": 74, "L5.2": 22, "L5.3": 90, "L5.4": 84, "L5.5": 86
+      }
+    },
+    {
+      "id": "affinity-suite-v2",
+      "name": "Affinity Suite v2 (Designer + Photo + Publisher)",
+      "isAIKit": false,
+      "pricingSummary": "Perpetual individual & Universal License (macOS, Windows, iPad)",
+      "sourceUrl": "https://affinity.serif.com/",
+      "redTeamNote": "Sets the bar for zero-subscription print layout, live preflight profiles, CMYK/bleed/margin validation, StudioLink switching, and native iPad parity.",
+      "scores": {
+        "L0.1": 76, "L0.2": 90, "L0.3": 86, "L0.4": 78, "L0.5": 62,
+        "L1.1": 72, "L1.2": 76, "L1.3": 82, "L1.4": 78, "L1.5": 76,
+        "L2.1": 92, "L2.2": 82, "L2.3": 90, "L2.4": 60, "L2.5": 92,
+        "L3.1": 80, "L3.2": 96, "L3.3": 20, "L3.4": 12, "L3.5": 28,
+        "L4.1": 52, "L4.2": 62, "L4.3": 88, "L4.4": 45, "L4.5": 50,
+        "L5.1": 84, "L5.2": 24, "L5.3": 60, "L5.4": 82, "L5.5": 84
+      }
+    },
+    {
+      "id": "suno-v45-udio",
+      "name": "Suno v4.5 / Udio (AI Music & Vocal Studios)",
+      "isAIKit": false,
+      "pricingSummary": "Free tier; Pro/Standard $10/mo ($8 annual); Premier/Pro $30/mo ($24 annual)",
+      "sourceUrl": "https://suno.com/",
+      "redTeamNote": "Leading AI vocal/song generation & Suno Studio browser DAW with stem separation; penalized on IP/label licensing volatility and Udio download restrictions.",
+      "scores": {
+        "L0.1": 62, "L0.2": 28, "L0.3": 42, "L0.4": 64, "L0.5": 58,
+        "L1.1": 48, "L1.2": 60, "L1.3": 56, "L1.4": 84, "L1.5": 58,
+        "L2.1": 74, "L2.2": 64, "L2.3": 78, "L2.4": 76, "L2.5": 72,
+        "L3.1": 24, "L3.2": 10, "L3.3": 10, "L3.4": 96, "L3.5": 32,
+        "L4.1": 56, "L4.2": 66, "L4.3": 90, "L4.4": 84, "L4.5": 72,
+        "L5.1": 54, "L5.2": 26, "L5.3": 44, "L5.4": 58, "L5.5": 88
+      }
+    },
+    {
+      "id": "n8n-langgraph-studio",
+      "name": "n8n + LangGraph Studio (Visual Agentic Orchestration)",
+      "isAIKit": false,
+      "pricingSummary": "n8n self-hosted fair-code/free & Cloud tiers; LangGraph local dev + LangSmith plans",
+      "sourceUrl": "https://docs.n8n.io/",
+      "redTeamNote": "Gold standard for visual multi-agent orchestration: 600+ business connectors, node-by-node payload replay, live state breakpoints, and time-travel debugging.",
+      "scores": {
+        "L0.1": 80, "L0.2": 84, "L0.3": 78, "L0.4": 88, "L0.5": 84,
+        "L1.1": 78, "L1.2": 82, "L1.3": 72, "L1.4": 90, "L1.5": 76,
+        "L2.1": 78, "L2.2": 64, "L2.3": 42, "L2.4": 84, "L2.5": 48,
+        "L3.1": 16, "L3.2": 14, "L3.3": 10, "L3.4": 18, "L3.5": 24,
+        "L4.1": 84, "L4.2": 98, "L4.3": 86, "L4.4": 68, "L4.5": 64,
+        "L5.1": 82, "L5.2": 94, "L5.3": 98, "L5.4": 92, "L5.5": 94
+      }
+    },
+    {
+      "id": "webtoon-tapas-kdp",
+      "name": "Webtoon / Tapas + Kindle Direct Publishing (KDP)",
+      "isAIKit": false,
+      "pricingSummary": "Free creator upload; ad-share/Fast Pass/ink coins; KDP 60% paperback royalty minus print cost",
+      "sourceUrl": "https://kdp.amazon.com/en_US/help/topic/G201834180",
+      "redTeamNote": "Unrivaled creator distribution, vertical-scroll audience discovery, EPUB3 fixed-layout delivery, and KDP print-on-demand bleed/gutter/royalty infrastructure.",
+      "scores": {
+        "L0.1": 68, "L0.2": 32, "L0.3": 74, "L0.4": 72, "L0.5": 76,
+        "L1.1": 46, "L1.2": 66, "L1.3": 68, "L1.4": 80, "L1.5": 62,
+        "L2.1": 80, "L2.2": 72, "L2.3": 50, "L2.4": 86, "L2.5": 94,
+        "L3.1": 22, "L3.2": 88, "L3.3": 12, "L3.4": 16, "L3.5": 18,
+        "L4.1": 64, "L4.2": 36, "L4.3": 90, "L4.4": 98, "L4.5": 98,
+        "L5.1": 76, "L5.2": 20, "L5.3": 58, "L5.4": 60, "L5.5": 96
+      }
+    }
+  ],
+  "addons": [
+    {
+      "id": "w6-01", "competitorId": "davinci-resolve-studio",
+      "title": "Zero-Account Cloud Presentation Review Packet",
+      "description": "Share expiring, visibility-tiered timeline review packets with frame-accurate timecode annotations without requiring reviewer accounts.",
+      "impact": 5, "confidence": 5, "effort": 2, "iceScoreX100": 1250,
+      "targetRepo": "aikit-world-si", "targetLeaf": "wasm/ops/async_review_dag_leaf.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://www.blackmagicdesign.com/products/davinciresolve"
+    },
+    {
+      "id": "w6-02", "competitorId": "davinci-resolve-studio",
+      "title": "Node-Based Compositing Graph Serializer (Fusion-Style)",
+      "description": "Represent multi-pass color, matte, and line-art compositing graphs as deterministic pure-data DAGs with cycle checking.",
+      "impact": 4, "confidence": 4, "effort": 3, "iceScoreX100": 533,
+      "targetRepo": "aikit-world-si", "targetLeaf": "wasm/ops/comic_recipe_graph.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://www.blackmagicdesign.com/products/davinciresolve"
+    },
+    {
+      "id": "w6-03", "competitorId": "davinci-resolve-studio",
+      "title": "Multi-Bus Dialogue/SFX/Music Loudness Stem Gate",
+      "description": "Check per-stem peak/LUFS ceilings and dialogue-priority ducking envelopes before episode muxing.",
+      "impact": 4, "confidence": 4, "effort": 2, "iceScoreX100": 800,
+      "targetRepo": "aikit-world-si", "targetLeaf": "wasm/ops/comic_audio_wav.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://www.blackmagicdesign.com/products/davinciresolve"
+    },
+    {
+      "id": "w6-04", "competitorId": "toon-boom-harmony-storyboard",
+      "title": "Live-Tap Animatic Panel Timing Recorder",
+      "description": "Convert beat-tap timestamps into exact frame-locked panel durations with EDL/XML export metadata.",
+      "impact": 4, "confidence": 5, "effort": 2, "iceScoreX100": 1000,
+      "targetRepo": "aikit-world-si", "targetLeaf": "wasm/ops/comic_story_graph.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://www.toonboom.com/products/storyboardpro"
+    },
+    {
+      "id": "w6-05", "competitorId": "toon-boom-harmony-storyboard",
+      "title": "Master Controller Rig Preset Serializer",
+      "description": "Bundle reusable head-turn, hand-swap, and expression interpolation presets into compact deterministic lookup tables.",
+      "impact": 4, "confidence": 4, "effort": 3, "iceScoreX100": 533,
+      "targetRepo": "aikit-comic-pages", "targetLeaf": "alien/lib/skel2d_ik_leaf.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://www.toonboom.com/products/harmony"
+    },
+    {
+      "id": "w6-06", "competitorId": "toon-boom-harmony-storyboard",
+      "title": "EDL/AAF/XML Editorial Round-Trip Exporter",
+      "description": "Emit standards-compliant cut lists for Premiere/Resolve/Avid round-tripping from Storyboard DAG episodes.",
+      "impact": 4, "confidence": 4, "effort": 3, "iceScoreX100": 533,
+      "targetRepo": "aikit-world-si", "targetLeaf": "wasm/ops/comic_story_graph.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://www.toonboom.com/products/storyboardpro"
+    },
+    {
+      "id": "w6-07", "competitorId": "live2d-cubism-vtube-studio",
+      "title": "Damped Secondary-Motion Hair/Cloth Sway Leaf",
+      "description": "Simulate deterministic spring-damper pendulum chains for hair/garment motion inside a 0-import WASM leaf.",
+      "impact": 5, "confidence": 5, "effort": 2, "iceScoreX100": 1250,
+      "targetRepo": "aikit-comic-pages", "targetLeaf": "alien/lib/skel2d_ik_leaf.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://docs.live2d.com/"
+    },
+    {
+      "id": "w6-08", "competitorId": "live2d-cubism-vtube-studio",
+      "title": "Normalized Face-Parameter Rig Schema (.physics3-style)",
+      "description": "Standardize ParamAngleX/Y/Z, EyeOpen, and MouthOpenY clamped ranges for live tracking and viseme interchange.",
+      "impact": 4, "confidence": 4, "effort": 2, "iceScoreX100": 800,
+      "targetRepo": "aikit-world-si-desktop", "targetLeaf": "alien/lib/lipsync_viseme_leaf.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://denchisoft.com/"
+    },
+    {
+      "id": "w6-09", "competitorId": "live2d-cubism-vtube-studio",
+      "title": "Token-Gated External Tracking Preview API",
+      "description": "Expose explicit user-approved local token handshake for streaming live pose/tracking frames into preview windows.",
+      "impact": 3, "confidence": 4, "effort": 3, "iceScoreX100": 400,
+      "targetRepo": "aikit-world-si-desktop", "targetLeaf": "alien/lib/vault_cipher_leaf.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://docs.live2d.com/"
+    },
+    {
+      "id": "w6-10", "competitorId": "godot-engine-4",
+      "title": "Single-Threaded 0-COOP Universal WASM Export Profile",
+      "description": "Ship a single-threaded 0-import WASM fallback profile that runs on static hosts without SharedArrayBuffer COOP/COEP headers.",
+      "impact": 5, "confidence": 5, "effort": 2, "iceScoreX100": 1250,
+      "targetRepo": "aikit-comic-pages", "targetLeaf": "alien/skel2d_pacing_wasm.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_web.html"
+    },
+    {
+      "id": "w6-11", "competitorId": "godot-engine-4",
+      "title": "MIT-Clean Zero-Royalty Export Bundle Manifest",
+      "description": "Embed clean license/attribution metadata and zero-royalty provenance tags in every exported interactive episode.",
+      "impact": 4, "confidence": 5, "effort": 1, "iceScoreX100": 2000,
+      "targetRepo": "aikit-world-si", "targetLeaf": "wasm/ops/comic_zip_guard.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://godotengine.org/"
+    },
+    {
+      "id": "w6-12", "competitorId": "godot-engine-4",
+      "title": "Compatibility WebGL2 Renderer Budget Guard",
+      "description": "Gate shader/draw-call/texture budgets against WebGL2-safe limits before exporting interactive web chapters.",
+      "impact": 4, "confidence": 4, "effort": 2, "iceScoreX100": 800,
+      "targetRepo": "aikit-comic-pages", "targetLeaf": "alien/lib/tilelod/tilelod.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_web.html"
+    },
+    {
+      "id": "w6-13", "competitorId": "unity-6-cinemachine-muse",
+      "title": "Priority-Based Virtual Camera Shot Blend Track",
+      "description": "Support overlapping camera clips with deterministic priority override and ease-in/out blend durations across cuts.",
+      "impact": 4, "confidence": 5, "effort": 2, "iceScoreX100": 1000,
+      "targetRepo": "aikit-world-si", "targetLeaf": "wasm/ops/comic_camera_3d.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://docs.unity3d.com/Packages/com.unity.cinemachine@3.1/manual/index.html"
+    },
+    {
+      "id": "w6-14", "competitorId": "unity-6-cinemachine-muse",
+      "title": "Lower-Track Interrupt Override Semantics",
+      "description": "Allow dynamic reaction/alert camera tracks to cleanly preempt baseline storytelling tracks and revert on exit.",
+      "impact": 3, "confidence": 4, "effort": 2, "iceScoreX100": 600,
+      "targetRepo": "aikit-world-si", "targetLeaf": "wasm/ops/springpolicy.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://docs.unity3d.com/Packages/com.unity.cinemachine@3.1/manual/index.html"
+    },
+    {
+      "id": "w6-15", "competitorId": "unity-6-cinemachine-muse",
+      "title": "Cross-Platform Mobile/Desktop Asset Pack Profile",
+      "description": "Validate mip/atlas/memory envelopes per target tier (low-end mobile, iPad, desktop) before packaging.",
+      "impact": 4, "confidence": 4, "effort": 3, "iceScoreX100": 533,
+      "targetRepo": "aikit-comic-pages", "targetLeaf": "alien/lib/tilelod/tilelod.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://unity.com/"
+    },
+    {
+      "id": "w6-16", "competitorId": "spine-2d",
+      "title": "Deterministic 2-Bone Analytical IK & FK Solver",
+      "description": "Implement law-of-cosines 2-bone IK with reach clamping and NaN/Inf fail-closed guards in a sub-32 KB WASM leaf.",
+      "impact": 5, "confidence": 5, "effort": 2, "iceScoreX100": 1250,
+      "targetRepo": "aikit-comic-pages", "targetLeaf": "alien/lib/skel2d_ik_leaf.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://esotericsoftware.com/"
+    },
+    {
+      "id": "w6-17", "competitorId": "spine-2d",
+      "title": "Reusable Costume/Skin Attachment Swapper",
+      "description": "Decouple bone animation tracks from attachment slots so outfits and props swap across episodes without re-rigging.",
+      "impact": 4, "confidence": 5, "effort": 2, "iceScoreX100": 1000,
+      "targetRepo": "aikit-comic-pages", "targetLeaf": "alien/lib/skel2d_ik_leaf.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://esotericsoftware.com/"
+    },
+    {
+      "id": "w6-18", "competitorId": "spine-2d",
+      "title": "Zero-Copy Sprite Atlas Packing Validator",
+      "description": "Enforce power-of-two atlas bounds, gutter padding, and zero overlap before emitting sprite sheets.",
+      "impact": 4, "confidence": 4, "effort": 2, "iceScoreX100": 800,
+      "targetRepo": "aikit-world-si", "targetLeaf": "wasm/ops/comic_panel_qc.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://esotericsoftware.com/spine-purchase"
+    },
+    {
+      "id": "w6-19", "competitorId": "affinity-suite-v2",
+      "title": "Live Print Preflight Profile Engine (CMYK/DPI/Bleed)",
+      "description": "Continuously validate trim, bleed >= 3175 um, safe margins, effective DPI >= 300, and CMYK TIC <= 300% before export.",
+      "impact": 5, "confidence": 5, "effort": 2, "iceScoreX100": 1250,
+      "targetRepo": "aikit-world-si", "targetLeaf": "wasm/ops/print_preflight_leaf.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://affinity.serif.com/en-us/publisher/"
+    },
+    {
+      "id": "w6-20", "competitorId": "affinity-suite-v2",
+      "title": "Bilingual Text-Frame Overflow & Diacritic Wrap Solver",
+      "description": "Catch Vietnamese diacritic clipping, overset speech bubbles, and caption overlaps automatically during layout.",
+      "impact": 5, "confidence": 5, "effort": 2, "iceScoreX100": 1250,
+      "targetRepo": "aikit-world-si-desktop", "targetLeaf": "alien/lib/comic_typo_leaf.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://affinity.serif.com/en-us/publisher/"
+    },
+    {
+      "id": "w6-21", "competitorId": "affinity-suite-v2",
+      "title": "StudioLink Unified Vector/Raster/Layout Handoff",
+      "description": "Switch cleanly between vector lettering, raster paint, and page spread preflight without lossy re-exports.",
+      "impact": 4, "confidence": 4, "effort": 4, "iceScoreX100": 400,
+      "targetRepo": "aikit-world-si", "targetLeaf": "wasm/ops/comic_layer_stack.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://affinity.serif.com/"
+    },
+    {
+      "id": "w6-22", "competitorId": "suno-v45-udio",
+      "title": "Time-Aligned Stem Separation & Export Contract",
+      "description": "Track vocal/drum/bass/other stem hashes, durations, and sample-rate alignment inside episode audio manifests.",
+      "impact": 4, "confidence": 4, "effort": 2, "iceScoreX100": 800,
+      "targetRepo": "aikit-world-si", "targetLeaf": "wasm/ops/comic_audio_wav.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://suno.com/"
+    },
+    {
+      "id": "w6-23", "competitorId": "suno-v45-udio",
+      "title": "Section-Level Audio Inpainting & Retake Diff",
+      "description": "Replace a single beat or vocal bar without regenerating an entire soundtrack while keeping provenance diffs.",
+      "impact": 3, "confidence": 4, "effort": 3, "iceScoreX100": 400,
+      "targetRepo": "aikit-world-si", "targetLeaf": "wasm/ops/comic_audio_wav.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://www.udio.com/"
+    },
+    {
+      "id": "w6-24", "competitorId": "suno-v45-udio",
+      "title": "Download-Rights & Label-Clearance Gate",
+      "description": "Flag whether generated audio carries external WAV/stem export and commercial distribution clearance before release.",
+      "impact": 4, "confidence": 5, "effort": 1, "iceScoreX100": 2000,
+      "targetRepo": "aikit-world-si", "targetLeaf": "wasm/ops/hybridbridge.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://www.udio.com/"
+    },
+    {
+      "id": "w6-25", "competitorId": "n8n-langgraph-studio",
+      "title": "Shot-Status Dependency DAG Cycle & Readiness Gate",
+      "description": "Validate acyclic shot pipelines via Kahn topological sort and compute ready-to-render pending shots deterministically.",
+      "impact": 5, "confidence": 5, "effort": 2, "iceScoreX100": 1250,
+      "targetRepo": "aikit-world-si", "targetLeaf": "wasm/ops/async_review_dag_leaf.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://docs.n8n.io/"
+    },
+    {
+      "id": "w6-26", "competitorId": "n8n-langgraph-studio",
+      "title": "Offline DPO/GRPO Replay & Preference-Pair Filter",
+      "description": "Capture node-level execution traces to build Bradley-Terry margin-filtered, zero-PII preference pairs for replay.",
+      "impact": 5, "confidence": 4, "effort": 2, "iceScoreX100": 1000,
+      "targetRepo": "aikit-world-si-desktop", "targetLeaf": "alien/lib/dpo_pair_leaf.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://docs.n8n.io/"
+    },
+    {
+      "id": "w6-27", "competitorId": "n8n-langgraph-studio",
+      "title": "Time-Travel State Checkpoint & Breakpoint Inspector",
+      "description": "Pause multi-agent story pipelines at any node, inspect exact integer/JSON state, and resume with edited inputs.",
+      "impact": 5, "confidence": 4, "effort": 3, "iceScoreX100": 666,
+      "targetRepo": "aikit-world-si", "targetLeaf": "wasm/ops/comic_recipe_graph.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://n8n.io/"
+    },
+    {
+      "id": "w6-28", "competitorId": "webtoon-tapas-kdp",
+      "title": "KDP Spine-Width, Gutter & Full-Wrap Cover Calculator",
+      "description": "Compute exact micrometer spine width, page-count-tiered inner gutter (24..828 pages), and wrap cover dimensions.",
+      "impact": 5, "confidence": 5, "effort": 1, "iceScoreX100": 2500,
+      "targetRepo": "aikit-world-si", "targetLeaf": "wasm/ops/print_preflight_leaf.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://kdp.amazon.com/en_US/help/topic/G201834180"
+    },
+    {
+      "id": "w6-29", "competitorId": "webtoon-tapas-kdp",
+      "title": "Fixed-Layout EPUB3 Package Validator",
+      "description": "Verify uncompressed leading mimetype, META-INF/container.xml, OPF nav TOC, viewport bounds, and 650 MiB KDP cap.",
+      "impact": 5, "confidence": 5, "effort": 2, "iceScoreX100": 1250,
+      "targetRepo": "aikit-world-si", "targetLeaf": "wasm/ops/print_preflight_leaf.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://kdp.amazon.com/en_US/help/topic/G201834180"
+    },
+    {
+      "id": "w6-30", "competitorId": "webtoon-tapas-kdp",
+      "title": "Zero-PII Vertical-Scroll Reader Pacing Analytics",
+      "description": "Score panel dwell cadence, retention buckets, and cliffhanger beats locally inside a 0-import WASM module.",
+      "impact": 4, "confidence": 5, "effort": 2, "iceScoreX100": 1000,
+      "targetRepo": "aikit-comic-pages", "targetLeaf": "alien/lib/reader_pacing_leaf.aln",
+      "doctrineRef": "https://github.com/AIKitLLC/lumilink-be/issues/8033",
+      "sourceUrl": "https://www.webtoons.com/"
+    }
+  ]
+}
