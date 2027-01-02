@@ -30,6 +30,7 @@ const loadStage3d = lazyMod(() => import("./studio_stage3d.mjs"));
 const loadFloorplan = lazyMod(() => import("./studio_floorplan.mjs"));
 const loadPoseSolver = lazyMod(() => import("./studio_pose_solver.mjs"));
 const loadSpringBridge = lazyMod(() => import("./studio_spring_bridge.mjs"));
+const loadEdgeWasm = lazyMod(() => import("./edge_wasm_runtime.mjs"));
 const loadCreationFlow = lazyMod(() => import("./studio_creation_flow.mjs"));
 const loadProduction = lazyMod(() => import("./studio_production.mjs"));
 const PRODUCTION_PATH = /^\/v1\/studio\/(?:manuscripts|series|story-graphs|canvases)(?:\/|$)/;
@@ -261,20 +262,43 @@ export async function routeWorldRequest(request, env, ctx, wasmSource, helpers) 
     if (url.pathname === "/v1/stage3d/pose-solve") {
       if (method !== "POST") return methodNotAllowed("POST, OPTIONS", traceId);
       const body = await readJsonBounded(request);
-      const { evaluatePoseTrack } = await loadPoseSolver();
-      return jsonResponse({ traceId, ...evaluatePoseTrack(body) }, 200, h);
+      const [{ evaluatePoseTrack }, { auditPose14WalkInWasm }] = await Promise.all([loadPoseSolver(), loadEdgeWasm()]);
+      const solved = evaluatePoseTrack(body);
+      const wasmAudit = await auditPose14WalkInWasm({ scale: body.scale ?? 1.0, fps: solved.fps, frameCount: solved.frameCount });
+      return jsonResponse({
+        traceId,
+        ...solved,
+        executionEngine: wasmAudit.executionEngine,
+        wasm_abi_version: wasmAudit.wasm_abi_version,
+        wasm_sha256: wasmAudit.wasm_sha256,
+        receipt_hash: wasmAudit.receipt_hash,
+        receipt_envelope: wasmAudit.receipt_envelope,
+        wasm_audit: {
+          pass: wasmAudit.pass,
+          slide_mm: wasmAudit.slide_mm,
+          pop_deg: wasmAudit.pop_deg,
+          clips: wasmAudit.clips,
+          seam_mm: wasmAudit.seam_mm,
+          rom_errs: wasmAudit.rom_errs
+        }
+      }, 200, h);
     }
     if (url.pathname === "/v1/stage3d/springpolicy/compile") {
       if (method !== "POST") return methodNotAllowed("POST, OPTIONS", traceId);
       const body = await readJsonBounded(request);
-      const { compileSpringPolicy } = await loadSpringBridge();
-      return jsonResponse({ traceId, ...compileSpringPolicy(body) }, 200, h);
+      const { compileSpringPolicyInWasm } = await loadEdgeWasm();
+      const out = await compileSpringPolicyInWasm(body);
+      if (body.summaryOnly !== true && body.includeTrajectory === true) {
+        const { compileSpringPolicy } = await loadSpringBridge();
+        out.trajectory = compileSpringPolicy(body).trajectory;
+      }
+      return jsonResponse({ traceId, ...out }, 200, h);
     }
     if (url.pathname === "/v1/stage3d/hybridbridge/verify") {
       if (method !== "POST") return methodNotAllowed("POST, OPTIONS", traceId);
       const body = await readJsonBounded(request);
-      const { verifyHybridAsset } = await loadSpringBridge();
-      const verdict = verifyHybridAsset(body);
+      const { verifyHybridAssetInWasm } = await loadEdgeWasm();
+      const verdict = await verifyHybridAssetInWasm(body);
       return jsonResponse({ traceId, ...verdict }, verdict.ok ? 200 : 400, h);
     }
     if (url.pathname === "/v1/studio/adx/schema" || url.pathname.includes("/stage3d")) {

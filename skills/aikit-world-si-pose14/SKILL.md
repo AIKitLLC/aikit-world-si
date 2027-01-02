@@ -92,4 +92,14 @@ alien -O1 --strict-types --lib-dir wasm --lib-dir "$ALIEN_STDLIB" --file tests/p
 
 # 3. Worker / JS kinematics, audit fault-injection, MCP & Stage-3D integration tests
 node tests/pose_kinematics_test.mjs
+
+# 4. Single-Source 0-Import Edge WASM runtime (`wasm/aikit_edge_kernels.wasm`) + 10k soak
+node tests/edge_wasm_runtime_test.mjs
 ```
+
+### Single-Source Edge WASM Receipts (`#72` / `#8033`)
+
+Every REST (`POST /v1/stage3d/pose-solve`) and MCP (`stage3d.pose14.solve`) call runs canonical walk-cycle audit verification directly inside the 0-import Pure-Alien WebAssembly binary `wasm/aikit_edge_kernels.wasm` (`cloud/edge_wasm_runtime.mjs`) and returns:
+- `executionEngine: "pure-alien-wasm"` (`wasm_abi_version: 1`)
+- `wasm_sha256` (exact 64-hex SHA-256 of the executed WASM binary)
+- `receipt_hash` (16-hex dual-lane FNV-1a EK1 receipt) & `receipt_envelope` verifiable via `edge_wasm_receipt_verify`.

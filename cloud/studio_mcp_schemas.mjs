@@ -464,7 +464,7 @@ export const MCP_TOOLS = Object.freeze([
     },
     outputSchema: {
       type: "object",
-      properties: { schema: { type: "string" }, preset: { type: "string" }, fps: { type: "integer" }, frameCount: { type: "integer" }, impact_frame: { type: "integer" }, prop_peak_lag_frames: { type: "integer" }, audit: { type: "object" }, pipe_snippets: { type: "array" }, digestSha256: { type: "string" }, corePrinciples: { type: "object" } },
+      properties: { schema: { type: "string" }, preset: { type: "string" }, fps: { type: "integer" }, frameCount: { type: "integer" }, impact_frame: { type: "integer" }, prop_peak_lag_frames: { type: "integer" }, audit: { type: "object" }, pipe_snippets: { type: "array" }, digestSha256: { type: "string" }, wasm_sha256: { type: "string" }, receipt_hash: { type: "string" }, corePrinciples: { type: "object" } },
       required: ["schema", "preset", "fps", "frameCount", "audit", "digestSha256", "corePrinciples"]
     }
   },
@@ -486,7 +486,7 @@ export const MCP_TOOLS = Object.freeze([
     },
     outputSchema: {
       type: "object",
-      properties: { valid: { type: "boolean" }, policy_envelope: { type: "string" }, policy_bytes: { type: "integer" }, checksum_u32: { type: "integer" }, energy_bounded: { type: "boolean" } },
+      properties: { valid: { type: "boolean" }, policy_envelope: { type: "string" }, policy_bytes: { type: "integer" }, checksum_u32: { type: "integer" }, energy_bounded: { type: "boolean" }, wasm_sha256: { type: "string" }, receipt_hash: { type: "string" } },
       required: ["valid", "policy_envelope", "policy_bytes", "checksum_u32", "energy_bounded"]
     }
   },
@@ -514,7 +514,7 @@ export const MCP_TOOLS = Object.freeze([
     },
     outputSchema: {
       type: "object",
-      properties: { ok: { type: "boolean" }, errorCode: { type: "string" }, providerId: { type: "integer" }, riskFlags: { type: "integer" } },
+      properties: { ok: { type: "boolean" }, errorCode: { type: "string" }, providerId: { type: "integer" }, riskFlags: { type: "integer" }, wasm_sha256: { type: "string" }, receipt_hash: { type: "string" } },
       required: ["ok", "errorCode", "providerId", "riskFlags"]
     }
   }

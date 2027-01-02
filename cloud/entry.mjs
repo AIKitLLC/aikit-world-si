@@ -1,12 +1,16 @@
 import { DurableObject } from "cloudflare:workers";
 import WORLD_WASM_MODULE from "../site/aikit-world-si.wasm";
+import EDGE_KERNELS_WASM_MODULE from "../wasm/aikit_edge_kernels.wasm";
 import {
   handleWorldRequest,
   persistCaseStudyToR2,
   syncLwwReplicaWithR2,
   verifyColdStartReplayFromR2
 } from "./aliendb_r2_runtime.mjs";
+import { registerEdgeKernelsWasm } from "./edge_wasm_runtime.mjs";
 import { assertSafeId, httpError } from "./studio_security.mjs";
+
+registerEdgeKernelsWasm(EDGE_KERNELS_WASM_MODULE);
 
 /**
  * Per-episode single-writer coordinator fencing AlienDB ADBW generation & Last-Write-Wins (LWW)

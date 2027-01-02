@@ -1,4 +1,4 @@
-;;; tests/ops_leaf_test.aln -- Zero-orphan native test suite for ALL 18 Pure-Alien leaf libraries under wasm/ops/.
+;;; tests/ops_leaf_test.aln -- Zero-orphan native test suite for ALL 19 Pure-Alien leaf libraries under wasm/ops/.
 ;;; Covers positive paths, off-by-one boundaries, sign/comparison flips, overflow guards, and invalid packets.
 
 (import result :as res)
@@ -20,6 +20,7 @@
 (import ops.pose14_solver :as pose14)
 (import ops.springpolicy :as sp)
 (import ops.hybridbridge :as hb)
+(import ops.edge_kernels_abi :as eka)
 
 (def- check ((label str) (ok bool) (pf (pair i64 i64))) -> (pair i64 i64) !io
   (if ok
@@ -563,9 +564,15 @@
                              (not (hb/bridgeverdict-ok v-no))
                              (equal (hb/bridgeverdict-error-code v-no) "BRIDGE_SSRF_BLOCKED")))
                       pf67))
-         (passed (car pf68))
-         (failed (cdr pf68)))
-    (print (cat "[OPS-LEAF-TEST] 18 Pure-Alien leaf libraries: "
+         (pf69 (check "edge-kernels-abi-receipt-roundtrip"
+                      (let ((env (eka/encode-receipt-envelope 2 t "356|2562280432|SP1|ok")))
+                        (and (fx= (eka/edge-abi-version) 1)
+                             (eka/verify-receipt-envelope? env)
+                             (not (eka/verify-receipt-envelope? (cat env "!")))))
+                      pf68))
+         (passed (car pf69))
+         (failed (cdr pf69)))
+    (print (cat "[OPS-LEAF-TEST] 19 Pure-Alien leaf libraries: "
                 (number-to-string passed) " passed, "
                 (number-to-string failed) " failed"))
     (if (fx= failed 0) 0 1)))

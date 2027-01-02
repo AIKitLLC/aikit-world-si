@@ -1,0 +1,261 @@
+;;; wasm/aikit_edge_kernels_wasm.aln -- Single-Source 0-Import Pure-Alien Edge WASM Runtime (ABI v1)
+;;; Unifies ops.edge_kernels_abi, ops.pose14_solver, ops.springpolicy, and ops.hybridbridge into a
+;;; single zero-import wasm32 binary (`wasm/aikit_edge_kernels.wasm`) executed directly by Cloudflare
+;;; Workers & MCP 2026-07-28 for 100% bit-exact Native <-> Edge parity and tamper-evident receipts.
+
+(import raster_math :as rm)
+(import ops.edge_kernels_abi :as eka)
+(import ops.pose14_solver :as p14)
+(import ops.springpolicy :as sp)
+(import ops.hybridbridge :as hb)
+
+;; Returns single-source Edge WASM ABI version (1).
+(def edge-kernels-abi-version () -> i64
+  (eka/edge-abi-version))
+
+;; Bounded linear-memory writer returning bytes written, or -1 on null/overflow.
+(def- write-fit ((dst int) (cap i64) (payload str)) -> i64 !ffi
+  (let ((n (len payload)))
+    (cond
+      ((or (fx< cap n) (fx< cap 0)) -1)
+      ((fx= n 0) 0)
+      ((ffi-ptr-null? dst) -1)
+      (t (progn (ffi-write-bytes dst n payload) n)))))
+
+;; Bounded linear-memory reader returning (? str) or nil on invalid bounds.
+(def- read-bounded ((ptr int) (n i64) (max-n i64)) -> (? str) !ffi
+  (cond
+    ((or (fx< n 0) (fx> n max-n)) nil)
+    ((fx= n 0) "")
+    ((ffi-ptr-null? ptr) nil)
+    (t (ffi-read-str ptr n))))
+
+;; Parses whole field string as strict i64, returning (pair ok value).
+(def- parse-i64-checked ((s str)) -> (pair bool i64)
+  (let ((n (len s)))
+    (if (eka/valid-i64-slice? s 0 n)
+      (cons t (eka/parse-i64-slice s 0 n))
+      (cons nil 0))))
+
+;; --- 1. ops.pose14_solver exports ---
+
+;; Runs canonical walk-cycle audit in Pure-Alien WASM and emits receipt envelope:
+;; EK1|pose14|<1|0>|<rcpt>|<slide_mm>|<pop_deg>|<clips>|<seam_mm>|<rom_errs>
+(def edge-wasm-pose14-walk-audit ((scale-mm i64) (fps i64) (frame-count i64)
+                                  (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (if (not (eka/valid-pose-args? scale-mm fps frame-count))
+    (write-fit out-ptr out-cap (eka/encode-receipt-envelope 1 nil "POSE_INVALID_ARGS"))
+    (let* ((sc (f64/ (f64 scale-mm) 1000.0))
+           (aud (p14/run-walk-cycle-audit frame-count sc))
+           (ok (p14/poseaudit-pass aud))
+           (pay (cat (str (p14/poseaudit-slide-mm aud)) "|"
+                     (str (p14/poseaudit-pop-deg aud)) "|"
+                     (str (p14/poseaudit-clips aud)) "|"
+                     (str (p14/poseaudit-seam-mm aud)) "|"
+                     (str (p14/poseaudit-rom-errs aud)))))
+      (write-fit out-ptr out-cap (eka/encode-receipt-envelope 1 ok pay)))))
+
+;; Solves analytic 2-bone leg IK in Pure-Alien WASM (millimeter inputs -> millimeter + millidegree outputs).
+(def edge-wasm-pose14-ik2 ((hx-mm i64) (hy-mm i64) (hz-mm i64)
+                           (tx-mm i64) (ty-mm i64) (tz-mm i64)
+                           (l1-mm i64) (l2-mm i64)
+                           (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (if (or (fx<= l1-mm 0) (fx<= l2-mm 0) (fx> l1-mm 5000) (fx> l2-mm 5000))
+    (write-fit out-ptr out-cap (eka/encode-receipt-envelope 1 nil "POSE_INVALID_IK"))
+    (let* ((hip (p14/make-vec3 (f64/ (f64 hx-mm) 1000.0) (f64/ (f64 hy-mm) 1000.0) (f64/ (f64 hz-mm) 1000.0)))
+           (tgt (p14/make-vec3 (f64/ (f64 tx-mm) 1000.0) (f64/ (f64 ty-mm) 1000.0) (f64/ (f64 tz-mm) 1000.0)))
+           (pole (p14/make-vec3 0.0 -1.0 0.0))
+           (ik (p14/solve-two-bone-ik hip tgt (f64/ (f64 l1-mm) 1000.0) (f64/ (f64 l2-mm) 1000.0) pole))
+           (kn (p14/ik2result-knee ik))
+           (an (p14/ik2result-ankle ik))
+           (ok (p14/ik2result-valid ik))
+           (pay (cat (str (rm/safe-round-i64 (f64* (p14/vec3-x kn) 1000.0) -999999 999999)) "|"
+                     (str (rm/safe-round-i64 (f64* (p14/vec3-y kn) 1000.0) -999999 999999)) "|"
+                     (str (rm/safe-round-i64 (f64* (p14/vec3-z kn) 1000.0) -999999 999999)) "|"
+                     (str (rm/safe-round-i64 (f64* (p14/vec3-x an) 1000.0) -999999 999999)) "|"
+                     (str (rm/safe-round-i64 (f64* (p14/vec3-y an) 1000.0) -999999 999999)) "|"
+                     (str (rm/safe-round-i64 (f64* (p14/vec3-z an) 1000.0) -999999 999999)) "|"
+                     (str (rm/safe-round-i64 (f64* (p14/ik2result-knee-deg ik) 1000.0) 0 180000)))))
+      (write-fit out-ptr out-cap (eka/encode-receipt-envelope 1 ok pay)))))
+
+;; Steps 1-DOF damped pendulum ODE in Pure-Alien WASM (mrad, mm/s^2, mm, per-mille, microseconds).
+(def edge-wasm-pose14-pendulum ((theta-mrad i64) (omega-mrad i64) (acc-mm-s2 i64)
+                                (len-mm i64) (damp-pm i64) (dt-us i64)
+                                (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (if (or (fx< len-mm 100) (fx> len-mm 2500) (fx< damp-pm 0) (fx> damp-pm 10000) (fx< dt-us 1000) (fx> dt-us 100000))
+    (write-fit out-ptr out-cap (eka/encode-receipt-envelope 1 nil "POSE_INVALID_PENDULUM"))
+    (let* ((st0 (p14/make-pendulumstate (f64/ (f64 theta-mrad) 1000.0) (f64/ (f64 omega-mrad) 1000.0)))
+           (st1 (p14/step-pendulum st0
+                                   (f64/ (f64 acc-mm-s2) 1000.0)
+                                   (f64/ (f64 len-mm) 1000.0)
+                                   (f64/ (f64 damp-pm) 1000.0)
+                                   (f64/ (f64 dt-us) 1000000.0)))
+           (pay (cat (str (rm/safe-round-i64 (f64* (p14/pendulumstate-theta st1) 1000.0) -999999 999999)) "|"
+                     (str (rm/safe-round-i64 (f64* (p14/pendulumstate-omega st1) 1000.0) -999999 999999)))))
+      (write-fit out-ptr out-cap (eka/encode-receipt-envelope 1 t pay)))))
+
+;; --- 2. ops.springpolicy export ---
+
+;; Parses one keyframe tuple "t_ms,curve_id,anchor_x,anchor_y,impulse_x,impulse_y".
+(def- parse-kf-tuple ((seg str)) -> (? sp/Keyframe)
+  (if (not (fx= (eka/field-count seg 44) 6))
+    nil
+    (let* ((p0 (parse-i64-checked (eka/nth-field seg 44 0)))
+           (p1 (parse-i64-checked (eka/nth-field seg 44 1)))
+           (p2 (parse-i64-checked (eka/nth-field seg 44 2)))
+           (p3 (parse-i64-checked (eka/nth-field seg 44 3)))
+           (p4 (parse-i64-checked (eka/nth-field seg 44 4)))
+           (p5 (parse-i64-checked (eka/nth-field seg 44 5))))
+      (if (and (car p0) (car p1) (car p2) (car p3) (car p4) (car p5))
+        (sp/make-keyframe (cdr p0) (cdr p1) (cdr p2) (cdr p3) (cdr p4) (cdr p5))
+        nil))))
+
+(def- parse-kfs-loop ((kf-str str) (idx i64) (cnt i64) (acc (pvec sp/Keyframe))) -> (? (pvec sp/Keyframe))
+  (if (fx>= idx cnt)
+    acc
+    (let ((kf (parse-kf-tuple (eka/nth-field kf-str 59 idx))))
+      (if (null kf)
+        nil
+        (parse-kfs-loop kf-str (fx+ idx 1) cnt (pvec-push acc kf))))))
+
+;; Compiles & simulates springpolicy directly inside Pure-Alien WASM.
+;; Wire input:  nodeCount,frameCount,k,c,rest,grav,wind,dt|t0,cv0,ax0,ay0,ix0,iy0;...
+;; Wire output: EK1|springpolicy|<1|0>|<rcpt>|<policy_bytes>|<checksum_u32>|<frames_eval>|<max_speed>|<energy_bounded>|<tip_x>|<tip_y>|<envelope>
+(def edge-wasm-springpolicy-run ((in-ptr int) (in-len i64)
+                                 (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (let ((wire (read-bounded in-ptr in-len 4096)))
+    (if (or (null wire) (not (eka/valid-wire-size? (len wire))))
+      (write-fit out-ptr out-cap (eka/encode-receipt-envelope 2 nil "SPRING_BAD_WIRE"))
+      (let ((sep (eka/nth-delim-pos wire 124 1)))
+        (if (fx<= sep 0)
+          (write-fit out-ptr out-cap (eka/encode-receipt-envelope 2 nil "SPRING_BAD_WIRE"))
+          (let* ((hdr (sub wire 0 sep))
+                 (kfs-raw (sub wire (fx+ sep 1) (len wire)))
+                 (kf-cnt (eka/field-count kfs-raw 59)))
+            (if (not (fx= (eka/field-count hdr 44) 8))
+              (write-fit out-ptr out-cap (eka/encode-receipt-envelope 2 nil "SPRING_BAD_HEADER"))
+              (let* ((p-nc (parse-i64-checked (eka/nth-field hdr 44 0)))
+                     (p-fc (parse-i64-checked (eka/nth-field hdr 44 1)))
+                     (p-k (parse-i64-checked (eka/nth-field hdr 44 2)))
+                     (p-c (parse-i64-checked (eka/nth-field hdr 44 3)))
+                     (p-r (parse-i64-checked (eka/nth-field hdr 44 4)))
+                     (p-g (parse-i64-checked (eka/nth-field hdr 44 5)))
+                     (p-w (parse-i64-checked (eka/nth-field hdr 44 6)))
+                     (p-dt (parse-i64-checked (eka/nth-field hdr 44 7))))
+                (if (not (and (car p-nc) (car p-fc) (car p-k) (car p-c)
+                              (car p-r) (car p-g) (car p-w) (car p-dt)))
+                  (write-fit out-ptr out-cap (eka/encode-receipt-envelope 2 nil "SPRING_BAD_HEADER"))
+                  (let ((nc (cdr p-nc))
+                        (fc (cdr p-fc))
+                        (params (sp/make-springparams (cdr p-k) (cdr p-c) (cdr p-r)
+                                                      (cdr p-g) (cdr p-w) (cdr p-dt))))
+                    (if (not (eka/valid-spring-dims? kf-cnt nc fc))
+                      (write-fit out-ptr out-cap (eka/encode-receipt-envelope 2 nil "SPRING_DOS_CAP"))
+                      (let ((kfs (parse-kfs-loop kfs-raw 0 kf-cnt (pvec-empty))))
+                        (if (null kfs)
+                          (write-fit out-ptr out-cap (eka/encode-receipt-envelope 2 nil "SPRING_BAD_KEYFRAMES"))
+                          (let ((env (sp/encode-policy-envelope kfs nc fc params))
+                                (rep (sp/run-spring-policy kfs nc fc params)))
+                            (if (or (fx= (len env) 0) (not (sp/policyreport-valid rep)))
+                              (write-fit out-ptr out-cap (eka/encode-receipt-envelope 2 nil "SPRING_INVALID_POLICY"))
+                              (let ((pay (cat (str (sp/policyreport-policy-bytes rep)) "|"
+                                              (str (sp/policyreport-checksum-u32 rep)) "|"
+                                              (str (sp/policyreport-frames-eval rep)) "|"
+                                              (str (sp/policyreport-max-speed-mm-s rep)) "|"
+                                              (if (sp/policyreport-energy-bounded rep) "1" "0") "|"
+                                              (str (sp/policyreport-tip-x-mm rep)) "|"
+                                              (str (sp/policyreport-tip-y-mm rep)) "|"
+                                              env)))
+                                (write-fit out-ptr out-cap (eka/encode-receipt-envelope 2 t pay))))))))))))))))))
+
+;; --- 3. ops.hybridbridge export (length-prefixed framing immune to delimiter smuggling) ---
+
+;; Finds first ':' (byte 58) at or after pos, or -1 if not found.
+(def- find-colon ((s str) (pos i64) (n i64)) -> i64
+  (cond
+    ((fx>= pos n) -1)
+    ((fx= (byte s pos) 58) pos)
+    (t (find-colon s (fx+ pos 1) n))))
+
+;; Reads one "<len>:<bytes>" chunk starting at pos, returning (pair next-pos str) or nil on framing error.
+(def- read-lp-chunk ((s str) (pos i64) (n i64)) -> (? (pair i64 str))
+  (let ((col (find-colon s pos n)))
+    (if (or (fx<= col pos) (not (eka/valid-i64-slice? s pos col)))
+      nil
+      (let* ((flen (eka/parse-i64-slice s pos col))
+             (start (fx+ col 1))
+             (end (fx+ start flen)))
+        (if (or (fx< flen 0) (fx> end n))
+          nil
+          (cons end (sub s start end)))))))
+
+;; Verifies external asset manifest directly inside Pure-Alien WASM.
+;; Wire input:  byte_size,width,height,tri_count\n<lp prov><lp uri><lp sha><lp mime><lp magic><lp lic><lp note>
+;; Wire output: EK1|hybridbridge|<1|0>|<rcpt>|<error_code>|<provider_id>|<risk_flags>
+(def edge-wasm-hybridbridge-verify ((in-ptr int) (in-len i64)
+                                    (out-ptr int) (out-cap i64)) -> i64 !ffi
+  (let ((wire (read-bounded in-ptr in-len 4096)))
+    (if (or (null wire) (not (eka/valid-wire-size? (len wire))))
+      (write-fit out-ptr out-cap (eka/encode-receipt-envelope 3 nil "BRIDGE_BAD_WIRE|0|1"))
+      (let* ((n (len wire))
+             (nl (eka/nth-delim-pos wire 10 1)))
+        (if (fx<= nl 0)
+          (write-fit out-ptr out-cap (eka/encode-receipt-envelope 3 nil "BRIDGE_BAD_WIRE|0|1"))
+          (let ((hdr (sub wire 0 nl)))
+            (if (not (fx= (eka/field-count hdr 44) 4))
+              (write-fit out-ptr out-cap (eka/encode-receipt-envelope 3 nil "BRIDGE_BAD_WIRE|0|1"))
+              (let* ((p-bs (parse-i64-checked (eka/nth-field hdr 44 0)))
+                     (p-w (parse-i64-checked (eka/nth-field hdr 44 1)))
+                     (p-h (parse-i64-checked (eka/nth-field hdr 44 2)))
+                     (p-t (parse-i64-checked (eka/nth-field hdr 44 3)))
+                     (c0 (read-lp-chunk wire (fx+ nl 1) n))
+                     (c1 (if (null c0) nil (read-lp-chunk wire (car c0) n)))
+                     (c2 (if (null c1) nil (read-lp-chunk wire (car c1) n)))
+                     (c3 (if (null c2) nil (read-lp-chunk wire (car c2) n)))
+                     (c4 (if (null c3) nil (read-lp-chunk wire (car c3) n)))
+                     (c5 (if (null c4) nil (read-lp-chunk wire (car c4) n)))
+                     (c6 (if (null c5) nil (read-lp-chunk wire (car c5) n))))
+                (if (or (not (and (car p-bs) (car p-w) (car p-h) (car p-t)))
+                        (null c0) (null c1) (null c2) (null c3) (null c4) (null c5) (null c6)
+                        (not (fx= (car c6) n)))
+                  (write-fit out-ptr out-cap (eka/encode-receipt-envelope 3 nil "BRIDGE_BAD_WIRE|0|1"))
+                  (let* ((m (hb/make-assetmanifest (cdr c0) (cdr c1) (cdr c2) (cdr c3)
+                                                   (cdr c4) (cdr p-bs) (cdr p-w) (cdr p-h)
+                                                   (cdr p-t) (cdr c5) (cdr c6)))
+                         (v (hb/verify-asset-manifest m))
+                         (pay (cat (hb/bridgeverdict-error-code v) "|"
+                                   (str (hb/bridgeverdict-provider-id v)) "|"
+                                   (str (hb/bridgeverdict-risk-flags v)))))
+                    (write-fit out-ptr out-cap
+                               (eka/encode-receipt-envelope 3 (hb/bridgeverdict-ok v) pay))))))))))))
+
+;; --- 4. Tamper-evident receipt verifier export ---
+
+;; Returns 1 if EK1|... wire envelope passes receipt verification, 0 if invalid/tampered, -1 on bounds error.
+(def edge-wasm-receipt-verify ((in-ptr int) (in-len i64)) -> i64 !ffi
+  (let ((env (read-bounded in-ptr in-len 4096)))
+    (cond
+      ((null env) -1)
+      ((eka/verify-receipt-envelope? env) 1)
+      (t 0))))
+
+(export-c "edge_kernels_abi_version" edge-kernels-abi-version () -> i32 :on-error -1)
+(export-c "edge_wasm_pose14_walk_audit" edge-wasm-pose14-walk-audit
+          ((scale-mm i32) (fps i32) (frame-count i32) (out-ptr c-ptr) (out-cap i32))
+          -> i32 :on-error -1)
+(export-c "edge_wasm_pose14_ik2" edge-wasm-pose14-ik2
+          ((hx-mm i32) (hy-mm i32) (hz-mm i32) (tx-mm i32) (ty-mm i32) (tz-mm i32)
+           (l1-mm i32) (l2-mm i32) (out-ptr c-ptr) (out-cap i32))
+          -> i32 :on-error -1)
+(export-c "edge_wasm_pose14_pendulum" edge-wasm-pose14-pendulum
+          ((theta-mrad i32) (omega-mrad i32) (acc-mm-s2 i32) (len-mm i32)
+           (damp-pm i32) (dt-us i32) (out-ptr c-ptr) (out-cap i32))
+          -> i32 :on-error -1)
+(export-c "edge_wasm_springpolicy_run" edge-wasm-springpolicy-run
+          ((in-ptr c-ptr) (in-len i32) (out-ptr c-ptr) (out-cap i32))
+          -> i32 :on-error -1)
+(export-c "edge_wasm_hybridbridge_verify" edge-wasm-hybridbridge-verify
+          ((in-ptr c-ptr) (in-len i32) (out-ptr c-ptr) (out-cap i32))
+          -> i32 :on-error -1)
+(export-c "edge_wasm_receipt_verify" edge-wasm-receipt-verify
+          ((in-ptr c-ptr) (in-len i32)) -> i32 :on-error -1)
