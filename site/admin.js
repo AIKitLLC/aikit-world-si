@@ -9,9 +9,67 @@
   "use strict";
 
   const R = window.AlienRuntimes;
-  const SK = window.StudioSkills;
-  const LOOP = window.StudioRefinementLoop;
+  let SK = window.StudioSkills || null;
+  let LOOP = window.StudioRefinementLoop || null;
   if (!R) return;
+
+  const lazyScriptPromises = new Map();
+  function loadScriptOnce(src) {
+    const clean = String(src || "").trim();
+    if (!clean || clean.includes("..") || !/^\.\/[a-zA-Z0-9._/-]+\.js$/.test(clean)) {
+      return Promise.reject(new Error(`Disallowed lazy script path: ${clean}`));
+    }
+    if (lazyScriptPromises.has(clean)) return lazyScriptPromises.get(clean);
+    const p = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = clean;
+      s.async = true;
+      s.onload = () => resolve();
+      s.onerror = () => {
+        lazyScriptPromises.delete(clean);
+        s.remove();
+        reject(new Error(`Failed to load ${clean}`));
+      };
+      document.head.appendChild(s);
+    });
+    lazyScriptPromises.set(clean, p);
+    return p;
+  }
+
+  let skillsSyncPromise = null;
+  function ensureSkillsLoaded() {
+    if (SK && LOOP) return Promise.resolve({ SK, LOOP });
+    if (skillsSyncPromise) return skillsSyncPromise;
+    skillsSyncPromise = loadScriptOnce("./studio_skills_scorer.js").then(async () => {
+      SK = window.StudioSkills || null;
+      LOOP = window.StudioRefinementLoop || null;
+      if (SK) {
+        state.skills = SK.loadSkills();
+        const syncedSkills = await SK.syncSkillsFromWorker().catch(() => ({ ok: false, skills: state.skills }));
+        if (Array.isArray(syncedSkills.skills)) state.skills = syncedSkills.skills;
+        const st = $("skills-sync-status");
+        if (st) {
+          st.className = syncedSkills.ok ? "pill mono pill-ok" : "pill mono pill-warn";
+          st.textContent = syncedSkills.ok ? `R2: ${syncedSkills.source} (${state.skills.length})` : `Local only (${state.skills.length})`;
+        }
+        renderSkillsGrid();
+        renderStepForm();
+        renderSkillsPreview();
+      }
+      return { SK, LOOP };
+    }).catch(() => {
+      skillsSyncPromise = null;
+      return { SK: null, LOOP: null };
+    });
+    return skillsSyncPromise;
+  }
+
+  function ensureCatalogBrowserLoaded() {
+    if (window.AdminCatalogBrowser) return Promise.resolve(window.AdminCatalogBrowser);
+    return loadScriptOnce("./admin_catalog_browser.js")
+      .then(() => window.AdminCatalogBrowser || null)
+      .catch(() => null);
+  }
 
   const THEME_KEY = "aikit_comic_studio_theme";
   const EPISODES_KEY = "aikit_comic_studio_episodes_v2";
@@ -86,9 +144,19 @@
       if (panel) panel.hidden = !selected;
       if (selected && focusTab) tab.focus();
     }
-    if (tabId === "tab-json") syncJsonEditor();
-    if (tabId === "tab-skills") renderSkillsPreview();
-    if (tabId === "tab-scoring" && !state.episodes.length) void loadEpisodesForScoring();
+    if (tabId === "tab-json") {
+      syncJsonEditor();
+      void ensureCatalogBrowserLoaded();
+    }
+    if (tabId === "tab-skills") void ensureSkillsLoaded().then(() => renderSkillsPreview());
+    if (tabId === "tab-steps") void ensureSkillsLoaded();
+    if (tabId === "tab-catalog" || tabId === "tab-browser") void ensureCatalogBrowserLoaded();
+    if (tabId === "tab-scoring") {
+      void ensureSkillsLoaded().then(() => {
+        if (!state.episodes.length) void loadEpisodesForScoring();
+        else void evaluateActiveEpisode();
+      });
+    }
   }
 
   function wireTabs() {
@@ -1513,21 +1581,21 @@
 
     renderStackCards();
     refreshAll();
-    const [synced, syncedSkills] = await Promise.all([
-      R.syncAdminConfigFromWorker(),
-      SK ? SK.syncSkillsFromWorker() : Promise.resolve({ ok: false, skills: [] })
-    ]);
+    const synced = await R.syncAdminConfigFromWorker();
     state.config = synced.config;
-    if (SK && Array.isArray(syncedSkills.skills)) state.skills = syncedSkills.skills;
-    const st = $("skills-sync-status");
-    if (st) {
-      st.className = syncedSkills.ok ? "pill mono pill-ok" : "pill mono pill-warn";
-      st.textContent = syncedSkills.ok ? `R2: ${syncedSkills.source} (${state.skills.length})` : `Local only (${state.skills.length})`;
-    }
     refreshAll();
     setBadge(synced.ok ? `R2: ${synced.source}` : "Local only", synced.ok ? "pill mono pill-ok" : "pill mono pill-warn");
     void probeAllServices();
-    if (location.hash === "#scoring") void loadEpisodesForScoring();
+    if (location.hash === "#scoring") void ensureSkillsLoaded().then(() => loadEpisodesForScoring());
+    const warmLazy = () => {
+      void ensureCatalogBrowserLoaded();
+      void ensureSkillsLoaded();
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(warmLazy, { timeout: 2000 });
+    } else {
+      setTimeout(warmLazy, 50);
+    }
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);

@@ -31,6 +31,18 @@
     return Promise.resolve(null);
   }
 
+  function ensureOpsLoaded() {
+    if (window.StudioOpsWasm) return Promise.resolve(window.StudioOpsWasm);
+    if (window.StudioLoader?.ensureStudioOps) return window.StudioLoader.ensureStudioOps().catch(() => null);
+    return Promise.resolve(null);
+  }
+
+  function ensureRasterLoaded() {
+    if (window.ComicRasterWasm) return Promise.resolve(window.ComicRasterWasm);
+    if (window.StudioLoader?.ensureRaster) return window.StudioLoader.ensureRaster().catch(() => null);
+    return Promise.resolve(null);
+  }
+
   const esc = L.esc;
   const $ = (id) => document.getElementById(id);
 
@@ -315,9 +327,10 @@
       $("pro-orig-btn")?.addEventListener("click", async () => {
         const src = $("pro-orig-src").value;
         const corpus = [ep.arc?.logline || "", ...(ep.panels || []).flatMap((p) => [p.description || "", ...((p.bubbles?.[loc] || []).map((b) => b.text || ""))])].join(" ");
-        if (window.StudioOpsWasm) {
+        const ops = await ensureOpsLoaded();
+        if (ops) {
           try {
-            const hits = await window.StudioOpsWasm.sixGramOverlap(src, corpus);
+            const hits = await ops.sixGramOverlap(src, corpus);
             $("pro-orig-res").innerHTML = hits < 0
               ? "Invalid text bounds."
               : hits === 0
@@ -526,9 +539,11 @@
         if ($("cam-foc-v")) $("cam-foc-v").textContent = String(foc);
         if ($("cam-sx-v")) $("cam-sx-v").textContent = String(sx);
         const cv = $("pro-cam3d-canvas");
-        if (!cv || !window.StudioOpsWasm) return;
+        if (!cv) return;
+        const ops = await ensureOpsLoaded();
+        if (!ops) return;
         try {
-          const rig = await window.StudioOpsWasm.projectCameraRig(yaw, pit, foc, sx);
+          const rig = await ops.projectCameraRig(yaw, pit, foc, sx);
           const ctx = cv.getContext("2d");
           ctx.fillStyle = "#071014";
           ctx.fillRect(0, 0, 360, 220);
@@ -881,9 +896,10 @@
         try {
           const blob = await E.exportRasterPngCbz(ep, loc, P.renderProPanelSvg, L.buildZipBlob, esc);
           let zipBadge = "";
-          if (window.StudioOpsWasm) {
+          const ops = await ensureOpsLoaded();
+          if (ops) {
             try {
-              const safe = await window.StudioOpsWasm.validateCbzZip(blob);
+              const safe = await ops.validateCbzZip(blob);
               if (!safe) throw new Error("Pure-Alien zip_checked rejected .CBZ archive!");
               zipBadge = " · zip_checked PASS";
             } catch (zErr) {
@@ -897,7 +913,8 @@
         }
       });
       $("pro-exp-alien-jpeg-pdf")?.addEventListener("click", async () => {
-        if (!window.StudioOpsWasm) return notify("Pure-Alien studio-ops WASM missing.", true);
+        const ops = await ensureOpsLoaded();
+        if (!ops) return notify("Pure-Alien studio-ops WASM missing.", true);
         notify("Encoding panels & assembling Pure-Alien %PDF-1.7...");
         try {
           const jpegs = [];
@@ -916,7 +933,7 @@
             const jb = await new Promise((res) => c.toBlob(res, "image/jpeg", 0.9));
             jpegs.push({ width: c.width, height: c.height, bytes: new Uint8Array(await jb.arrayBuffer()) });
           }
-          const pdfBlob = await window.StudioOpsWasm.renderComicJpegPdf(ep.title || "Comic Book", jpegs);
+          const pdfBlob = await ops.renderComicJpegPdf(ep.title || "Comic Book", jpegs);
           L.downloadBlob(`${L.slugify(ep.episodeId)}-${loc}-alien-comic.pdf`, pdfBlob);
           notify(`Exported Pure-Alien Illustrated %PDF-1.7 (${Math.round(pdfBlob.size / 1024)} KB)!`);
         } catch (err) {
@@ -924,14 +941,15 @@
         }
       });
       $("pro-exp-alien-png")?.addEventListener("click", async () => {
-        if (!window.ComicRasterWasm) return notify("Pure-Alien comic-raster WASM missing.", true);
+        const raster = await ensureRasterLoaded();
+        if (!raster) return notify("Pure-Alien comic-raster WASM missing.", true);
         const p = ep.panels?.[0];
         if (!p) return;
         notify("Rasterizing Panel 1 via Pure-Alien svg.aln -> png_enc...");
         try {
           const dims = P.getDimensions(p);
           const svg = P.renderProPanelSvg(ep, p, loc, { showSafeZones: false });
-          const pngBlob = await window.ComicRasterWasm.renderSvgToPng(svg, dims.w * 2, dims.h * 2);
+          const pngBlob = await raster.renderSvgToPng(svg, dims.w * 2, dims.h * 2);
           L.downloadBlob(`${L.slugify(ep.episodeId)}-p1-pure-alien.png`, pngBlob);
           notify(`Rendered Pure-Alien PNG (${Math.round(pngBlob.size / 1024)} KB via svg.aln + png_enc)!`);
         } catch (err) {
@@ -939,7 +957,8 @@
         }
       });
       $("pro-exp-alien-pdf")?.addEventListener("click", async () => {
-        if (!window.StudioOpsWasm) return notify("Pure-Alien studio-ops WASM missing.", true);
+        const ops = await ensureOpsLoaded();
+        if (!ops) return notify("Pure-Alien studio-ops WASM missing.", true);
         try {
           const body = [
             `Series: ${ep.seriesTitle || ep.seriesSlug} | Locale: ${loc} | Panels: ${(ep.panels || []).length}`,
@@ -952,7 +971,7 @@
               ""
             ])
           ].join("\n");
-          const pdfBlob = await window.StudioOpsWasm.renderScriptPdf(ep.title || "Comic Script", body);
+          const pdfBlob = await ops.renderScriptPdf(ep.title || "Comic Script", body);
           L.downloadBlob(`${L.slugify(ep.episodeId)}-${loc}-alien-script.pdf`, pdfBlob);
           notify(`Exported Pure-Alien %PDF-1.7 (${pdfBlob.size} B via pdf_write + pdf_layout)!`);
         } catch (err) {
@@ -960,9 +979,10 @@
         }
       });
       $("pro-exp-wav")?.addEventListener("click", async () => {
-        if (!window.StudioOpsWasm) return notify("Pure-Alien studio-ops WASM missing.", true);
+        const ops = await ensureOpsLoaded();
+        if (!ops) return notify("Pure-Alien studio-ops WASM missing.", true);
         try {
-          const wavBlob = await window.StudioOpsWasm.synthChimeWav((ep.panels || []).length || 3);
+          const wavBlob = await ops.synthChimeWav((ep.panels || []).length || 3);
           const url = URL.createObjectURL(wavBlob);
           new Audio(url).play().catch(() => {});
           L.downloadBlob(`${L.slugify(ep.episodeId)}-alien-chime.wav`, wavBlob);
