@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: AIKit-WORLD SI — Pure-Alien 7-Step Comic Studio on AlienDB + Cloudflare R2
   version: 0.2.0
-  summary: Stateless MCP 2026-07-28 (23 tools) & OpenAPI 3.1 contract backed by Pure-Alien AlienDB ADBW v3 on Cloudflare R2.
+  summary: Stateless MCP 2026-07-28 (24 tools) & OpenAPI 3.1 contract backed by Pure-Alien AlienDB ADBW v3 on Cloudflare R2.
   description: >
     Thin hot control plane (`hot-api-mcp-plane`) and Cloudflare Worker + Durable Object gateway (`cloud/entry.mjs`)
     orchestrating the 7-stage Async Multi-Option Comic & Webtoon Studio over the Universal Content Graph
@@ -732,6 +732,57 @@ paths:
               schema:
                 type: object
                 required: [schema, digestSha256, pipe_dsl, room_graph, camera_rail, preview_svg, detailInventory]
+
+  /v1/stage3d/pose-solve:
+    post:
+      tags: [ComicStudio]
+      operationId: solveStage3dPose14
+      summary: Solve physics-constrained 14-bone pose track (anatomical ROM clamps, 2-bone IK foot pinning, hip counter-rotation, damped pendulum prop lag, 4-check motion audit & .pipe snippets)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                preset:
+                  type: string
+                  enum: [walk_cycle, lantern_swing, front_kick_impact, idle_breathe]
+                scale:
+                  type: number
+                  minimum: 0.4
+                  maximum: 2.5
+                fps:
+                  type: integer
+                  minimum: 1
+                  maximum: 60
+                duration_s:
+                  type: number
+                  minimum: 0.1
+                  maximum: 12
+                frameCount:
+                  type: integer
+                  minimum: 4
+                  maximum: 360
+                prop_length_m:
+                  type: number
+                  minimum: 0.1
+                  maximum: 2.5
+                impact_t_s:
+                  type: number
+                  minimum: 0
+                loop:
+                  type: boolean
+                include_pipe:
+                  type: boolean
+      responses:
+        "200":
+          description: Solved deterministic 14-bone pose track, 4-check motion audit, .pipe snippets, and SHA-256 digest
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [schema, preset, fps, frameCount, frames, audit, pipe_snippets, digestSha256, corePrinciples]
 
   /v1/studio/manuscripts:
     get:

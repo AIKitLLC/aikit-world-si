@@ -1,6 +1,6 @@
 /**
  * Stateless MCP 2026-07-28 tool execution handlers backed by Cloudflare R2,
- * Pure-Alien WASM, and shared validators (all 23 tools).
+ * Pure-Alien WASM, and shared validators (all 24 tools).
  */
 
 import {
@@ -411,7 +411,16 @@ export async function executeStudioTool(name, rawArgs, { env, wasmExports, getWa
       }
       return syncLwwFn(args);
     }
+    case "stage3d.pose14.solve": {
+      const { evaluatePoseTrack } = await import("./studio_pose_solver.mjs");
+      const solved = evaluatePoseTrack(args);
+      if (args.summaryOnly === true) {
+        const { frames: _frames, ...rest } = solved;
+        return { ...rest, summaryOnly: true, sampleFrame0: solved.frames[0] || null };
+      }
+      return solved;
+    }
     default:
-      throw httpError(`Unknown MCP tool: '${name}'. Call tools/list or server/discover to inspect all 23 available tools.`, 400, -32601);
+      throw httpError(`Unknown MCP tool: '${name}'. Call tools/list or server/discover to inspect all 24 available tools.`, 400, -32601);
   }
 }

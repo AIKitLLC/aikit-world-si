@@ -17,6 +17,7 @@ Every file in this directory is a **focused, zero-cross-import leaf library** (`
 | `comic_panel_templates.aln` | *(pure core)* | 6 parametric comic/webtoon/manga templates (`webtoon_vertical`, `four_koma`, `grid_2x2`, `grid_3x2`, `shonen_diagonal`, `splash_hero`), RTL reading-order flip & reflow-preserve mapping | `comic-studio-ops.wasm` (ABI v4) |
 | `comic_recipe_graph.aln` | *(pure core)* | Deterministic AI recipe validator & canonical JSON, 32-bit FNV-1a fingerprint & variant seed (signed two's-complement `i32` in C-ABI, JS `>>> 0`), 10-field remix diff | `comic-studio-ops.wasm` (ABI v4) |
 | `comic_layer_stack.aln` | *(pure core)* | Non-destructive 16-layer stack validator (kind/blend/opacity/flags/unique ID), bounds clipping, PSD-ready flags & bottom-to-top flatten draw plan | `comic-studio-ops.wasm` (ABI v4) |
+| `pose14_solver.aln` | `raster_math` | Physics-constrained 14-bone pose solver: anatomical ROM clamps, 2-bone analytical IK foot pinning, hip-led chest counter-rotation, damped pendulum prop lag & 4 deterministic self-checks | Native / Portable Leaf (`--caps none`) |
 | `comic_raster_png.aln` | `svg`, `raster`, `png_enc` | Anti-aliased SVG XML → RGBA → `89 50 4E 47` PNG rasterizer (`14 ms` small frame, capped at `1600px`) | `comic-raster.wasm` (ABI v1) |
 
 ## Architectural Split (`6-Worker Split` Rule)

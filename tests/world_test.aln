@@ -250,7 +250,7 @@
                 ((res/Err e) (check "mcp-32022-error-code" (fx= (mcp/mcpprotocolerror-code e) -32022) pf7))))
          (pf9 (check "mcp-agul-surface-lookup"
                      (and (res/some-p (mcp/find-surface-for-operation gw "selectStageOptionBranch"))
-                          (fx= (mcp/tool-count gw) 23)
+                          (fx= (mcp/tool-count gw) 24)
                           (fx= (pvec-len (mcp/discover-tools gw "batch")) 2))
                      pf8)))
     (match (pipe/new-comic-orchestrator "lotus" "ep01" 2000 t)

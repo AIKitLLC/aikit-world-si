@@ -1,4 +1,4 @@
-;;; tests/ops_leaf_test.aln -- Zero-orphan native test suite for ALL 15 Pure-Alien leaf libraries under wasm/ops/.
+;;; tests/ops_leaf_test.aln -- Zero-orphan native test suite for ALL 16 Pure-Alien leaf libraries under wasm/ops/.
 ;;; Covers positive paths, off-by-one boundaries, sign/comparison flips, overflow guards, and invalid packets.
 
 (import result :as res)
@@ -17,6 +17,7 @@
 (import ops.comic_recipe_graph :as rcp)
 (import ops.comic_layer_stack :as lyr)
 (import ops.comic_story_graph :as story)
+(import ops.pose14_solver :as pose14)
 
 (def- check ((label str) (ok bool) (pf (pair i64 i64))) -> (pair i64 i64) !io
   (if ok
@@ -535,9 +536,17 @@
                       (and (str-contains? (story/story-graph-check-json (story-packet 0 0)) "no_ending")
                            (not (str-contains? (story/story-graph-check-json (story-packet 1 0)) "no_ending")))
                       pf64))
-         (passed (car pf65))
-         (failed (cdr pf65)))
-    (print (cat "[OPS-LEAF-TEST] 15 Pure-Alien leaf libraries: "
+         (pf66 (check "pose14-walk-60-pass"
+                      (let ((wa (pose14/run-walk-cycle-audit 60 1.0)))
+                        (and (pose14/poseaudit-pass wa)
+                             (fx= (pose14/poseaudit-slide-mm wa) 0)
+                             (fx<= (pose14/poseaudit-seam-mm wa) 10)
+                             (fx= (pose14/poseaudit-clips wa) 0)
+                             (fx= (pose14/poseaudit-rom-errs wa) 0)))
+                      pf65))
+         (passed (car pf66))
+         (failed (cdr pf66)))
+    (print (cat "[OPS-LEAF-TEST] 16 Pure-Alien leaf libraries: "
                 (number-to-string passed) " passed, "
                 (number-to-string failed) " failed"))
     (if (fx= failed 0) 0 1)))
